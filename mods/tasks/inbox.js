@@ -406,13 +406,12 @@ function oneRows(ui, view, row, now, actions) {
           .filter((line) => line.trim())
           .slice(-SCREEN_LINES);
   const screens = row.screensShown.filter((shown) => shownLines(shown).length);
-  // The agent's own words: its dialog or screen when it is blocked, else the end of its
-  // answer. A brief already says them in one plain line, so they stay folded until you ask.
-  // With no brief, a blocked agent's screen is all there is to read: then it shows.
+  // Enough to decide, and no more. A blocked agent's dialog shows: its exact question is
+  // what you answer. Otherwise the brief's few facts show, and the agent's own words (the end
+  // of its answer) stay folded until you ask for them.
   const said = screens.length ? null : row.brief?.said;
-  const hasWords = screens.length > 0 || Boolean(said);
-  const briefed = Boolean(row.brief?.why);
-  const wordsOpen = hasWords && (view.wordsOpen === row.key || (screens.length > 0 && !briefed));
+  const facts = screens.length ? [] : (row.brief?.facts ?? []);
+  const wordsOpen = Boolean(said) && view.wordsOpen === row.key;
 
   return [
     threadRow(ui, view, row, now),
@@ -430,7 +429,7 @@ function oneRows(ui, view, row, now, actions) {
               .text_color(t[reason.color] ?? t.dim)
               .child(reason.label),
           )
-          .when(hasWords && briefed, (el) =>
+          .when(Boolean(said), (el) =>
             el.child(
               link(
                 ui,
@@ -444,7 +443,25 @@ function oneRows(ui, view, row, now, actions) {
             ),
           ),
       )
-      .child(div().line_height(1.5).child(reason.why)),
+      .child(div().line_height(1.5).child(reason.why))
+      .children(
+        facts.map((fact) =>
+          h_flex()
+            .gap(GAP)
+            .items_start()
+            .text_size(SMALL)
+            .line_height(1.5)
+            .text_color(t.muted)
+            .child(
+              div()
+                .h(LINE - 2)
+                .flex()
+                .items_center()
+                .child(ui.dot(t.dim, 4)),
+            )
+            .child(div().flex_1().min_w(0).child(fact)),
+        ),
+      ),
     row.briefFailed && !row.brief
       ? ui
           .row(`in-nobrief-${row.key}`)
@@ -458,9 +475,7 @@ function oneRows(ui, view, row, now, actions) {
           .line_height(1.5)
           .child(TextView.markdown(`in-said-${row.key}`, said))
       : null,
-    ...(wordsOpen
-      ? screens.map((shown) => screenBox(ui, shownLines(shown), Boolean(shown.dialog)))
-      : []),
+    ...screens.map((shown) => screenBox(ui, shownLines(shown), Boolean(shown.dialog))),
     lines.length ? BREAK : null,
     ...lines,
     others.length ? BREAK : null,
@@ -567,7 +582,9 @@ function oneView(ui, view, needs, rest, now) {
         run: () => dismiss(row),
         tip: "Hide it until something in this thread changes",
       },
-      { id: "back", keys: ["Esc"], does: "overview", run: () => setShared(VIEW, "list") },
+      view.fromList
+        ? { id: "back", keys: ["Esc"], does: "overview", run: () => setShared(VIEW, "list") }
+        : { id: "back", keys: ["Esc"], does: "close", run: () => showBoard(false) },
     ]),
   ];
 }
@@ -605,6 +622,7 @@ function prRow(ui, view, pr, now) {
 function openRow(view, row) {
   if (row.section !== "needs") return jump(target(row));
   view.oneKey = row.key;
+  view.fromList = true;
   setShared(VIEW, "one");
 }
 
@@ -714,7 +732,9 @@ export function keyDown(view, e, cx) {
     view.replyTo = null;
     view.keys?.focus();
   } else if (key === "escape") {
-    if (nav.one) setShared(VIEW, "list");
+    // Esc goes back: to the overview when a row there opened this thread, else out of the
+    // page, to the agent you came from.
+    if (nav.one && view.fromList) setShared(VIEW, "list");
     else showBoard(false);
   } else if (key === "tab") toggleView();
   else if (nav.one) {
@@ -749,9 +769,10 @@ export function inbox(view, t) {
   if (focusedTab && openedFrom && focusedTab !== openedFrom && boardShown()) showBoard(false);
   // Each time the page opens it takes the keyboard, and shows no row as picked until a key
   // moves.
-  const opened = shared("task.boardOpened")?.at;
-  if (view.keys && boardShown() && opened !== view.openedSeen) {
-    view.openedSeen = opened;
+  const opened = shared("task.boardOpened");
+  const justOpened = boardShown() && opened?.at !== view.openedSeen;
+  if (view.keys && justOpened) {
+    view.openedSeen = opened?.at;
     view.keyed = false;
     view.afterDraw?.(() => view.keys.focus());
   }
@@ -776,6 +797,19 @@ export function inbox(view, t) {
 
   const needs = rows.filter((row) => row.section === "needs");
   const one = shared(VIEW) === "one";
+  // Opened from an agent: the page starts on that agent's thread. In the overview its row is
+  // picked; one at a time shows it when it needs you, else the most urgent thread as always.
+  if (view.keys && justOpened) {
+    const from = rows.find((row) =>
+      row.members.some((member) => member.agent.address === opened?.terminal),
+    );
+    view.fromList = false;
+    if (from) {
+      view.sel = from.key;
+      view.keyed = true;
+      if (from.section === "needs") view.oneKey = from.key;
+    }
+  }
   const count = (id, word) => {
     const threads = rows.filter((row) => row.section === id).length;
     return threads ? `${threads} ${word}` : null;

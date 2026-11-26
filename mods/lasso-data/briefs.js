@@ -1,5 +1,5 @@
 // Shared state this file writes:
-//   task.briefs   { [root address]: { created, print, v, at, failed, status, ball, needsYou, why, choices, said } }
+//   task.briefs   { [root address]: { created, print, v, at, failed, status, ball, needsYou, why, facts, choices, said } }
 //   task.screens  { [address]: { text, at } }  what each blocked agent's screen shows
 // A brief of each thread (a top-level agent and the agents under it) for the Inbox: where it
 // stands, whether it waits for you, and the replies you would most likely give. `print` is
@@ -21,7 +21,7 @@ import { refreshPrDetails } from "./prdetails.js";
 
 const RETRY = 5 * 60000; // a failed brief waits this long
 // Bump when the brief's fields or bin/lasso-brief change: every brief is made again once.
-export const BRIEF_VERSION = 6;
+export const BRIEF_VERSION = 7;
 // Who has the next step.
 const BALLS = ["you", "agents", "others", "nobody"];
 const SAID = 1200; // of the root agent's latest answer, kept for the Inbox to show
@@ -60,10 +60,15 @@ export function parseBrief(answer, { addresses, prUrls }) {
     )
     .map(({ target, ...choice }) => (choice.action === "send" ? { ...choice, target } : choice))
     .slice(0, 3);
+  const facts = (Array.isArray(raw.facts) ? raw.facts : [])
+    .map((fact) => text(fact, 110).replace(/\.$/, ""))
+    .filter(Boolean)
+    .slice(0, 3);
   return {
     status,
     ball,
     needsYou,
+    facts: needsYou ? facts : [],
     why: ball === "nobody" ? "" : text(raw.why, 200).replace(/\.$/, ""),
     choices: needsYou ? choices : [],
   };

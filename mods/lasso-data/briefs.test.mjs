@@ -8,6 +8,7 @@ test("parseBrief", () => {
   const answer = `Here you go:
 \`\`\`json
 {"status": "PR open, waiting for your go.", "ball": "you", "why": "Asks whether to post.",
+ "facts": ["CI is green.", "", 7, "Two reviewers approved", "The channel has 40 people", "A fourth fact"],
  "choices": [
   {"label": "Go", "action": "send", "target": "t1", "text": " go "},
   {"label": "Other thread", "action": "send", "target": "t9", "text": "hi"},
@@ -23,6 +24,7 @@ test("parseBrief", () => {
     status: "PR open, waiting for your go",
     ball: "you",
     needsYou: true,
+    facts: ["CI is green", "Two reviewers approved", "The channel has 40 people"],
     why: "Asks whether to post",
     choices: [
       { label: "Go", action: "send", target: "t1", text: "go" },
@@ -40,6 +42,7 @@ test("parseBrief", () => {
       status: "PR in review",
       ball: "others",
       needsYou: false,
+      facts: [],
       why: "Waits for a review",
       choices: [],
     },
@@ -48,6 +51,7 @@ test("parseBrief", () => {
     status: "All merged",
     ball: "nobody",
     needsYou: false,
+    facts: [],
     why: "",
     choices: [],
   });
@@ -55,6 +59,7 @@ test("parseBrief", () => {
     status: "Fine",
     ball: "you",
     needsYou: true,
+    facts: [],
     why: "",
     choices: [],
   });

@@ -102,3 +102,15 @@ test("a peek closes on P or Esc, and Esc then stays in the view", () => {
   press(view, "right");
   assert.equal(view.peeking, null);
 });
+
+test("Esc goes back the way you came", () => {
+  const one = (more) => ({ nav: { one: true, row: thread("a", "needs"), actions: [] }, ...more });
+  // A row of the overview opened this thread: Esc takes you back to the overview.
+  const viaList = { nav: { one: false, order: [thread("a", "needs")] } };
+  press(viaList, "down");
+  press(viaList, "enter");
+  assert.equal(viaList.fromList, true);
+  // Both ways the page takes the key; where it goes is the view's `fromList`.
+  assert.equal(press(one({ fromList: true }), "escape"), true);
+  assert.equal(press(one({ fromList: false }), "escape"), true);
+});
