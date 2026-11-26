@@ -626,7 +626,13 @@ function listView(ui, view, rows, waiting, now) {
     threadRow(ui, view, row, now, {
       note: noteOf(row),
       on: onRow(row),
-      more: row.section === "done" && row.ownsTab ? [closeLink(ui, view, row)] : [],
+      // Close shows on the row you point at or are on, so a list of done threads stays quiet.
+      more:
+        row.section === "done" &&
+        row.ownsTab &&
+        (view.hover === `in-row-${row.key}` || onRow(row) || view.closing === row.key)
+          ? [closeLink(ui, view, row)]
+          : [],
     });
   const needsLines = (row) => {
     const reason = reasonOf(row);
@@ -699,7 +705,7 @@ function listView(ui, view, rows, waiting, now) {
 
 // The page's keys. They act on what the last draw showed (view.nav), and only plain keys:
 // with ⌘, ctrl or alt a key is Herdr's.
-function keyDown(view, e, cx) {
+export function keyDown(view, e, cx) {
   const held = e.modifiers ?? {};
   const nav = view.nav;
   if (!nav || held.platform || held.control || held.alt) return;
