@@ -769,8 +769,8 @@ export function inbox(view, t) {
   const needs = rows.filter((row) => row.section === "needs");
   const one = shared(VIEW) === "one";
   const count = (id, word) => {
-    const n = rows.filter((row) => row.section === id).length;
-    return n ? `${n} ${word}` : null;
+    const threads = rows.filter((row) => row.section === id).length;
+    return threads ? `${threads} ${word}` : null;
   };
   const rest = [
     count("working", "working"),
