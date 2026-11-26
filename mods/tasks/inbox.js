@@ -210,32 +210,37 @@ function threadRow(
     .children(more);
 }
 
-// A real button with what it does beside it: you see the exact text before it goes out.
-// `key`: the key that presses it.
+// An answer as a wide button: its key, what it is, and under that exactly what it sends or
+// does. All of them start on one edge, so a list of answers reads top to bottom. The likely
+// reply has the accent border: one per card at most.
 const act = (ui, id, { key, label, detail, run: onClick, primary = false, tip = null }) =>
   h_flex()
-    .py(AIR)
-    .gap(GAP)
-    .items_center()
+    .id(id)
+    .my(AIR)
+    .px(PAD)
+    .py(GAP)
+    .gap(PAD)
+    .items_start()
+    .rounded(RADIUS_SM)
+    .border_1()
+    .border_color(primary ? ui.t.accent : ui.t.input)
+    .bg(ui.t.raised)
+    .cursor_pointer()
+    .hover((s) => s.opacity(0.88))
+    .when(Boolean(tip), (el) => el.tooltip(tip))
+    .on_click((_e, cx) => {
+      cx.stop_propagation();
+      onClick(cx);
+    })
     .child(keyChip(ui.t, key))
     .child(
-      button(ui.t, id, label, primary)
-        .cursor_pointer()
-        .hover((s) => s.opacity(0.88))
-        .when(Boolean(tip), (el) => el.tooltip(tip))
-        .on_click((_e, cx) => {
-          cx.stop_propagation();
-          onClick(cx);
-        }),
-    )
-    .child(
-      div()
+      v_flex()
         .flex_1()
         .min_w(0)
-        .text_size(SMALL)
-        .line_height(1.5)
-        .text_color(ui.t.dim)
-        .child(detail ?? ""),
+        .child(div().line_height(1.5).font_medium().child(label))
+        .when(Boolean(detail), (el) =>
+          el.child(div().text_size(SMALL).line_height(1.5).text_color(ui.t.dim).child(detail)),
+        ),
     );
 
 // What you can answer a thread with, in the order its buttons show and its number keys
@@ -253,7 +258,9 @@ function actionsOf(view, row, screens) {
     row.members.length > 1
       ? ` to ${member?.depth === 0 ? "the parent" : (member?.label ?? "")}`
       : "";
-  const replies = row.choices.map((choice, i) => {
+  // A dialog is answered with its own options: a brief's replies beside them would only be
+  // more to read.
+  const replies = (options.length ? [] : row.choices).map((choice, i) => {
     if (choice.action === "open_pr") {
       const pr = row.prs.find((pr) => pr.url === choice.text);
       return {
@@ -266,9 +273,7 @@ function actionsOf(view, row, screens) {
     return {
       label: choice.label,
       detail: `says “${choice.text}”${whomOf(to)}`,
-      // One solid button at most: the likely reply. A dialog's options are the agent's own
-      // and none is likelier, so then nothing is solid.
-      primary: i === 0 && !options.length,
+      primary: i === 0,
       run: (cx) => send(cx, view, row, choice),
     };
   });
