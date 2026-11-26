@@ -55,7 +55,7 @@ const SECTIONS = [
   { id: "finished", label: "Finished", color: "dim" },
 ];
 const MEMBERS_SHOWN = 8; // agent rows in one card; the rest is a count
-const SCREEN_LINES = 10;
+const SCREEN_LINES = 16; // a dialog with four options and their notes
 const INDENT = 28; // a card's body starts under its title: the status icon and the gap
 
 // { [root address]: print and reason }: a dismissed thread stays out of "Needs you" until it
