@@ -113,6 +113,14 @@ Do you want to proceed?
 <pr url="u1" title="fix: 'x'" state="draft" ci="none" review="none"/>
 </thread>`,
   );
+  // The brief before this one goes in last, so the next one stays steady.
+  const before = { status: 'PR "x" open', ball: "others", why: "Waits for a review" };
+  assert.ok(
+    briefInput(members, sessions, screens, prs, before).endsWith(
+      `<previous status="PR 'x' open" ball="others" why="Waits for a review"/>\n</thread>`,
+    ),
+  );
+  assert.ok(!briefInput(members, sessions, screens, prs, { failed: true }).includes("<previous"));
   // Nothing said or shown yet: no brief.
   assert.equal(briefInput(members, [null, null, null], {}, prs), null);
   // Many agents share the input: each keeps the end of its answer.

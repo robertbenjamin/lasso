@@ -21,7 +21,7 @@ import { refreshPrDetails } from "./prdetails.js";
 
 const RETRY = 5 * 60000; // a failed brief waits this long
 // Bump when the brief's fields or bin/lasso-brief change: every brief is made again once.
-export const BRIEF_VERSION = 5;
+export const BRIEF_VERSION = 6;
 // Who has the next step.
 const BALLS = ["you", "agents", "others", "nobody"];
 const SAID = 1200; // of the root agent's latest answer, kept for the Inbox to show
@@ -116,14 +116,23 @@ const prInput = (pr) =>
   (pr.conflict ? ` merge_conflict="yes"` : "") +
   "/>";
 
+// The brief before this one: Haiku keeps its answers unless the thread changed, so a thread
+// does not move between sections from one brief to the next for no reason.
+const previousInput = (old) =>
+  old?.status && old.ball
+    ? `<previous status="${old.status.replaceAll('"', "'")}" ball="${old.ball}" why="${(old.why ?? "").replaceAll('"', "'")}"/>`
+    : null;
+
 // Null when no agent of the thread has said or shown anything yet.
-export function briefInput(members, sessions, screens, prs) {
+export function briefInput(members, sessions, screens, prs, old = null) {
   const share = Math.max(300, Math.floor(INPUT / members.length));
   const agents = members
     .map((member, i) => agentInput(member, sessions[i], screens[member.agent.address]?.text, share))
     .filter(Boolean);
   if (!agents.length) return null;
-  return ["<thread>", ...agents, ...prs.map(prInput), "</thread>"].join("\n");
+  return ["<thread>", ...agents, ...prs.map(prInput), previousInput(old), "</thread>"]
+    .filter(Boolean)
+    .join("\n");
 }
 
 // Each blocked agent's screen: the Inbox shows what it asks, and checks it before a key press.
@@ -178,7 +187,14 @@ export async function refreshBriefs() {
         paths[agent.address] ? readSession(paths[agent.address]).catch(() => null) : null,
       ),
     );
-    const input = briefInput(members, sessions, screens, ofThread);
+    const before = briefs[root.address];
+    const input = briefInput(
+      members,
+      sessions,
+      screens,
+      ofThread,
+      before?.created === root.created_ms ? before : null,
+    );
     if (!input) continue;
     budget--;
     const result = await exec(bin("lasso-brief"), [input]).catch(() => null);

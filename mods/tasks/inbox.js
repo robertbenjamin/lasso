@@ -642,6 +642,7 @@ export function inbox(view, t) {
     count("working", "working"),
     count("waiting", "waiting on others"),
     count("done", "done"),
+    count("quiet", "quiet"),
   ]
     .filter(Boolean)
     .join(" · ");
