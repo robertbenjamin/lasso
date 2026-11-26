@@ -203,7 +203,9 @@ export function inboxRows() {
       reason,
       canDismiss: Boolean(found) && found !== "blocked",
       section: sectionOf({ statuses, prs: ofThread, reason, brief }),
-      status: ["blocked", "done", "working"].find((s) => statuses.includes(s)) ?? "idle",
+      // The thread's dot. Working comes before done, so a thread under "Working" shows as
+      // working even when one of its agents has finished.
+      status: ["blocked", "working", "done"].find((s) => statuses.includes(s)) ?? "idle",
       changed: tab?.changed_at ?? root.created_ms ?? 0,
       recap: recaps[root.address]?.summary ?? null,
       screens,
