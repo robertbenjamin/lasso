@@ -69,14 +69,17 @@ export function parseBrief(answer, { addresses, prUrls }) {
   };
 }
 
-// The end of an answer, from the start of a paragraph or line when one is near the cut.
+// The end of an answer: from the start of a paragraph or line when one is near the cut, else
+// from the next whole word. No dots: the Inbox shows it as "the end of what it said".
 export function answerEnd(text, max = SAID) {
   if (!text || text.length <= max) return text ?? "";
   const end = text.slice(-max);
   const para = end.indexOf("\n\n");
   const line = end.indexOf("\n");
-  const from = para >= 0 && para < max / 2 ? para + 2 : line >= 0 && line < max / 4 ? line + 1 : 0;
-  return `…${from ? "\n\n" : ""}${end.slice(from)}`;
+  const word = end.indexOf(" ");
+  const from =
+    para >= 0 && para < max / 2 ? para + 2 : line >= 0 && line < max / 4 ? line + 1 : word + 1;
+  return end.slice(from);
 }
 
 // Whether a thread gets a new brief. Never while an agent in it works: its print changes
@@ -100,7 +103,7 @@ function agentInput({ agent, depth }, session, screen, share) {
   const asked = session?.prompts.at(-1);
   if (asked) lines.push(`asked: ${oneLine(asked, 300)}`);
   const said = session?.answers.at(-1)?.replace(/\s+/g, " ");
-  if (said) lines.push(`said: ${said.length > share ? "…" : ""}${said.slice(-share)}`);
+  if (said) lines.push(`said: ${said.slice(-share)}`);
   if (status === "blocked" && screen) lines.push(`screen:\n${screen.slice(-share)}`);
   return lines.length ? [head, ...lines, "</agent>"].join("\n") : null;
 }

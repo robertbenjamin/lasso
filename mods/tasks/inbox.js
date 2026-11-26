@@ -18,6 +18,9 @@ import {
   card,
   section,
   button,
+  keyChip,
+  solid,
+  fadeText,
   openUrl,
   BREAK,
   AIR,
@@ -60,7 +63,7 @@ const SCREEN_LINES = 8; // of a blocked agent's screen, when it shows no dialog
 function jump(member) {
   if (member.depth === 0 && member.pane) run("pane.focus", { pane: member.pane.pane });
   else run(member.pane ? "agent.focus" : "terminal.peek", { terminal: member.agent.address });
-  showBoard(false);
+  showBoard(false, { back: false });
 }
 
 const firstLine = (text) => (text ?? "").trim().split("\n")[0];
@@ -93,6 +96,7 @@ function startReply(cx, view, row, member) {
       if (!text || !to) return;
       view.replyTo = null;
       field.set_value("");
+      view.keys?.focus();
       send(cx, view, to, { target: to.target, text });
     });
     field.on("blur", (_e, cx) => {
@@ -130,20 +134,49 @@ function press(cx, view, row, member, shown, key) {
   });
 }
 
+// A row's color: the fade at the end of its text is painted, so it must know (lib/fade-text.js).
+// `on`: the keyboard is on this row.
+const rowBg = (ui, view, id, on) =>
+  solid(on ? ui.t.selected : view.hover === id ? ui.t.hover : ui.t.surface, ui.t.surface);
+const tracksHover = (view, id) => (over, cx) => {
+  if (over) view.hover = id;
+  else if (view.hover === id) view.hover = null;
+  cx.notify();
+};
+// A card row that knows its color. Text that does not fit fades out in it, never "…".
+const fadeRow = (ui, view, id, on, onClick, url = null) =>
+  ui
+    .row(id, url, onClick)
+    .when(on, (el) => el.bg(ui.t.selected))
+    .on_hover(tracksHover(view, id));
+
 // One thread in one row: its state, repo and title, then what a brief or recap says about
 // it, its PRs, a dot per agent, and since when. Click: open the agent that matters, unless
 // the caller says otherwise.
 function threadRow(
   ui,
+  view,
   row,
   now,
-  { note = null, more = [], onClick = () => jump(target(row)) } = {},
+  { note = null, more = [], on = false, onClick = () => jump(target(row)) } = {},
 ) {
   const { t } = ui;
+  const id = `in-row-${row.key}`;
   const repo = repoOf(row.space?.name ?? "", row.pane?.cwd ?? row.root.cwd);
   const head = row.members[0];
-  return ui
-    .row(`in-row-${row.key}`, null, onClick)
+  const text = h_flex()
+    .gap(GAP)
+    .items_center()
+    .child(
+      div()
+        .flex_none()
+        .text_color(row.status === "idle" ? t.muted : t.foreground)
+        .child(head.label),
+    )
+    .when(Boolean(note), (el) =>
+      el.child(div().flex_none().text_size(SMALL).text_color(t.dim).child(note)),
+    );
+  return fadeRow(ui, view, id, on, onClick)
     .when(Boolean(row.tab), (el) =>
       el.on_mouse_down("right", (_e, cx) => {
         cx.stop_propagation();
@@ -154,23 +187,7 @@ function threadRow(
     .when(Boolean(repo), (el) =>
       el.child(spacePill(t, repoSpace(row.allSpaces, repo, row.space?.id), repoAlias(repo))),
     )
-    .child(
-      div()
-        .flex_shrink(1)
-        .min_w(0)
-        .truncate()
-        .text_color(row.status === "idle" ? t.muted : t.foreground)
-        .child(head.label),
-    )
-    .child(
-      div()
-        .flex_1()
-        .min_w(0)
-        .truncate()
-        .text_size(SMALL)
-        .text_color(t.dim)
-        .child(note ?? ""),
-    )
+    .child(fadeText(text, rowBg(ui, view, id, on), id, view))
     .children(row.prs.map((pr) => prChip(t, pr)))
     .when(row.members.length > 1, (el) =>
       el.child(
@@ -194,11 +211,13 @@ function threadRow(
 }
 
 // A real button with what it does beside it: you see the exact text before it goes out.
-const act = (ui, id, label, detail, onClick, { primary = false, tip = null } = {}) =>
+// `key`: the key that presses it.
+const act = (ui, id, { key, label, detail, run: onClick, primary = false, tip = null }) =>
   h_flex()
     .py(AIR)
     .gap(GAP)
     .items_center()
+    .child(keyChip(ui.t, key))
     .child(
       button(ui.t, id, label, primary)
         .cursor_pointer()
@@ -213,47 +232,65 @@ const act = (ui, id, label, detail, onClick, { primary = false, tip = null } = {
       div()
         .flex_1()
         .min_w(0)
-        .truncate()
         .text_size(SMALL)
+        .line_height(1.5)
         .text_color(ui.t.dim)
-        .tooltip(detail || label)
         .child(detail ?? ""),
     );
 
-// A reply. `primary`: the likely one, the card's one solid button.
-function choiceAct(ui, view, row, choice, i, primary) {
-  const id = `in-choice-${row.key}-${i}`;
-  if (choice.action === "open_pr") {
-    const pr = row.prs.find((pr) => pr.url === choice.text);
-    return act(
-      ui,
-      id,
-      choice.label,
-      pr ? `opens ${prName(pr)}` : choice.text,
-      (cx) => openUrl(cx, choice.text),
-      { primary },
-    );
-  }
-  const to = row.members.find((m) => m.agent.address === choice.target);
-  const whom = to?.depth === 0 ? "the parent" : (to?.label ?? choice.target);
-  const says = `says “${choice.text}”${row.members.length > 1 ? ` to ${whom}` : ""}`;
-  return act(ui, id, choice.label, says, (cx) => send(cx, view, row, choice), { primary });
+// What you can answer a thread with, in the order its buttons show and its number keys
+// press: the options of a blocked agent's dialog, then the replies, then your own words.
+function actionsOf(view, row, screens) {
+  const options = screens.flatMap((shown) =>
+    (shown.dialog?.options ?? []).map((option) => ({
+      label: option.label,
+      detail: option.note,
+      tip: `Presses ${option.key} in the agent, if its screen still shows this`,
+      run: (cx) => press(cx, view, row, shown.member, shown.text, option.key),
+    })),
+  );
+  const whomOf = (member) =>
+    row.members.length > 1
+      ? ` to ${member?.depth === 0 ? "the parent" : (member?.label ?? "")}`
+      : "";
+  const replies = row.choices.map((choice, i) => {
+    if (choice.action === "open_pr") {
+      const pr = row.prs.find((pr) => pr.url === choice.text);
+      return {
+        label: choice.label,
+        detail: pr ? `opens ${prName(pr)}` : choice.text,
+        run: (cx) => openUrl(cx, choice.text),
+      };
+    }
+    const to = row.members.find((m) => m.agent.address === choice.target);
+    return {
+      label: choice.label,
+      detail: `says “${choice.text}”${whomOf(to)}`,
+      // One solid button at most: the likely reply. A dialog's options are the agent's own
+      // and none is likelier, so then nothing is solid.
+      primary: i === 0 && !options.length,
+      run: (cx) => send(cx, view, row, choice),
+    };
+  });
+  // A blocked agent takes no message, only an answer to its dialog.
+  const member = target(row);
+  const own =
+    member.status === "blocked"
+      ? []
+      : [
+          {
+            label: "Reply",
+            detail: `type your own answer${whomOf(member)}`,
+            reply: true,
+            run: (cx) => startReply(cx, view, row, member),
+          },
+        ];
+  return [...options, ...replies, ...own].map((action, i) => ({ ...action, key: String(i + 1) }));
 }
 
-// "Reply": your own answer to the agent the thread waits on, typed here. A blocked agent
-// takes no message, only an answer to its dialog.
-function replyAct(ui, view, row) {
-  const { t } = ui;
-  const member = target(row);
-  if (member.status === "blocked") return null;
-  if (view.replyTo?.key !== row.key || !view.reply) {
-    const whom =
-      row.members.length > 1 ? ` to ${member.depth === 0 ? "the parent" : member.label}` : "";
-    return act(ui, `in-reply-${row.key}`, "Reply", `type your own answer${whom}`, (cx) =>
-      startReply(cx, view, row, member),
-    );
-  }
-  return div()
+// The field you type your own reply in, in place of its "Reply" button.
+const replyField = (ui, view) =>
+  div()
     .py(AIR)
     .child(
       Input.new(view.reply)
@@ -262,15 +299,15 @@ function replyAct(ui, view, row) {
         .px(PAD)
         .rounded(RADIUS_SM)
         .border_1()
-        .border_color(t.accent)
-        .bg(t.background)
+        .border_color(ui.t.accent)
+        .bg(ui.t.background)
         .text_size(TEXT)
-        .text_color(t.foreground),
+        .text_color(ui.t.foreground),
     );
-}
 
 // What a blocked agent shows, in the terminal's font: you read what you answer. A dialog's
-// question is prose the terminal broke into lines, so it wraps here; a screen keeps its lines.
+// question is prose the terminal broke into lines, so it wraps here; a screen keeps its
+// lines, cut at the box's edge.
 function screenBox(ui, lines, wrap) {
   const { t } = ui;
   return v_flex()
@@ -289,22 +326,27 @@ function screenBox(ui, lines, wrap) {
         : lines.map((line) =>
             div()
               .h(LINE - 2)
-              .truncate()
+              .overflow_hidden()
+              .whitespace_nowrap()
               .child(line),
           ),
     );
 }
 
-function memberRow(ui, member) {
+function memberRow(ui, view, member) {
   const { t } = ui;
-  return ui
-    .row(`in-m-${member.agent.address}`, null, (_e, cx) => {
-      cx.stop_propagation();
-      jump(member);
-    })
+  const id = `in-m-${member.agent.address}`;
+  const label = div()
+    .flex_none()
+    .text_color(member.status === "idle" ? t.muted : t.foreground)
+    .child(member.label);
+  return fadeRow(ui, view, id, false, (_e, cx) => {
+    cx.stop_propagation();
+    jump(member);
+  })
     .pl(Math.min(member.depth - 1, 4) * (SLOT + GAP))
-    .child(ui.slot(statusMark(t, member.status, `in-m-${member.agent.address}`)))
-    .child(ui.fill(member.label, member.status === "idle" ? t.muted : t.foreground));
+    .child(ui.slot(statusMark(t, member.status, id)))
+    .child(fadeText(label, rowBg(ui, view, id, false), id, view));
 }
 
 // A small text action: quiet until you point at it.
@@ -323,20 +365,24 @@ const link = (ui, id, label, onClick, tip = null) =>
     })
     .child(label);
 
-// One thread that needs you, in full, as a card's rows: the thread, why it needs you, what
-// its agent said or shows, the buttons to answer with, and its other agents.
-function oneRows(ui, view, row, now) {
+const dismiss = (row) => setShared(DISMISSED, { ...shared(DISMISSED), [row.key]: row.mark });
+const peek = (row) => run("terminal.peek", { terminal: target(row).agent.address });
+
+// One thread that needs you, as a card's rows: the thread, why it needs you, what its agent
+// shows, the buttons to answer with, and its other agents. Short on purpose: the agent's own
+// words stay folded until you ask for them.
+function oneRows(ui, view, row, now, actions) {
   const { t } = ui;
   const reason = reasonOf(row);
   const acted = view.acted.get(row.key) === row.print;
   const others = row.members.slice(1);
-
-  // A dialog shows as its question and one button per option; any other screen, as its end.
-  const screens = row.members
-    .filter((member) => member.status === "blocked")
-    .map((member) => ({ member, text: row.screens[member.agent.address]?.text }))
-    .filter((shown) => shown.text)
-    .map((shown) => ({ ...shown, dialog: screenDialog(shown.text) }));
+  const replying = view.replyTo?.key === row.key && view.reply;
+  const lines = acted
+    ? [ui.row(`in-sent-${row.key}`).child(ui.small("Sent. Waiting for the agent."))]
+    : actions.map((action, i) =>
+        action.reply && replying ? replyField(ui, view) : act(ui, `in-act-${row.key}-${i}`, action),
+      );
+  // A dialog shows as its question; any other screen, as its end.
   const shownLines = ({ text, dialog }) =>
     dialog
       ? dialog.question
@@ -344,40 +390,12 @@ function oneRows(ui, view, row, now) {
           .split("\n")
           .filter((line) => line.trim())
           .slice(-SCREEN_LINES);
-  const options = (shown) =>
-    (shown.dialog?.options ?? []).map((option) =>
-      act(
-        ui,
-        `in-key-${shown.member.agent.address}-${option.key}`,
-        option.label,
-        option.note,
-        (cx) => press(cx, view, row, shown.member, shown.text, option.key),
-        { tip: `Presses ${option.key} in the agent, if its screen still shows this` },
-      ),
-    );
-  const actions = acted
-    ? [ui.row(`in-sent-${row.key}`).child(ui.small("Sent. Waiting for the agent."))]
-    : [
-        ...screens.flatMap(options),
-        // One solid button at most: the likely reply. A dialog's options are the agent's own
-        // and none is likelier, so then nothing is solid.
-        ...row.choices.map((choice, i) =>
-          choiceAct(
-            ui,
-            view,
-            row,
-            choice,
-            i,
-            i === 0 && !screens.length && choice.action === "send",
-          ),
-        ),
-        replyAct(ui, view, row),
-      ].filter(Boolean);
   // The agent's own words, when it asked in an answer and not in a dialog.
-  const said = screens.length ? null : row.brief?.said;
+  const said = row.screensShown.length ? null : row.brief?.said;
+  const saidOpen = view.saidOpen === row.key;
 
   return [
-    threadRow(ui, row, now),
+    threadRow(ui, view, row, now),
     BREAK,
     v_flex()
       .py(AIR)
@@ -397,9 +415,21 @@ function oneRows(ui, view, row, now) {
             div()
               .flex_1()
               .min_w(0)
-              .truncate()
               .text_color(t.dim)
               .child(reason.status ?? ""),
+          )
+          .when(Boolean(said), (el) =>
+            el.child(
+              link(
+                ui,
+                `in-said-link-${row.key}`,
+                saidOpen ? "Hide its words" : "Its own words",
+                (cx) => {
+                  view.saidOpen = saidOpen ? null : row.key;
+                  cx.notify();
+                },
+              ),
+            ),
           ),
       ),
     row.briefFailed && !row.brief
@@ -407,7 +437,7 @@ function oneRows(ui, view, row, now) {
           .row(`in-nobrief-${row.key}`)
           .child(ui.small("No brief: the last try failed. It tries again in a few minutes."))
       : null,
-    said
+    said && saidOpen
       ? div()
           .py(AIR)
           .text_size(SMALL)
@@ -415,23 +445,41 @@ function oneRows(ui, view, row, now) {
           .line_height(1.5)
           .child(TextView.markdown(`in-said-${row.key}`, said))
       : null,
-    ...screens
+    ...row.screensShown
       .filter((shown) => shownLines(shown).length)
       .map((shown) => screenBox(ui, shownLines(shown), Boolean(shown.dialog))),
-    actions.length ? BREAK : null,
-    ...actions,
+    lines.length ? BREAK : null,
+    ...lines,
     others.length ? BREAK : null,
-    ...others.slice(0, MEMBERS_SHOWN).map((member) => memberRow(ui, member)),
+    ...others.slice(0, MEMBERS_SHOWN).map((member) => memberRow(ui, view, member)),
     others.length > MEMBERS_SHOWN
       ? ui.row(`in-more-${row.key}`).child(ui.small(`and ${others.length - MEMBERS_SHOWN} more`))
       : null,
   ];
 }
 
+// The keys of a view, as one quiet line under it.
+const hints = (ui, pairs) =>
+  h_flex()
+    .px(PAD)
+    .pt(GAP)
+    .gap(PAD)
+    .flex_wrap()
+    .children(
+      pairs.map(([keys, does]) =>
+        h_flex()
+          .gap(4)
+          .items_center()
+          .children(keys.map((key) => keyChip(ui.t, key)))
+          .child(ui.small(does)),
+      ),
+    );
+
 // The one-at-a-time view: the thread that needs you most, alone, then the next one.
 function oneView(ui, view, needs, rest, now) {
   const { t } = ui;
-  if (!needs.length)
+  if (!needs.length) {
+    view.nav = { one: true };
     return [
       div().text_color(t.foreground).child("Nothing needs you."),
       div()
@@ -439,6 +487,7 @@ function oneView(ui, view, needs, rest, now) {
         .text_color(t.dim)
         .child(rest || "No agents open."),
     ];
+  }
   // Stay on the thread you look at; when it is gone, the one that took its place.
   const found = needs.findIndex((row) => row.key === view.oneKey);
   const at = found >= 0 ? found : Math.min(view.oneAt ?? 0, needs.length - 1);
@@ -446,19 +495,30 @@ function oneView(ui, view, needs, rest, now) {
   view.oneKey = row.key;
   view.oneAt = at;
   const reason = reasonOf(row);
-  const go = (by) => (_cx_e, cx) => {
+  row.screensShown = row.members
+    .filter((member) => member.status === "blocked")
+    .map((member) => ({ member, text: row.screens[member.agent.address]?.text }))
+    .filter((shown) => shown.text)
+    .map((shown) => ({ ...shown, dialog: screenDialog(shown.text) }));
+  const acted = view.acted.get(row.key) === row.print;
+  const actions = acted ? [] : actionsOf(view, row, row.screensShown);
+  const step = (by) => {
     view.oneAt = (at + by + needs.length) % needs.length;
     view.oneKey = needs[view.oneAt].key;
-    cx.notify();
   };
-  const step = (id, icon, by) =>
+  // The keys do what the screen shows (keyDown).
+  view.nav = { one: true, row, actions, step };
+  const arrow = (id, icon, by) =>
     button(t, id, svg(`mods/workspace-chrome/chevron-${icon}.svg`).size(14).text_color(t.muted))
       .px(GAP)
       .when(needs.length > 1, (el) =>
         el
           .cursor_pointer()
           .hover((s) => s.opacity(0.88))
-          .on_click(go(by)),
+          .on_click((_e, cx) => {
+            step(by);
+            cx.notify();
+          }),
       )
       .when(needs.length < 2, (el) => el.opacity(0.4));
   return [
@@ -473,21 +533,15 @@ function oneView(ui, view, needs, rest, now) {
           .text_color(t.dim)
           .child(`${at + 1} of ${needs.length} that need you`),
       )
-      .child(step("in-prev", "left", -1))
-      .child(step("in-next", "right", 1)),
-    card(ui, `in-one-${row.key}`, oneRows(ui, view, row, now)),
+      .child(arrow("in-prev", "left", -1))
+      .child(arrow("in-next", "right", 1)),
+    card(ui, `in-one-${row.key}`, oneRows(ui, view, row, now, actions)),
     h_flex()
       .px(PAD)
       .gap(PAD)
       .child(link(ui, `in-open-${row.key}`, "Open agent", () => jump(target(row))))
       .child(
-        link(
-          ui,
-          `in-peek-${row.key}`,
-          "Peek",
-          () => run("terminal.peek", { terminal: target(row).agent.address }),
-          "Look at the agent over this page",
-        ),
+        link(ui, `in-peek-${row.key}`, "Peek", () => peek(row), "Look at the agent over this page"),
       )
       .when(Boolean(reason.pr), (el) =>
         el.child(
@@ -503,11 +557,19 @@ function oneView(ui, view, needs, rest, now) {
             ui,
             `in-dismiss-${row.key}`,
             "Dismiss",
-            () => setShared(DISMISSED, { ...shared(DISMISSED), [row.key]: row.mark }),
+            () => dismiss(row),
             "Hide it until something in this thread changes",
           ),
         ),
       ),
+    hints(ui, [
+      [["←", "→"], "thread"],
+      [actions.length > 1 ? ["1", String(actions.length)] : ["1"], "answer"],
+      [["↵"], "open agent"],
+      [["P"], "peek"],
+      ...(row.canDismiss ? [[["D"], "dismiss"]] : []),
+      [["Esc"], "overview"],
+    ]),
   ];
 }
 
@@ -528,57 +590,68 @@ function closeLink(ui, view, row) {
 }
 
 // One of your open PRs that no agent works on.
-const prRow = (ui, pr, now) =>
-  ui
-    .row(`in-pr-row-${pr.url}`, pr.url)
+function prRow(ui, view, pr, now) {
+  const id = `in-pr-row-${pr.url}`;
+  const title = div().flex_none().text_color(ui.t.muted).child(bare(pr.title));
+  return fadeRow(ui, view, id, false, null, pr.url)
     .child(ui.slot(svg("mods/workspace-chrome/git-branch.svg").size(SLOT).text_color(ui.t.dim)))
     .child(ui.small(repoAlias(pr.repo)))
-    .child(ui.fill(bare(pr.title), ui.t.muted))
+    .child(fadeText(title, rowBg(ui, view, id, false), id, view))
     .child(prChip(ui.t, pr))
     .child(ui.small(duration(now - pr.updated)));
+}
+
+// Opens a thread from the overview: one that needs you, in the one-at-a-time view; any other,
+// at its agent.
+function openRow(view, row) {
+  if (row.section !== "needs") return jump(target(row));
+  view.oneKey = row.key;
+  setShared(VIEW, "one");
+}
 
 // The overview: every thread in one row, by section. A thread that needs you also says why,
 // and a click on it opens it in the one-at-a-time view.
 function listView(ui, view, rows, waiting, now) {
   const { t } = ui;
+  const order = []; // the threads the arrow keys walk, as shown
+  const onRow = (row) => view.keyed && view.sel === row.key;
   const noteOf = (row) =>
     (row.section === "waiting" && row.brief?.why) || row.brief?.status || row.recap;
   const line = (row) =>
-    threadRow(ui, row, now, {
+    threadRow(ui, view, row, now, {
       note: noteOf(row),
+      on: onRow(row),
       more: row.section === "done" && row.ownsTab ? [closeLink(ui, view, row)] : [],
     });
   const needsLines = (row) => {
     const reason = reasonOf(row);
-    const open = () => {
-      view.oneKey = row.key;
-      setShared(VIEW, "one");
-    };
+    const id = `in-why-${row.key}`;
+    const open = () => openRow(view, row);
+    const why = div().flex_none().text_color(t.muted).child(reason.why);
     return [
-      threadRow(ui, row, now, { onClick: open }),
-      ui
-        .row(`in-why-${row.key}`, null, open)
+      threadRow(ui, view, row, now, { on: onRow(row), onClick: open }),
+      fadeRow(ui, view, id, onRow(row), open)
         .child(ui.slot(div()))
         .child(ui.small(reason.label, t[reason.color] ?? t.dim))
-        .child(ui.fill(reason.why, t.muted)),
+        .child(fadeText(why, rowBg(ui, view, id, onRow(row)), id, view)),
     ];
   };
   const DOT = { needs: t.blocked, working: t.working };
-  return SECTIONS.map(({ id, label }) => {
+  const parts = SECTIONS.map(({ id, label }) => {
     const ofSection = rows.filter((row) => row.section === id);
-    const lines =
-      id === "needs"
-        ? ofSection.flatMap((row, i) => [i ? BREAK : null, ...needsLines(row)])
-        : [
-            ...ofSection.map(line),
-            ...(id === "waiting" ? waiting : []).map((pr) => prRow(ui, pr, now)),
-          ];
-    const count = ofSection.length + (id === "waiting" ? waiting.length : 0);
+    const prs = id === "waiting" ? waiting : [];
+    const count = ofSection.length + prs.length;
     if (!count) return null;
+    const folded = view.folded.has(id);
     // Needs you shows whole: it is what the page is for. The rest shows what a glance takes in.
     const all = id === "needs" || view.expanded.has(id) || count <= SECTION_ROWS;
-    const shown = all ? lines : lines.slice(0, SECTION_ROWS);
-    const folded = view.folded.has(id);
+    const shown = folded ? [] : all ? ofSection : ofSection.slice(0, SECTION_ROWS);
+    const shownPrs = folded ? [] : prs.slice(0, all ? prs.length : SECTION_ROWS - shown.length);
+    order.push(...shown);
+    const lines =
+      id === "needs"
+        ? shown.flatMap((row, i) => [i ? BREAK : null, ...needsLines(row)])
+        : [...shown.map(line), ...shownPrs.map((pr) => prRow(ui, view, pr, now))];
     return section(ui, `in-${id}`, {
       icon: ui.mark(DOT[id] ?? t.dim),
       name: label,
@@ -592,7 +665,7 @@ function listView(ui, view, rows, waiting, now) {
         ? []
         : [
             [
-              ...shown,
+              ...lines,
               all
                 ? null
                 : ui
@@ -606,6 +679,58 @@ function listView(ui, view, rows, waiting, now) {
           ],
     });
   }).filter(Boolean);
+  view.nav = { one: false, order };
+  if (parts.length)
+    parts.push(
+      hints(ui, [
+        [["↑", "↓"], "move"],
+        [["↵"], "open"],
+        [["Tab"], "one at a time"],
+        [["Esc"], "close"],
+      ]),
+    );
+  return parts;
+}
+
+// The page's keys. They act on what the last draw showed (view.nav), and only plain keys:
+// with ⌘, ctrl or alt a key is Herdr's.
+function keyDown(view, e, cx) {
+  const held = e.modifiers ?? {};
+  const nav = view.nav;
+  if (!nav || held.platform || held.control || held.alt) return;
+  const key = e.key;
+  // While you type a reply, only Esc is the page's: it gives the reply up.
+  if (view.replyTo) {
+    if (key !== "escape") return;
+    view.replyTo = null;
+    view.keys?.focus();
+  } else if (key === "escape") {
+    if (nav.one) setShared(VIEW, "list");
+    else showBoard(false);
+  } else if (key === "tab") toggleView();
+  else if (nav.one) {
+    const action = /^[1-9]$/.test(key) ? nav.actions?.[Number(key) - 1] : null;
+    if (action) action.run(cx);
+    else if (!nav.row) return;
+    else if (key === "left") nav.step(-1);
+    else if (key === "right") nav.step(1);
+    else if (key === "enter") jump(target(nav.row));
+    else if (key === "p") peek(nav.row);
+    else if (key === "d" && nav.row.canDismiss) dismiss(nav.row);
+    else return;
+  } else {
+    const at = nav.order.findIndex((row) => row.key === view.sel);
+    const move = { down: 1, up: -1 }[key];
+    if (move && nav.order.length) {
+      // The first press shows where you are: the top row.
+      const next = view.keyed && at >= 0 ? at + move : 0;
+      view.sel = nav.order[Math.max(0, Math.min(nav.order.length - 1, next))].key;
+      view.keyed = true;
+    } else if (key === "enter" && view.keyed && at >= 0) openRow(view, nav.order[at]);
+    else return;
+  }
+  cx.stop_propagation();
+  cx.notify();
 }
 
 export function inbox(view, t) {
@@ -613,6 +738,14 @@ export function inbox(view, t) {
   const focusedTab = focused()?.tab,
     openedFrom = shared("task.boardFrom");
   if (focusedTab && openedFrom && focusedTab !== openedFrom && boardShown()) showBoard(false);
+  // Each time the page opens it takes the keyboard, and shows no row as picked until a key
+  // moves.
+  const opened = shared("task.boardOpened")?.at;
+  if (view.keys && boardShown() && opened !== view.openedSeen) {
+    view.openedSeen = opened;
+    view.keyed = false;
+    view.afterDraw?.(() => view.keys.focus());
+  }
 
   view.acted ??= new Map(); // root address → the print it had when you replied
   view.expanded ??= new Set(); // sections that show all their rows
@@ -655,6 +788,10 @@ export function inbox(view, t) {
         ? "Nothing needs you."
         : null;
   return v_flex()
+    .id("in-page")
+    .when(Boolean(view.keys), (el) =>
+      el.track_focus(view.keys).on_key_down((e, cx) => keyDown(view, e, cx)),
+    )
     .size_full()
     .min_h(0)
     .rounded(RADIUS)

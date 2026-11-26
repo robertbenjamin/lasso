@@ -96,6 +96,9 @@ the buttons to answer it, then the next one. A click on a thread that needs you 
   the thread's PRs. It says where the thread stands, who has the next step, and up to 3 replies you
   would likely give. A reply button shows the exact text it sends. A brief shows only while its thread
   is as it was when the brief was made: a new turn or a PR change hides it until the next one is in.
+- **Keys.** The page takes the keyboard while it shows, and a line under it lists the keys.
+  Overview: ↑ ↓ move, ↵ opens, Tab switches views, Esc closes. One at a time: ← → change the
+  thread, a number presses that button, ↵ opens the agent, P peeks, D dismisses, Esc goes back.
 - **Reply** types your own answer to the agent, from its card.
 - **Blocked agents.** The card shows the question of the agent's dialog and one button per
   option. A button presses its number only if the agent's screen still shows the same thing.

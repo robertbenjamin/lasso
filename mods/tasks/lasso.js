@@ -72,9 +72,11 @@ function cycleKind(tab) {
 }
 
 // Returns true for the pages. mods/lasso-data writes the shared data that every copy reads.
-export function initWork(cx) {
+export function initWork(cx, view) {
   keepConfFresh(cx);
   const isPage = Boolean(props()?.board || props()?.nav || props()?.boardBar);
+  // The Inbox takes the keyboard while it shows (inbox.js).
+  if (props()?.board) view.keys = cx.focus_handle();
   if (isPage) cx.timer.every(30000, (cx) => cx.notify()); // the "5m ago" texts
   return isPage;
 }
@@ -159,6 +161,8 @@ export function withSetup(list) {
 // Called first in every render. Null: draw the agents list.
 export function page(view, t, narrow, cx) {
   view.redrawIn = (ms) => cx.timer.after(ms, (cx) => cx.notify());
+  // Focus cannot move while a view draws: the Inbox takes the keyboard right after.
+  view.afterDraw = (run) => cx.timer.after(1, run);
   const pageProps = props() ?? {};
   if (pageProps.kindMenu) return kindMenu(view, t);
   if (pageProps.board) return inbox(view, t);

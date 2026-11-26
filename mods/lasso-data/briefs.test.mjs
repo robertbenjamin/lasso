@@ -136,7 +136,7 @@ Do you want to proceed?
     [],
   );
   assert.ok(input.length < 60 * 400, String(input.length));
-  assert.ok(input.includes("…xxx") && input.includes("the end\n</agent>"));
+  assert.ok(input.includes("said: xxx") && input.includes("the end\n</agent>"));
 });
 
 test("answerEnd", () => {
@@ -145,8 +145,8 @@ test("answerEnd", () => {
   // Cut inside a paragraph, with a new one close by: it starts there.
   assert.equal(
     answerEnd(`${"a".repeat(50)} tail of one\n\nSecond.\n\nThird?`, 30),
-    "…\n\nSecond.\n\nThird?",
+    "Second.\n\nThird?",
   );
-  // No break near the cut: it starts mid-sentence.
-  assert.equal(answerEnd("x".repeat(40), 10), `…${"x".repeat(10)}`);
+  // No break near the cut: it starts at the next whole word.
+  assert.equal(answerEnd(`${"x".repeat(40)} last words here`, 20), "last words here");
 });

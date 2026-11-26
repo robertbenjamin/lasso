@@ -91,7 +91,7 @@ export default class Agents extends View {
     if (props()?.kindMenu) { this.at = null; this.handle = cx.focus_handle(); this.handle.focus(); return; }
     if (props()?.sortMenu) return;
     this.folded = new Set();
-    if (L.initWork(cx)) return;
+    if (L.initWork(cx, this)) return;
     // Each agent's last state and when it changed (ms), kept across restarts.
     try { this.changed = JSON.parse(localStorage.getItem("changed") ?? "{}"); } catch { this.changed = {}; }
     if (!this.changed || typeof this.changed !== "object" || Array.isArray(this.changed)) this.changed = {};

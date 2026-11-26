@@ -16,6 +16,7 @@ import {
   TITLE,
   tourNote,
   button as baseButton,
+  keyChip,
 } from "./lib/shared.js";
 import { MODELS, detectModel, withoutModel } from "./models.js";
 import { keys } from "./typing.js";
@@ -271,20 +272,8 @@ export default class NewWork extends View {
     const modelNote = chosen.found
       ? `${named.name} from “${this.text.slice(chosen.found.start, chosen.found.end)}”`
       : "";
-    // A key as a chip: an icon (svg) or a word, so ⌘ and ↵ don't fall back to odd font glyphs.
     const key = (k) =>
-      h_flex()
-        .h(20)
-        .min_w(20)
-        .px(k.endsWith(".svg") ? 0 : 6)
-        .justify_center()
-        .items_center()
-        .rounded(RADIUS_SM)
-        .border_1()
-        .border_color(t.border)
-        .text_size(SMALL)
-        .text_color(t.muted)
-        .child(k.endsWith(".svg") ? svg(`mods/new-work/${k}`).size(SMALL).text_color(t.muted) : k);
+      keyChip(t, k.endsWith(".svg") ? svg(`mods/new-work/${k}`).size(SMALL).text_color(t.muted) : k);
     const segment = ({ id, name, version }) => {
       const on = chosen.model === id;
       return h_flex()

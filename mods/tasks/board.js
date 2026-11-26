@@ -3,14 +3,23 @@
 // page, and the pieces its rows share with the sidebar.
 
 import { h_flex } from "gpui-base";
-import { run, setShared, focused } from "herdr";
+import { run, shared, setShared, focused } from "herdr";
 import { prLook, boardShown, openUrl } from "./lib/shared.js";
 
-export const showBoard = (on) => {
+// `back`: closing gives the keyboard back to the pane the page was opened from. Not when a
+// row opened an agent: then that agent has it.
+export const showBoard = (on, { back = true } = {}) => {
   if (on === boardShown()) return;
-  // Saved now, because a hidden board doesn't see tab changes.
-  if (on) setShared("task.boardFrom", focused()?.tab ?? null);
+  if (on) {
+    // Saved now, because a hidden board doesn't see tab changes. `opened` tells the page to
+    // take the keyboard (inbox.js).
+    const from = focused();
+    setShared("task.boardFrom", from?.tab ?? null);
+    setShared("task.boardOpened", { at: Date.now(), pane: from?.pane ?? null });
+  }
   run("layout.select", { stack: "work-stack", child: on ? "board-page" : "work" });
+  const pane = shared("task.boardOpened")?.pane;
+  if (!on && back && pane) run("pane.focus", { pane });
 };
 export const toggleBoard = () => showBoard(!boardShown());
 
