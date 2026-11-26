@@ -17,7 +17,6 @@ import {
   cardKit,
   card,
   section,
-  button,
   keyChip,
   solid,
   fadeText,
@@ -463,20 +462,35 @@ function oneRows(ui, view, row, now, actions) {
   ];
 }
 
-// The keys of a view, as one quiet line under it.
-const hints = (ui, pairs) =>
+// What you can do in a view besides answering, as one quiet line under it: the key, then
+// the word. An item with `run` is also a button, so the pointer and the keyboard share it.
+const hints = (ui, items) =>
   h_flex()
     .px(PAD)
     .pt(GAP)
     .gap(PAD)
     .flex_wrap()
     .children(
-      pairs.map(([keys, does]) =>
+      items.filter(Boolean).map(({ id, keys = [], does, run: onClick, tip }) =>
         h_flex()
+          .id(`in-hint-${id}`)
           .gap(4)
           .items_center()
+          .text_size(SMALL)
+          .text_color(ui.t.dim)
+          .when(Boolean(tip), (el) => el.tooltip(tip))
+          .when(Boolean(onClick), (el) =>
+            el
+              .cursor_pointer()
+              .hover((s) => s.text_color(ui.t.foreground))
+              .on_click((_e, cx) => {
+                cx.stop_propagation();
+                onClick(cx);
+                cx.notify();
+              }),
+          )
           .children(keys.map((key) => keyChip(ui.t, key)))
-          .child(ui.small(does)),
+          .child(does),
       ),
     );
 
@@ -513,19 +527,6 @@ function oneView(ui, view, needs, rest, now) {
   };
   // The keys do what the screen shows (keyDown).
   view.nav = { one: true, row, actions, step };
-  const arrow = (id, icon, by) =>
-    button(t, id, svg(`mods/workspace-chrome/chevron-${icon}.svg`).size(14).text_color(t.muted))
-      .px(GAP)
-      .when(needs.length > 1, (el) =>
-        el
-          .cursor_pointer()
-          .hover((s) => s.opacity(0.88))
-          .on_click((_e, cx) => {
-            step(by);
-            cx.notify();
-          }),
-      )
-      .when(needs.length < 2, (el) => el.opacity(0.4));
   return [
     h_flex()
       .gap(GAP)
@@ -537,43 +538,32 @@ function oneView(ui, view, needs, rest, now) {
           .text_size(SMALL)
           .text_color(t.dim)
           .child(`${at + 1} of ${needs.length} that need you`),
-      )
-      .child(arrow("in-prev", "left", -1))
-      .child(arrow("in-next", "right", 1)),
-    card(ui, `in-one-${row.key}`, oneRows(ui, view, row, now, actions)),
-    h_flex()
-      .px(PAD)
-      .gap(PAD)
-      .child(link(ui, `in-open-${row.key}`, "Open agent", () => jump(target(row))))
-      .child(
-        link(ui, `in-peek-${row.key}`, "Peek", () => peek(row), "Look at the agent over this page"),
-      )
-      .when(Boolean(reason.pr), (el) =>
-        el.child(
-          link(ui, `in-pr-${row.key}`, `Open ${prName(reason.pr)}`, (cx) =>
-            openUrl(cx, reason.pr.url),
-          ),
-        ),
-      )
-      .child(div().flex_1())
-      .when(row.canDismiss, (el) =>
-        el.child(
-          link(
-            ui,
-            `in-dismiss-${row.key}`,
-            "Dismiss",
-            () => dismiss(row),
-            "Hide it until something in this thread changes",
-          ),
-        ),
       ),
+    card(ui, `in-one-${row.key}`, oneRows(ui, view, row, now, actions)),
     hints(ui, [
-      [["←", "→"], "thread"],
-      [actions.length > 1 ? ["1", String(actions.length)] : ["1"], "answer"],
-      [["↵"], "open agent"],
-      [["P"], "peek"],
-      ...(row.canDismiss ? [[["D"], "dismiss"]] : []),
-      [["Esc"], "overview"],
+      needs.length > 1 && { id: "prev", keys: ["←"], does: "previous", run: () => step(-1) },
+      needs.length > 1 && { id: "next", keys: ["→"], does: "next", run: () => step(1) },
+      { id: "open", keys: ["↵"], does: "open agent", run: () => jump(target(row)) },
+      {
+        id: "peek",
+        keys: ["P"],
+        does: "peek",
+        run: () => peek(row),
+        tip: "Look at the agent over this page",
+      },
+      reason.pr && {
+        id: "pr",
+        does: `open ${prName(reason.pr)}`,
+        run: (cx) => openUrl(cx, reason.pr.url),
+      },
+      row.canDismiss && {
+        id: "dismiss",
+        keys: ["D"],
+        does: "dismiss",
+        run: () => dismiss(row),
+        tip: "Hide it until something in this thread changes",
+      },
+      { id: "back", keys: ["Esc"], does: "overview", run: () => setShared(VIEW, "list") },
     ]),
   ];
 }
@@ -694,10 +684,10 @@ function listView(ui, view, rows, waiting, now) {
   if (parts.length)
     parts.push(
       hints(ui, [
-        [["↑", "↓"], "move"],
-        [["↵"], "open"],
-        [["Tab"], "one at a time"],
-        [["Esc"], "close"],
+        { id: "move", keys: ["↑", "↓"], does: "move" },
+        { id: "open", keys: ["↵"], does: "open" },
+        { id: "view", keys: ["Tab"], does: "one at a time", run: () => setShared(VIEW, "one") },
+        { id: "close", keys: ["Esc"], does: "close", run: () => showBoard(false) },
       ]),
     );
   return parts;
