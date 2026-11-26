@@ -80,6 +80,10 @@ nothing.
 ⌘K, or the Work row in the sidebar. One row per thread: a top-level agent and every agent under
 it. ⌘J goes straight to the agent of the thread that needs you most.
 
+The page has two views, switched in its bar. **Overview** lists every thread in one row, by
+section. **One at a time** shows a single thread that needs you, with what its agent said and
+the buttons to answer it, then the next one. A click on a thread that needs you opens it there.
+
 | Section               | What is in it                                                                                                                            |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | **Needs you**         | An agent is blocked or asked you something, CI failed, a reviewer asked for changes, an agent stopped midway, or a PR is ready to merge. |
@@ -90,12 +94,12 @@ it. ⌘J goes straight to the agent of the thread that needs you most.
 
 - **Briefs.** When a thread comes to rest, Haiku reads each agent's latest prompt and answer and
   the thread's PRs. It says where the thread stands, who has the next step, and up to 3 replies you
-  would likely give. A reply row shows the exact text it sends. A brief shows only while its thread
+  would likely give. A reply button shows the exact text it sends. A brief shows only while its thread
   is as it was when the brief was made: a new turn or a PR change hides it until the next one is in.
   A new brief that needs you also shows as a toast: click it to go to the agent.
 - **Reply** types your own answer to the agent, from its card.
-- **Blocked agents.** The card shows the question of the agent's dialog and one row per option.
-  A row presses its number only if the agent's screen still shows the same thing.
+- **Blocked agents.** The card shows the question of the agent's dialog and one button per
+  option. A button presses its number only if the agent's screen still shows the same thing.
 - **Peek** shows the agent over the page. **Dismiss** hides a card until its thread changes.
 - **Cost.** A brief is about 3k to 6k tokens on Haiku, and only threads that changed get one.
 

@@ -50,7 +50,7 @@ import {
   SECTION_HEADER,
 } from "./lib/shared.js";
 import { showBoard, toggleBoard, prChip } from "./board.js";
-import { inbox, bar, summary, openNext } from "./inbox.js";
+import { inbox, bar, summary, openNext, toggleView } from "./inbox.js";
 export { holdDone, heldRank } from "./work.js";
 export { tourRow } from "./tour.js";
 export { statusOf, statusMark, forget, tourVeil };
@@ -98,6 +98,7 @@ export function listenKeys(cx, view) {
       if (command === "cycle") cycleKind(focused()?.tab);
       if (command === "board") toggleBoard();
       if (command === "next") openNext();
+      if (command === "view") toggleView();
       if (command === "spaces") toggleSection("spaces");
       if (command === "agents") toggleSection("agents");
     }

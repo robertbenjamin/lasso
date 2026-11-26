@@ -17,6 +17,11 @@
       "words": "inbox next attention blocked lasso"
     },
     {
+      "title": "Switch the Work inbox between the overview and one at a time",
+      "command": "tasks.view",
+      "words": "inbox overview focus card lasso"
+    },
+    {
       "title": "Cycle the tab's kind",
       "command": "tasks.cycle",
       "words": "recurring ship side lasso"

@@ -1,5 +1,5 @@
 // Shared state this file writes:
-//   task.briefs   { [root address]: { created, print, v, at, failed, status, ball, needsYou, why, choices } }
+//   task.briefs   { [root address]: { created, print, v, at, failed, status, ball, needsYou, why, choices, said } }
 //   task.screens  { [address]: { text, at } }  what each blocked agent's screen shows
 // A brief of each thread (a top-level agent and the agents under it) for the Inbox: where it
 // stands, whether it waits for you, and the replies you would most likely give. `print` is
@@ -21,9 +21,10 @@ import { refreshPrDetails } from "./prdetails.js";
 
 const RETRY = 5 * 60000; // a failed brief waits this long
 // Bump when the brief's fields or bin/lasso-brief change: every brief is made again once.
-export const BRIEF_VERSION = 4;
+export const BRIEF_VERSION = 5;
 // Who has the next step.
 const BALLS = ["you", "agents", "others", "nobody"];
+const SAID = 1200; // of the root agent's latest answer, kept for the Inbox to show
 const INPUT = 12000; // characters of answers and screens in one brief, shared by its agents
 
 const liveAgents = () => terminals().filter((t) => t.state === "live" && t.program?.agent);
@@ -66,6 +67,16 @@ export function parseBrief(answer, { addresses, prUrls }) {
     why: ball === "nobody" ? "" : text(raw.why, 200).replace(/\.$/, ""),
     choices: needsYou ? choices : [],
   };
+}
+
+// The end of an answer, from the start of a paragraph or line when one is near the cut.
+export function answerEnd(text, max = SAID) {
+  if (!text || text.length <= max) return text ?? "";
+  const end = text.slice(-max);
+  const para = end.indexOf("\n\n");
+  const line = end.indexOf("\n");
+  const from = para >= 0 && para < max / 2 ? para + 2 : line >= 0 && line < max / 4 ? line + 1 : 0;
+  return `…${from ? "\n\n" : ""}${end.slice(from)}`;
 }
 
 // Whether a thread gets a new brief. Never while an agent in it works: its print changes
@@ -190,6 +201,7 @@ export async function refreshBriefs() {
       });
     briefs[root.address] = {
       ...(brief ?? { failed: true }),
+      said: answerEnd(sessions[0]?.answers.at(-1)),
       created: root.created_ms,
       print,
       v: BRIEF_VERSION,

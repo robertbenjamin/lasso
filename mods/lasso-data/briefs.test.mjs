@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseBrief, briefDue, briefInput, BRIEF_VERSION } from "./briefs.js";
+import { parseBrief, briefDue, briefInput, answerEnd, BRIEF_VERSION } from "./briefs.js";
 
 const thread = { addresses: ["t1", "t2"], prUrls: ["https://github.com/o/r/pull/1"] };
 
@@ -129,4 +129,16 @@ Do you want to proceed?
   );
   assert.ok(input.length < 60 * 400, String(input.length));
   assert.ok(input.includes("…xxx") && input.includes("the end\n</agent>"));
+});
+
+test("answerEnd", () => {
+  assert.equal(answerEnd(undefined), "");
+  assert.equal(answerEnd("short"), "short");
+  // Cut inside a paragraph, with a new one close by: it starts there.
+  assert.equal(
+    answerEnd(`${"a".repeat(50)} tail of one\n\nSecond.\n\nThird?`, 30),
+    "…\n\nSecond.\n\nThird?",
+  );
+  // No break near the cut: it starts mid-sentence.
+  assert.equal(answerEnd("x".repeat(40), 10), `…${"x".repeat(10)}`);
 });
