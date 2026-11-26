@@ -136,8 +136,22 @@ function press(cx, view, row, member, shown, key) {
 // forgot gets them here.
 const TICKET_ID = /(`[^`]*`)|\b([A-Z]{2,6}-\d+)\b/g;
 const coded = (text) => (text ?? "").replace(TICKET_ID, (all, code, id) => code ?? `\`${id}\``);
-// Wrapped text with its code spans, for the one-at-a-time card.
-const marked = (id, text) => TextView.markdown(id, coded(text)).raw_html(false);
+// A code span: the terminal's font on a quiet chip.
+const codeChip = (ui, text) =>
+  div()
+    .flex_none()
+    .px(4)
+    .rounded(4)
+    .bg(ui.t.hover)
+    .font_family(settings()?.font_family ?? "monospace")
+    .text_size(SMALL - 0.5)
+    .child(text);
+// Text as its parts, [{ text, code }]: plain runs and code spans.
+const parts = (text) =>
+  coded(text)
+    .split("`")
+    .map((part, at) => ({ text: part, code: at % 2 === 1 }))
+    .filter((part) => part.text);
 // One line of text with its code spans, for a row that fades at its end.
 const inlineRow = (ui, text) =>
   h_flex()
@@ -145,23 +159,27 @@ const inlineRow = (ui, text) =>
     .gap(3)
     .items_center()
     .children(
-      coded(text)
-        .split("`")
-        .map((part, at) =>
-          !part
-            ? null
-            : at % 2
-              ? div()
-                  .flex_none()
-                  .px(4)
-                  .rounded(4)
-                  .bg(ui.t.raised)
-                  .font_family(settings()?.font_family ?? "monospace")
-                  .text_size(SMALL - 0.5)
-                  .child(part)
-              : div().flex_none().child(part),
-        )
-        .filter(Boolean),
+      parts(text).map((part) =>
+        part.code ? codeChip(ui, part.text) : div().flex_none().child(part.text.trim()),
+      ),
+    );
+// Wrapped text with its code spans, for the one-at-a-time card: word by word, so it breaks
+// like text and keeps the color and size of where it stands.
+const WORD_GAP = 3.25; // a space of the interface font, at the sizes the card uses
+const flow = (ui, text) =>
+  h_flex()
+    .flex_wrap()
+    .items_center()
+    .gap_x(WORD_GAP)
+    .children(
+      parts(text).flatMap((part) =>
+        part.code
+          ? [codeChip(ui, part.text)]
+          : part.text
+              .split(/\s+/)
+              .filter(Boolean)
+              .map((word) => div().flex_none().child(word)),
+      ),
     );
 
 // A row's color: the fade at the end of its text is painted, so it must know (lib/fade-text.js).
@@ -268,11 +286,7 @@ const act = (ui, id, { key, label, detail, run: onClick, tip = null }, picked) =
         .child(div().line_height(1.5).font_medium().child(label))
         .when(Boolean(detail), (el) =>
           el.child(
-            div()
-              .text_size(SMALL)
-              .line_height(1.5)
-              .text_color(ui.t.dim)
-              .child(marked(`${id}-detail`, detail)),
+            div().text_size(SMALL).line_height(1.5).text_color(ui.t.dim).child(flow(ui, detail)),
           ),
         ),
     );
@@ -485,13 +499,9 @@ function oneRows(ui, view, row, now, actions, pick) {
             ),
           ),
       )
-      .child(
-        div()
-          .line_height(1.5)
-          .child(marked(`in-why-text-${row.key}`, reason.why)),
-      )
+      .child(div().line_height(1.5).child(flow(ui, reason.why)))
       .children(
-        facts.map((fact, at) =>
+        facts.map((fact) =>
           h_flex()
             .gap(GAP)
             .items_start()
@@ -505,12 +515,7 @@ function oneRows(ui, view, row, now, actions, pick) {
                 .items_center()
                 .child(ui.dot(t.dim, 4)),
             )
-            .child(
-              div()
-                .flex_1()
-                .min_w(0)
-                .child(marked(`in-fact-${row.key}-${at}`, fact)),
-            ),
+            .child(div().flex_1().min_w(0).child(flow(ui, fact))),
         ),
       ),
     row.briefFailed && !row.brief
