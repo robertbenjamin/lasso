@@ -1,7 +1,7 @@
 import { exec, shared } from "herdr";
 import { startLinks, branchState, branchName } from "./links.js";
-import { bin, fetchIssues } from "./lib/shared.js";
-export { fetchIssues };
+import { bin, fetchIssues, readThread } from "./lib/shared.js";
+export { fetchIssues, readThread };
 
 const USER_MESSAGE = '"message":{"role":"user","content":"';
 
@@ -17,34 +17,6 @@ export async function readStart(path) {
     }
     if (entry.isMeta || typeof entry.message?.content !== "string") continue;
     return startLinks(entry.message.content);
-  }
-  return null;
-}
-
-const grepLines = async (text, path) =>
-  ((await exec("grep", ["-F", text, path]).catch(() => null))?.stdout ?? "").split("\n");
-
-// The text of the latest slack_read_thread call on the thread `ts` in the transcript, or null
-// when the agent never read it.
-export async function readThread(path, ts) {
-  const [call] = (await grepLines(`"message_ts":"${ts}"`, path))
-    .reverse()
-    .flatMap((line) => [...line.matchAll(/"id":"(toolu_\w+)","name":"[^"]*slack_read_thread"/g)])
-    .map((match) => match[1]);
-  if (!call) return null;
-  for (const line of await grepLines(`"tool_use_id":"${call}"`, path)) {
-    let entry;
-    try {
-      entry = JSON.parse(line);
-    } catch {
-      continue;
-    }
-    const block = entry.message?.content?.find?.((b) => b.tool_use_id === call);
-    let text = typeof block?.content === "string" ? block.content : block?.content?.[0]?.text;
-    try {
-      text = JSON.parse(text).messages ?? text;
-    } catch {}
-    if (typeof text === "string" && !block.is_error) return text;
   }
   return null;
 }

@@ -162,7 +162,8 @@ export function inboxRows() {
     screens = shared("task.screens") ?? {},
     recaps = shared("task.recaps") ?? {};
   const dismissed = shared(DISMISSED) ?? {},
-    answered = shared(ANSWERED) ?? {};
+    answered = shared(ANSWERED) ?? {},
+    slackMarks = shared("task.threadSlack") ?? {};
   const now = Date.now();
 
   const rows = threadsOf(agents).map((thread) => {
@@ -180,7 +181,7 @@ export function inboxRows() {
       return { agent, depth, pane: own, status: statusOf(own, agent), label };
     });
     const ofThread = threadPrs(thread, paneOf, prs, sessionPrs);
-    const print = threadPrint(thread, ofThread);
+    const print = threadPrint(thread, ofThread, slackMarks[root.address]);
     const saved = briefs[root.address]?.created === root.created_ms ? briefs[root.address] : null;
     const current = saved?.print === print ? saved : null;
     const brief = current && !current.failed ? current : null;

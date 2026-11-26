@@ -1,5 +1,5 @@
 // No Herdr imports here (shared.js is stubbed in tests), so node can test it.
-import { isFeatureBranch, STEPS } from "./lib/shared.js";
+import { isFeatureBranch, STEPS, slackTs } from "./lib/shared.js";
 
 export const URL_RE = String.raw`https://(linear\.app/[a-z0-9-]+/(issue|project|document)/[A-Za-z0-9-]+|github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+|[a-z0-9-]+\.slack\.com/archives/[A-Z0-9]+/p[0-9]+)`;
 export function parse(url) {
@@ -37,8 +37,7 @@ export function startLinks(prompt) {
   return [...links.values()];
 }
 
-// "p1793274803396029" -> "1793274803.396029", the ts Slack's API and the MCP tools use.
-export const slackTs = (url) => /\/p(\d{10})(\d{6})/.exec(url)?.slice(1).join(".") ?? null;
+export { slackTs };
 
 const plainSlack = (text) =>
   (text ?? "")

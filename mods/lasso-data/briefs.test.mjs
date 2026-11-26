@@ -138,6 +138,19 @@ Do you want to proceed?
 </thread>`,
     ),
   );
+  // A linked Slack thread goes in after the tickets.
+  const slack = [
+    { url: "https://acme.slack.com/archives/C1/p1", text: "ann: ship today?\nbo: yes" },
+  ];
+  assert.ok(
+    briefInput(members, sessions, screens, prs, null, [], slack).endsWith(
+      `<slack url="https://acme.slack.com/archives/C1/p1">
+ann: ship today?
+bo: yes
+</slack>
+</thread>`,
+    ),
+  );
   // Nothing said or shown yet: no brief.
   assert.equal(briefInput(members, [null, null, null], {}, prs), null);
   // Many agents share the input: each keeps the end of its answer.

@@ -1,5 +1,5 @@
 # lasso: track only the files lasso adds. Everything else is Herdr's (stock files, state,
-# secrets) or yours (lasso.json, linear-key).
+# secrets) or yours (lasso.json, linear-key, slack-token).
 /*
 !.gitignore
 !README.md

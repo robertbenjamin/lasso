@@ -94,7 +94,8 @@ facts to decide by and the answers as buttons, then the next one. A click on a t
 
 - **Briefs.** When a thread comes to rest, Haiku reads each agent's latest prompt and answer, a
   blocked agent's screen, the thread's PRs (failed checks, review comments nobody answered, a merge
-  conflict) and, with a Linear key, its tickets (their state and what blocks them). It says who has
+  conflict), with a Linear key its tickets (their state and what blocks them), and a Slack thread
+  when a prompt of the thread links one. It says who has
   the next step and why in one sentence, gives up to 3 facts to decide by, and up to 3 replies you
   would likely give. A reply shows the exact text it sends. A brief shows only while its thread is
   as it was when the brief was made: a new turn or a PR change hides it until the next one is in.
@@ -187,6 +188,10 @@ All keys are optional. See [`lasso.example.json`](lasso.example.json).
 
 **Optional:** a Linear API key in `~/.config/herdr-app/linear-key` (or `$LINEAR_API_KEY`) shows
 tickets in the Context panel and picks the repo faster in New work.
+
+**Optional:** a Slack token in `~/.config/herdr-app/slack-token` (or `$SLACK_TOKEN`, with
+`channels:history`) lets a brief read a linked Slack thread as it is now. Without one, a brief
+uses what an agent last read of that thread. lasso never searches Slack or reads a channel.
 
 > The usage footer reads Claude Code's login from the keychain and calls the endpoint behind
 > `/usage`. That endpoint is not documented and can change.

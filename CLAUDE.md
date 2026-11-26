@@ -49,5 +49,5 @@ After a change, run the checks in README.md, "Test".
 - Keep lasso generic: personal values go in `lasso.json`, never in code, comments or tests.
 - The `.gitignore` lets in only listed files. For a new mod or layout, add its `!mods/<name>/`
   or `!layouts/<name>.json` line first, or git ignores it.
-- Never commit `lasso.json`, `linear-key`, `shared.json`, `view.json`, `data/` or `*.d.ts`.
+- Never commit `lasso.json`, `linear-key`, `slack-token`, `shared.json`, `view.json`, `data/` or `*.d.ts`.
 - A new `herdr-*` script goes in `bin/`, with a symlink from `~/.local/bin`.

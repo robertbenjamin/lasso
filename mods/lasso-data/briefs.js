@@ -1,6 +1,8 @@
 // Shared state this file writes:
 //   task.briefs   { [root address]: { created, print, v, at, failed, status, ball, needsYou, why, facts, choices, said } }
 //   task.screens  { [address]: { text, at } }  what each blocked agent's screen shows
+//   task.threadSlack  { [root address]: mark }  the newest reply of each Slack thread a
+//     thread links, for the print (slack.js)
 // A brief of each thread (a top-level agent and the agents under it) for the Inbox: where it
 // stands, whether it waits for you, and the replies you would most likely give. `print` is
 // what the brief was made from: the Inbox hides a brief whose thread has another print now.
@@ -21,10 +23,11 @@ import {
 } from "./lib/shared.js";
 import { readSession, oneLine } from "./titles.js";
 import { refreshPrDetails } from "./prdetails.js";
+import { threadSlack } from "./slack.js";
 
 const RETRY = 5 * 60000; // a failed brief waits this long
 // Bump when the brief's fields or bin/lasso-brief change: every brief is made again once.
-export const BRIEF_VERSION = 9;
+export const BRIEF_VERSION = 10;
 // Who has the next step.
 const BALLS = ["you", "agents", "others", "nobody"];
 const SAID = 1200; // of the root agent's latest answer, kept for the Inbox to show
@@ -156,7 +159,7 @@ const previousInput = (old) =>
     : null;
 
 // Null when no agent of the thread has said or shown anything yet.
-export function briefInput(members, sessions, screens, prs, old = null, tickets = []) {
+export function briefInput(members, sessions, screens, prs, old = null, tickets = [], slack = []) {
   const share = Math.max(300, Math.floor(INPUT / members.length));
   const agents = members
     .map((member, i) => agentInput(member, sessions[i], screens[member.agent.address]?.text, share))
@@ -167,6 +170,7 @@ export function briefInput(members, sessions, screens, prs, old = null, tickets 
     ...agents,
     ...prs.map(prInput),
     ...tickets.map(ticketInput),
+    ...slack.map((thread) => `<slack url="${thread.url}">\n${thread.text}\n</slack>`),
     previousInput(old),
     "</thread>",
   ]
@@ -214,12 +218,18 @@ export async function refreshBriefs() {
   if (Object.keys(briefs).length !== Object.keys(saved).length) setShared("task.briefs", briefs);
 
   let budget = 4;
+  const marks = {};
   for (const members of threads) {
     if (budget <= 0) break;
     const root = members[0].agent;
     const ofThread = threadPrs(members, paneOf, prs, sessionPrs);
-    const print = threadPrint(members, ofThread);
     const statuses = members.map(({ agent }) => settled(agent.status));
+    // A working thread gets no brief, so its Slack threads are not asked for either.
+    const slack = statuses.includes("working")
+      ? { threads: [], mark: (shared("task.threadSlack") ?? {})[root.address] ?? "" }
+      : await threadSlack(members, paths).catch(() => ({ threads: [], mark: "" }));
+    if (slack.mark) marks[root.address] = slack.mark;
+    const print = threadPrint(members, ofThread, slack.mark);
     if (!briefDue(briefs[root.address], root, print, statuses, Date.now())) continue;
     const sessions = await Promise.all(
       members.map(({ agent }) =>
@@ -234,6 +244,7 @@ export async function refreshBriefs() {
       ofThread,
       before?.created === root.created_ms ? before : null,
       await ticketsOf(members, paneOf, ofThread),
+      slack.threads,
     );
     if (!input) continue;
     budget--;
@@ -257,4 +268,10 @@ export async function refreshBriefs() {
     };
     setShared("task.briefs", { ...briefs });
   }
+  // Threads this run did not reach (the budget ran out) keep their mark.
+  const old = shared("task.threadSlack") ?? {};
+  const next = Object.fromEntries(
+    [...roots].map((root) => [root, marks[root] ?? old[root]]).filter(([, mark]) => mark),
+  );
+  if (JSON.stringify(next) !== JSON.stringify(old)) setShared("task.threadSlack", next);
 }
