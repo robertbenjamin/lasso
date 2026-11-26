@@ -209,8 +209,8 @@ function threadRow(
 
 // An answer as a wide button: its key, what it is, and under that exactly what it sends or
 // does. All of them start on one edge, so a list of answers reads top to bottom. The likely
-// reply has the accent border: one per card at most.
-const act = (ui, id, { key, label, detail, run: onClick, primary = false, tip = null }) =>
+// reply has the accent border: one per card at most. `picked`: the arrow keys are on it.
+const act = (ui, id, { key, label, detail, run: onClick, primary = false, tip = null }, picked) =>
   h_flex()
     .id(id)
     .my(AIR)
@@ -220,8 +220,8 @@ const act = (ui, id, { key, label, detail, run: onClick, primary = false, tip = 
     .items_start()
     .rounded(RADIUS_SM)
     .border_1()
-    .border_color(primary ? ui.t.accent : ui.t.input)
-    .bg(ui.t.raised)
+    .border_color(primary || picked ? ui.t.accent : ui.t.input)
+    .bg(picked ? ui.t.selected : ui.t.raised)
     .cursor_pointer()
     .hover((s) => s.opacity(0.88))
     .when(Boolean(tip), (el) => el.tooltip(tip))
@@ -390,7 +390,7 @@ function togglePeek(cx, view, row) {
 
 // One thread that needs you, as a card's rows: the thread, why it needs you in one sentence,
 // the buttons to answer with, and its other agents.
-function oneRows(ui, view, row, now, actions) {
+function oneRows(ui, view, row, now, actions, pick) {
   const { t } = ui;
   const reason = reasonOf(row);
   const acted = view.acted.get(row.key) === row.print;
@@ -399,7 +399,9 @@ function oneRows(ui, view, row, now, actions) {
   const lines = acted
     ? [ui.row(`in-sent-${row.key}`).child(ui.small("Sent. Waiting for the agent."))]
     : actions.map((action, i) =>
-        action.reply && replying ? replyField(ui, view) : act(ui, `in-act-${row.key}-${i}`, action),
+        action.reply && replying
+          ? replyField(ui, view)
+          : act(ui, `in-act-${row.key}-${i}`, action, i === pick),
       );
   // A dialog shows as its question; any other screen, as its end.
   const shownLines = ({ text, dialog }) =>
@@ -553,20 +555,24 @@ function oneView(ui, view, needs, rest, now) {
     view.oneAt = (at + by + needs.length) % needs.length;
     view.oneKey = needs[view.oneAt].key;
   };
+  // The answer the arrow keys are on. None until an arrow moves: Enter must never send what
+  // you did not pick.
+  const pick = view.pick?.key === row.key ? Math.min(view.pick.at, actions.length - 1) : -1;
   // The keys do what the screen shows (keyDown).
-  view.nav = { one: true, row, actions, step };
+  view.nav = { one: true, row, actions, step, pick };
   return [
     // The overview's "Needs you" section, with one thread in it: its header stays where it was.
     section(ui, "in-needs", {
       icon: ui.mark(t.blocked),
       name: "Needs you",
       meta: `${at + 1} of ${needs.length}`,
-      cards: [oneRows(ui, view, row, now, actions)],
+      cards: [oneRows(ui, view, row, now, actions, pick)],
     }),
     hints(ui, [
       needs.length > 1 && { id: "prev", keys: ["←"], does: "previous", run: () => step(-1) },
       needs.length > 1 && { id: "next", keys: ["→"], does: "next", run: () => step(1) },
-      { id: "open", keys: ["↵"], does: "open agent", run: () => jump(target(row)) },
+      actions.length > 0 && { id: "pick", keys: ["↑", "↓", "↵"], does: "answer" },
+      { id: "open", keys: ["O"], does: "open agent", run: () => jump(target(row)) },
       {
         id: "peek",
         keys: ["P"],
@@ -747,7 +753,15 @@ export function keyDown(view, e, cx) {
     else if (!nav.row) return;
     else if (key === "left") nav.step(-1);
     else if (key === "right") nav.step(1);
-    else if (key === "enter") jump(target(nav.row));
+    else if (key === "up" || key === "down") {
+      if (!nav.actions?.length) return;
+      // The first arrow lands on the first answer; after that they move and stop at the ends.
+      const next = nav.pick < 0 ? 0 : nav.pick + (key === "down" ? 1 : -1);
+      view.pick = { key: nav.row.key, at: Math.max(0, Math.min(nav.actions.length - 1, next)) };
+    } else if (key === "enter") {
+      if (!nav.actions?.[nav.pick]) return;
+      nav.actions[nav.pick].run(cx);
+    } else if (key === "o") jump(target(nav.row));
     else if (key === "p") togglePeek(cx, view, nav.row);
     else if (key === "d" && nav.row.canDismiss) dismiss(nav.row);
     else return;

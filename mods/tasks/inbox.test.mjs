@@ -114,3 +114,40 @@ test("Esc goes back the way you came", () => {
   assert.equal(press(one({ fromList: true }), "escape"), true);
   assert.equal(press(one({ fromList: false }), "escape"), true);
 });
+
+test("one at a time: arrows pick an answer, and Enter sends only what you picked", () => {
+  const sent = [];
+  const view = {};
+  // Each draw tells the keys what is on screen; this stands in for it.
+  const draw = () => {
+    view.nav = {
+      one: true,
+      row: thread("a", "needs"),
+      actions: [{ run: () => sent.push(1) }, { run: () => sent.push(2) }],
+      step() {},
+      pick: view.pick?.key === "a" ? view.pick.at : -1,
+    };
+  };
+  draw();
+  // Nothing is picked when the card shows: Enter is not taken and sends nothing.
+  assert.equal(press(view, "enter"), false);
+  assert.deepEqual(sent, []);
+  press(view, "down");
+  draw();
+  assert.equal(view.nav.pick, 0);
+  press(view, "down");
+  draw();
+  press(view, "down"); // stops at the last answer
+  draw();
+  assert.equal(view.nav.pick, 1);
+  assert.equal(press(view, "enter"), true);
+  assert.deepEqual(sent, [2]);
+  press(view, "up");
+  draw();
+  press(view, "enter");
+  assert.deepEqual(sent, [2, 1]);
+  // A card with no answers takes neither key.
+  const bare = { nav: { one: true, row: thread("b", "needs"), actions: [], step() {}, pick: -1 } };
+  assert.equal(press(bare, "down"), false);
+  assert.equal(press(bare, "enter"), false);
+});
