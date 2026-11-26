@@ -81,8 +81,8 @@ nothing.
 it. ⌘J goes straight to the agent of the thread that needs you most.
 
 The page has two views, switched in its bar. **Overview** lists every thread in one row, by
-section. **One at a time** shows a single thread that needs you, with what its agent said and
-the buttons to answer it, then the next one. A click on a thread that needs you opens it there.
+section. **One at a time** shows a single thread that needs you: why, the
+facts to decide by and the answers as buttons, then the next one. A click on a thread that needs you opens it there.
 
 | Section               | What is in it                                                                                                                                                                 |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -92,10 +92,13 @@ the buttons to answer it, then the next one. A click on a thread that needs you 
 | **Done**              | Every PR is merged, or the work is finished and reported. Close its tab from here.                                                                                            |
 | **Quiet**             | Nothing known yet.                                                                                                                                                            |
 
-- **Briefs.** When a thread comes to rest, Haiku reads each agent's latest prompt and answer and
-  the thread's PRs. It says where the thread stands, who has the next step, and up to 3 replies you
-  would likely give. A reply button shows the exact text it sends. A brief shows only while its thread
-  is as it was when the brief was made: a new turn or a PR change hides it until the next one is in.
+- **Briefs.** When a thread comes to rest, Haiku reads each agent's latest prompt and answer, a
+  blocked agent's screen, the thread's PRs (failed checks, review comments nobody answered, a merge
+  conflict) and, with a Linear key, its tickets (their state and what blocks them). It says who has
+  the next step and why in one sentence, gives up to 3 facts to decide by, and up to 3 replies you
+  would likely give. A reply shows the exact text it sends. A brief shows only while its thread is
+  as it was when the brief was made: a new turn or a PR change hides it until the next one is in.
+- **Opened from an agent,** the page starts on that agent's thread, and Esc takes you back to it.
 - **Keys.** The page takes the keyboard while it shows, and a line under it lists the keys.
   Overview: ↑ ↓ move, ↵ opens, Tab switches views, Esc closes. One at a time: ← → change the
   thread, ↑ ↓ pick an answer and ↵ sends it, a number sends that answer at once, O opens the
@@ -103,7 +106,8 @@ the buttons to answer it, then the next one. A click on a thread that needs you 
 - **Reply** types your own answer to the agent, from its card.
 - **Blocked agents.** The card shows the question of the agent's dialog and one button per
   option. A button presses its number only if the agent's screen still shows the same thing.
-- **Peek** shows the agent over the page. **Dismiss** hides a card until its thread changes.
+- **Peek** (P) shows the agent over the page; P or Esc closes it. **Dismiss** hides a card until
+  its thread changes.
 - **Cost.** A brief is about 3k to 6k tokens on Haiku, and only threads that changed get one.
 
 ---
