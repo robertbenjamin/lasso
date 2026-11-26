@@ -5,7 +5,7 @@ import { InputState } from "gpui-base";
 import { run, shared, setShared, hc, notify } from "herdr";
 import { screenEnd } from "./lib/shared.js";
 import { showBoard } from "./board.js";
-import { VIEW, DISMISSED, inboxRows, target } from "./inbox-rows.js";
+import { VIEW, DISMISSED, target } from "./inbox-rows.js";
 
 const ENTER_GRACE = 400; // ms a new card ignores Enter: a held key repeats about this fast
 
