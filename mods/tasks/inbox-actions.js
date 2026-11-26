@@ -86,7 +86,8 @@ export function press(cx, view, row, member, shown, key) {
 export const dismiss = (row) => setShared(DISMISSED, { ...shared(DISMISSED), [row.key]: row.mark });
 // Peek shows the agent over the page, to look at. Herdr hands a peek the keyboard, and the
 // page takes it back: P or Esc closes the peek, and every other key still does its thing.
-// Shortcut: a peek closed with its own ✕ is not noticed, so the next P does nothing once.
+// shortcut: a peek closed with its own ✕ is noticed only at the next press on the page; until
+// then one P does nothing. Herdr has no list of open overlays for a mod to ask.
 // Herdr moves the keyboard when a peek opens and again when it closes: both times the page
 // takes it back a moment later.
 const keepKeys = (cx, view) => cx.timer?.after(80, () => view.keys?.focus());

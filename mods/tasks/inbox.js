@@ -756,36 +756,43 @@ export function inbox(view, t) {
       : !needs.length
         ? "Nothing needs you."
         : null;
-  return v_flex()
-    .id("in-page")
-    .when(Boolean(view.keys), (el) =>
-      el.track_focus(view.keys).on_key_down((e, cx) => keyDown(view, e, cx)),
-    )
-    .size_full()
-    .min_h(0)
-    .rounded(RADIUS)
-    .bg(t.background)
-    .text_size(TEXT)
-    .text_color(t.foreground)
-    .child(
-      v_flex()
-        .id("in-list")
-        .flex_1()
-        .min_h(0)
-        .overflow_y_scrollbar()
-        .p(EDGE)
-        .child(
-          v_flex()
-            .w_full()
-            .max_w(WIDTH)
-            .mx_auto()
-            .gap(SECTION)
-            .when(Boolean(hint), (el) =>
-              el.child(div().text_size(SMALL).text_color(t.dim).child(hint)),
-            )
-            .children(parts),
-        ),
-    );
+  return (
+    v_flex()
+      .id("in-page")
+      .when(Boolean(view.keys), (el) =>
+        el.track_focus(view.keys).on_key_down((e, cx) => keyDown(view, e, cx)),
+      )
+      // A peek covers the page, so a press that reaches the page means the peek is gone, also
+      // when its own ✕ closed it.
+      .on_mouse_down("left", () => {
+        view.peeking = null;
+      })
+      .size_full()
+      .min_h(0)
+      .rounded(RADIUS)
+      .bg(t.background)
+      .text_size(TEXT)
+      .text_color(t.foreground)
+      .child(
+        v_flex()
+          .id("in-list")
+          .flex_1()
+          .min_h(0)
+          .overflow_y_scrollbar()
+          .p(EDGE)
+          .child(
+            v_flex()
+              .w_full()
+              .max_w(WIDTH)
+              .mx_auto()
+              .gap(SECTION)
+              .when(Boolean(hint), (el) =>
+                el.child(div().text_size(SMALL).text_color(t.dim).child(hint)),
+              )
+              .children(parts),
+          ),
+      )
+  );
 }
 
 export function bar(t) {
