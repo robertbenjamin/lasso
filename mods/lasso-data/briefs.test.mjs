@@ -70,7 +70,9 @@ test("briefInput", () => {
   ];
   const sessions = [{ prompts: ["do\nit"], answers: ["first", "Done.\nSay go."] }, null, null];
   const screens = { t2: { text: "Do you want to proceed?\n❯ 1. Yes" } };
-  const prs = [{ url: "u1", title: 'fix: "x"', merged: false, draft: true, ci: null, review: null }];
+  const prs = [
+    { url: "u1", title: 'fix: "x"', merged: false, draft: true, ci: null, review: null },
+  ];
   assert.equal(
     briefInput(members, sessions, screens, prs),
     `<thread>

@@ -9,7 +9,7 @@
 **Run a whole team of Claude Code agents from one Herdr window.**
 
 Paste a ticket, get an agent in its own worktree. Agents start helpers, read their screens and
-talk back. A sidebar and a board show who is working, who is blocked and which PR is waiting.
+talk back. A sidebar and an inbox show who is working, who needs you and which PR is waiting.
 
 </div>
 
@@ -70,10 +70,31 @@ nothing.
 | --- | ------------------ | --------------------------------------------------------------------------------------------------------------- |
 | 🆕  | **New work** ⌘⇧N   | Paste a Linear ticket, a PR link or a note. Claude starts in a fresh worktree of the right repo.                |
 | 🧭  | **Sidebar**        | Agents grouped by kind (Recurring, Ship, Review, Side), with live status and their child agents nested.         |
-| 📋  | **Work board**     | Every task as a card: its PR, review state and branch state at a glance.                                        |
+| 📥  | **Work inbox** ⌘K  | Every thread of agents, the ones that need you first: what each asks, with the replies that fit as buttons.     |
 | 🔗  | **Context panel**  | The task's link (a Slack thread gets a short summary), its ticket, PRs and branch. One click jumps to a prompt. |
 | 📊  | **Usage footer**   | Your Claude usage for the 5 hour and the weekly window.                                                         |
 | 🤝  | **Agent teamwork** | Agents start child agents in split panes and talk to them. See below.                                           |
+
+### 📥 The Work inbox
+
+⌘K, or the Work row in the sidebar. One card per thread: a top-level agent and every agent under it.
+
+| Section               | What is in it                                                                                                          |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| **Needs you**         | An agent is blocked, CI failed, a reviewer asked for changes, an agent asked you something, or a PR is ready to merge. |
+| **Working**           | An agent in the thread is busy.                                                                                        |
+| **Quiet**             | Nothing to do.                                                                                                         |
+| **Finished**          | Every PR of the thread is merged. Close its tab from here.                                                             |
+| **Waiting on others** | Your open PRs that no agent works on.                                                                                  |
+
+- **Briefs.** When a thread comes to rest, Haiku reads each agent's latest prompt and answer and the
+  thread's PRs, and says where it stands, whether it waits for you, and up to 3 replies you would
+  likely give. A reply button shows the exact text it sends. A brief shows only while its thread is
+  as it was when the brief was made: a new turn or a PR change hides it until the next one is in.
+- **Blocked agents.** The card shows the agent's screen, with one button per option of its dialog.
+  A button presses its key only if the screen still shows the same thing.
+- **Dismiss** hides a card until something in its thread changes.
+- **Cost.** A brief is about 3k to 6k tokens on Haiku, and only threads that changed get one.
 
 ---
 
@@ -148,7 +169,7 @@ All keys are optional. See [`lasso.example.json`](lasso.example.json).
 | `repoModel`   | Repo folder name → Claude model for New work in that repo (default Opus): `{ "api": "opus" }`.                                                   |
 | `reviewLabel` | The PR label that asks for review. The Context panel says "post for review" until the PR has it.                                                 |
 | `autoUpdate`  | `false` stops Herdr pulling lasso by itself.                                                                                                     |
-| `ticketWord`  | The word your PR titles use when there is no ticket (for example `TECH`). The board leaves it out.                                               |
+| `ticketWord`  | The word your PR titles use when there is no ticket (for example `TECH`). The inbox leaves it out.                                               |
 
 **Optional:** a Linear API key in `~/.config/herdr-app/linear-key` (or `$LINEAR_API_KEY`) shows
 tickets in the Context panel and picks the repo faster in New work.
@@ -162,21 +183,21 @@ tickets in the Context panel and picks the repo faster in New work.
 
 The repo is `~/.config/herdr-app` itself. Its `.gitignore` lets in only lasso's files.
 
-| Part                 | What it does                                                                                                       |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `mods/tasks*`        | The sidebar, the Work board, the tabs and the pane headers.                                                        |
-| `mods/new-work`      | The New work dialog (⌘⇧N).                                                                                         |
-| `mods/context`       | The Context panel.                                                                                                 |
-| `mods/tour`          | The tour. Its scripted agent is `bin/lasso-tour-agent`.                                                            |
-| `mods/lasso-data`    | The one place that fetches data (PRs, titles, transcripts, worktree cleanup) for the other mods. It draws nothing. |
-| `mods/claude-footer` | The usage footer.                                                                                                  |
-| `claude-mods/jump`   | A Claude Code plugin, loaded in every agent: the Context panel jumps to a prompt in one step.                      |
-| `bin/herdr-*`        | Helper scripts, linked into your PATH. Each one explains itself with `--help`.                                     |
-| `bin/lasso-*`        | Scripts the mods run (transcripts, git state, titles, usage). Not in your PATH.                                    |
-| `lib/`               | Helpers the mods share. `herdr-mods-sync share` copies them into each mod.                                         |
-| `bin/lib.zsh`        | What the zsh scripts share: the PATH, `--help` and helpers such as `repo_dir`.                                     |
-| `herdr-agents.md`    | The agent rules: how to start child agents and worktrees.                                                          |
-| `layouts/lasso.json` | The layout.                                                                                                        |
+| Part                 | What it does                                                                                                               |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `mods/tasks*`        | The sidebar, the Work inbox, the tabs and the pane headers.                                                                |
+| `mods/new-work`      | The New work dialog (⌘⇧N).                                                                                                 |
+| `mods/context`       | The Context panel.                                                                                                         |
+| `mods/tour`          | The tour. Its scripted agent is `bin/lasso-tour-agent`.                                                                    |
+| `mods/lasso-data`    | The one place that fetches data (PRs, titles, briefs, transcripts, worktree cleanup) for the other mods. It draws nothing. |
+| `mods/claude-footer` | The usage footer.                                                                                                          |
+| `claude-mods/jump`   | A Claude Code plugin, loaded in every agent: the Context panel jumps to a prompt in one step.                              |
+| `bin/herdr-*`        | Helper scripts, linked into your PATH. Each one explains itself with `--help`.                                             |
+| `bin/lasso-*`        | Scripts the mods run (transcripts, git state, titles, usage). Not in your PATH.                                            |
+| `lib/`               | Helpers the mods share. `herdr-mods-sync share` copies them into each mod.                                                 |
+| `bin/lib.zsh`        | What the zsh scripts share: the PATH, `--help` and helpers such as `repo_dir`.                                             |
+| `herdr-agents.md`    | The agent rules: how to start child agents and worktrees.                                                                  |
+| `layouts/lasso.json` | The layout.                                                                                                                |
 
 ---
 

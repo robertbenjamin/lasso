@@ -302,7 +302,7 @@ function nav(t, narrow) {
       .rounded(8)
       .when(shown, (el) => el.bg(t.selected))
       .when(!shown, (el) => el.hover((s) => s.bg(t.hover)))
-      .tooltip("Work board (⌘K)")
+      .tooltip("Work inbox (⌘K)")
       .on_click(() => toggleBoard());
   const frame = v_flex().size_full().bg(t.chrome).text_size(13).justify_center();
   // Last, so it lies over the button.

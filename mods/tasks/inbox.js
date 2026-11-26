@@ -19,6 +19,7 @@ import {
   attention,
   sectionOf,
   screenEnd,
+  screenOptions,
   REASONS,
 } from "./lib/shared.js";
 import { context, duration, statusOf, childLabel, repoOf, bare, openKindMenu } from "./work.js";
@@ -42,11 +43,10 @@ const SECTIONS = [
 const MEMBERS_SHOWN = 8; // agent rows in one card; the rest is a count
 const SCREEN_LINES = 10;
 const INDENT = 28; // a card's body starts under its title: the status icon and the gap
-// Claude Code's permission prompt, with "Yes" picked. Only then does Enter mean "approve".
-const PERMISSION = /❯\s*1\.\s*Yes\b/;
 
 const DISMISSED = "inbox.dismissed";
-// { [root address]: print }: a dismissed thread stays out of "Needs you" until it changes.
+// { [root address]: print and reason }: a dismissed thread stays out of "Needs you" until it
+// changes, or needs you for another reason (a brief that came later may find a question).
 function dismissedOf(view) {
   if (view.dismissed) return view.dismissed;
   try {
@@ -68,8 +68,11 @@ const prName = (pr) => `${repoAlias(pr.repo)}#${pr.number}`;
 function ruleText(reason, row) {
   const open = row.prs.filter((pr) => !pr.merged);
   if (reason === "blocked") {
-    const names = row.members.filter((m) => m.status === "blocked").map((m) => m.label);
-    return `${names.join(", ")} ${names.length > 1 ? "wait" : "waits"} for an answer or a permission`;
+    const waiting = row.members.filter((m) => m.status === "blocked");
+    if (waiting.length === 1 && waiting[0].depth === 0)
+      return "Waits for an answer or a permission";
+    const names = waiting.map((m) => m.label).join(", ");
+    return `${names} ${waiting.length > 1 ? "wait" : "waits"} for an answer or a permission`;
   }
   if (reason === "ci") return `${open.filter(failing).map(prName).join(", ")}: checks failed`;
   if (reason === "changes")
@@ -110,8 +113,8 @@ function ruleChoices(reason, row) {
   return [];
 }
 
-// Every thread as the page shows it. Exported for the test.
-export function inboxRows(view) {
+// Every thread as the page shows it.
+function inboxRows(view) {
   const allPanes = panes(),
     allSpaces = spaces();
   const agents = terminals().filter((k) => k.state === "live" && k.program?.agent);
@@ -148,7 +151,13 @@ export function inboxRows(view) {
     const brief = current && !current.failed ? current : null;
     const statuses = members.map((member) => member.status);
     const found = attention({ statuses, prs: ofThread, brief });
-    const reason = found !== "blocked" && dismissed[root.address] === print ? null : found;
+    const mark = `${print}#${found}`;
+    const reason = found !== "blocked" && dismissed[root.address] === mark ? null : found;
+    // Closing a tab ends every agent in it: only offered when they all belong to this thread.
+    const inThread = new Set(thread.map(({ agent }) => agent.address));
+    const ownsTab =
+      Boolean(tab) &&
+      allPanes.every((p) => p.tab !== tab.id || !p.program?.agent || inThread.has(p.terminal));
     const row = {
       key: root.address,
       root,
@@ -158,13 +167,14 @@ export function inboxRows(view) {
       members,
       prs: ofThread,
       print,
+      mark,
+      ownsTab,
       brief,
       briefFailed: Boolean(current?.failed),
       reason,
       canDismiss: Boolean(found) && found !== "blocked",
       section: sectionOf({ statuses, prs: ofThread, reason }),
       status: ["blocked", "done", "working"].find((s) => statuses.includes(s)) ?? "idle",
-      kind: tabInfo?.kind ?? null,
       changed: tab?.changed_at ?? root.created_ms ?? 0,
       recap: recaps[root.address]?.summary ?? null,
       screens,
@@ -178,7 +188,7 @@ export function inboxRows(view) {
   rows.sort((a, b) =>
     a.section === "needs" && b.section === "needs"
       ? urgency(a) - urgency(b) || a.changed - b.changed
-      : b.changed - a.changed,
+      : (b.section === "needs") - (a.section === "needs") || b.changed - a.changed,
   );
   const tabInfos = [...info.values(), ...rows.map((row) => ({ kidPrs: row.prs }))];
   return { rows, waiting: waitingPrs(prs, tabInfos), allSpaces };
@@ -276,7 +286,8 @@ function choiceRow(t, view, row, choice, i) {
       .child(dimLine(t, pr ? `opens ${prName(pr)}` : choice.text));
   }
   const to = row.members.find((m) => m.agent.address === choice.target);
-  const says = `says “${choice.text}”${row.members.length > 1 ? ` to ${to?.label ?? choice.target}` : ""}`;
+  const whom = to?.depth === 0 ? "the parent" : (to?.label ?? choice.target);
+  const says = `says “${choice.text}”${row.members.length > 1 ? ` to ${whom}` : ""}`;
   return h_flex()
     .gap(8)
     .items_center()
@@ -436,30 +447,19 @@ function needsCard(t, view, row, now) {
   const screens = blocked
     .map((member) => ({ member, text: row.screens[member.agent.address]?.text }))
     .filter((shown) => shown.text);
+  // One button per option of the agent's dialog. None stands out: you read before you pick.
   const keys = (shown) =>
-    PERMISSION.test(shown.text) && !acted
-      ? [
+    acted
+      ? []
+      : screenOptions(shown.text).map((option) =>
           button(
             t,
-            `in-yes-${shown.member.agent.address}`,
-            "Approve",
-            (cx) => press(cx, view, row, shown.member, shown.text, "enter"),
-            {
-              primary: true,
-              tip: "Presses Enter on “1. Yes”, if the screen still shows this",
-            },
+            `in-key-${shown.member.agent.address}-${option.key}`,
+            `${option.key}  ${option.label.length > 40 ? `${option.label.slice(0, 40)}…` : option.label}`,
+            (cx) => press(cx, view, row, shown.member, shown.text, option.key),
+            { tip: `Presses ${option.key} in the agent, if its screen still shows this` },
           ),
-          button(
-            t,
-            `in-no-${shown.member.agent.address}`,
-            "Deny",
-            (cx) => press(cx, view, row, shown.member, shown.text, "esc"),
-            {
-              tip: "Presses Esc, if the screen still shows this",
-            },
-          ),
-        ]
-      : [];
+        );
 
   return v_flex()
     .id(`in-card-${row.key}`)
@@ -505,7 +505,7 @@ function needsCard(t, view, row, now) {
         .children(
           screens.flatMap((shown) => [
             screenBox(t, shown.text),
-            ...(keys(shown).length ? [h_flex().gap(6).children(keys(shown))] : []),
+            ...(keys(shown).length ? [h_flex().gap(6).flex_wrap().children(keys(shown))] : []),
           ]),
         )
         .when(acted, (el) =>
@@ -547,7 +547,7 @@ function needsCard(t, view, row, now) {
                   `in-dismiss-${row.key}`,
                   "Dismiss",
                   (cx) => {
-                    view.dismissed[row.key] = row.print;
+                    view.dismissed[row.key] = row.mark;
                     saveDismissed(view);
                     cx.notify();
                   },
@@ -635,7 +635,7 @@ export function inbox(view, t) {
   }
 
   const line = (row) =>
-    row.section === "finished" && row.tab
+    row.section === "finished" && row.ownsTab
       ? h_flex()
           .items_center()
           .child(

@@ -7,9 +7,9 @@
   },
   "palette": [
     {
-      "title": "Toggle the Work board",
+      "title": "Toggle the Work inbox",
       "command": "tasks.board",
-      "words": "tasks prs lasso"
+      "words": "tasks prs inbox board lasso"
     },
     {
       "title": "Cycle the tab's kind",
