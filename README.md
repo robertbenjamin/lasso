@@ -189,9 +189,12 @@ All keys are optional. See [`lasso.example.json`](lasso.example.json).
 **Optional:** a Linear API key in `~/.config/herdr-app/linear-key` (or `$LINEAR_API_KEY`) shows
 tickets in the Context panel and picks the repo faster in New work.
 
-**Optional:** a Slack token in `~/.config/herdr-app/slack-token` (or `$SLACK_TOKEN`, with
-`channels:history`) lets a brief read a linked Slack thread as it is now. Without one, a brief
-uses what an agent last read of that thread. lasso never searches Slack or reads a channel.
+**Slack:** a brief reads a Slack thread a prompt links, as it is now, through Claude's own Slack
+connector (about 6 seconds and half a cent per read, at most every 10 minutes per thread). A
+Slack token in `~/.config/herdr-app/slack-token` (or `$SLACK_TOKEN`, with `channels:history`)
+is read first when you have one. `slackTool` in `lasso.json` names the connector's read tool
+when yours differs from `mcp__claude_ai_Slack__slack_read_thread`. lasso never searches Slack
+or reads a channel.
 
 > The usage footer reads Claude Code's login from the keychain and calls the endpoint behind
 > `/usage`. That endpoint is not documented and can change.

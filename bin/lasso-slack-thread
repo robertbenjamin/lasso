@@ -1,0 +1,19 @@
+#!/bin/zsh
+# lasso-slack-thread <channel> <ts>: one Slack thread as it is now, one "name: text" line per
+# message, oldest first. Read through Claude's own Slack connector (the one agents use), by
+# Haiku in a headless call that can use that one tool and nothing else. Prints FAILED and
+# exits 1 when there is no connector or the thread cannot be read.
+# The tool's name comes from `slackTool` in lasso.json when your connector is named differently.
+emulate -L zsh
+source ${0:A:h}/lib.zsh
+[[ $1 =~ '^[A-Z0-9]+$' && $2 =~ '^[0-9]+[.][0-9]+$' ]] || usage_error "give a channel id and a message ts"
+tool=$(herdr-conf slackTool)
+tool=${tool:-mcp__claude_ai_Slack__slack_read_thread}
+prompt="You read one Slack thread and print it. The tool is deferred: first call ToolSearch with the query \"select:$tool\", then call that tool once with the channel and the message ts you are given. Then reply with the messages only, oldest first, one line each as \"name: text\", with line breaks inside a message turned into spaces. No preamble, no summary, no markdown. If a tool is missing or fails, reply with exactly: FAILED"
+# Deferred tools: without this, every connector's tool list loads into the call (about 40
+# times the tokens). With stdin open, claude waits 3 s for piped input.
+out=$(ENABLE_TOOL_SEARCH=true claude -p --model haiku --no-session-persistence --disable-slash-commands \
+  --tools ToolSearch --allowedTools "$tool,ToolSearch" --system-prompt $prompt \
+  "channel_id: $1, message_ts: $2" </dev/null) || { print FAILED; exit 1 }
+[[ -n $out && $out != *FAILED* ]] || { print FAILED; exit 1 }
+print -r -- $out

@@ -1,19 +1,24 @@
 // The Slack threads a thread of agents links, for its brief. Only links somebody typed into a
-// prompt: no search, no channel reads. With a Slack token the thread is read as it is now;
-// without one, as an agent last read it (lib/slack.js).
+// prompt: no search, no channel reads. A thread is read as it is now, with a Slack token
+// (lib/slack.js) or else through Claude's own Slack connector (bin/lasso-slack-thread). When
+// neither answers, the brief gets what an agent last read of it.
 
-import { slackLinks, fetchSlackThread, readThread } from "./lib/shared.js";
+import { exec } from "herdr";
+import { bin, slackLinks, fetchSlackThread, readThread } from "./lib/shared.js";
 import { readSession } from "./titles.js";
 
 const THREADS = 2; // Slack threads read for one brief
-const EVERY = 2 * 60000; // a Slack thread is asked for again after this long
+// A Slack thread is asked for again after this long. The connector is a Haiku call (about
+// 6 s), so it is asked less often than Slack's own API.
+const EVERY = 2 * 60000,
+  CONNECTOR_EVERY = 10 * 60000;
 const HEAD = 500, // of a long thread, its start (the ask)
   TAIL = 1000; // and its end (where it stands)
 
 // Kept between runs, so a quiet thread costs nothing: its links until an agent takes a new
 // turn, and each Slack thread's text for EVERY.
 const linksOf = new Map(); // root address → { key, links }
-const read = new Map(); // url → { at, text, latest }
+const read = new Map(); // url → { at, every, text, latest }
 
 // A long thread as its start and its end.
 export const clipThread = (text) =>
@@ -37,9 +42,24 @@ async function linksIn(members, paths) {
   return links;
 }
 
+// One "name: text" line per message. Haiku copies the thread, and two copies can differ by a
+// space: the count of messages is what tells a new reply.
+export const connectorThread = (stdout) => {
+  const text = stdout.trim();
+  return {
+    text,
+    latest: `messages${text.split("\n").filter(Boolean).length}`,
+    every: CONNECTOR_EVERY,
+  };
+};
+
 async function readNow(link, members, paths) {
   const now = await fetchSlackThread(link);
   if (now) return now;
+  const copied = await exec(bin("lasso-slack-thread"), [link.channel, link.ts], {
+    timeout: 45000,
+  }).catch(() => null);
+  if (copied?.code === 0 && copied.stdout.trim()) return connectorThread(copied.stdout);
   // No token: what an agent of the thread last read of it. Its length stands in for "latest",
   // so a longer read makes the brief fresh again.
   for (const { agent } of members) {
@@ -55,10 +75,10 @@ export async function threadSlack(members, paths, now = Date.now()) {
   const threads = [];
   for (const link of await linksIn(members, paths)) {
     let kept = read.get(link.url);
-    if (!kept || now - kept.at >= EVERY) {
+    if (!kept || now - kept.at >= (kept.every ?? EVERY)) {
       const fresh = await readNow(link, members, paths).catch(() => null);
-      // A failed read keeps what was read before, and is tried again after EVERY.
-      kept = { ...kept, ...fresh, at: now };
+      // A failed read keeps what was read before, and is tried again later.
+      kept = { every: CONNECTOR_EVERY, ...kept, ...fresh, at: now };
       read.set(link.url, kept);
     }
     if (kept.text)
