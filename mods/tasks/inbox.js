@@ -15,7 +15,6 @@ import {
   screenEnd,
   screenDialog,
   cardKit,
-  card,
   section,
   keyChip,
   solid,
@@ -50,10 +49,9 @@ import {
 export { summary };
 
 // The page's two views: every thread at a glance, or one thread that needs you at a time.
-// A column a line of text stays readable in: about 90 characters, and about 75 for the one
-// thread you read closely.
-const LIST_WIDTH = 720,
-  ONE_WIDTH = 600;
+// One column for both views, so nothing jumps when you switch: about 90 characters wide,
+// which a line of text stays readable in.
+const WIDTH = 720;
 const SECTION_ROWS = 5; // rows of a section before "Show all": what a glance takes in
 const MEMBERS_SHOWN = 5; // agent rows in the one-thread card; the rest is a count
 const DOTS_SHOWN = 8; // agent dots in a thread's row
@@ -370,11 +368,24 @@ const link = (ui, id, label, onClick, tip = null) =>
     .child(label);
 
 const dismiss = (row) => setShared(DISMISSED, { ...shared(DISMISSED), [row.key]: row.mark });
-const peek = (row) => run("terminal.peek", { terminal: target(row).agent.address });
+// Peek shows the agent over the page, to look at. Herdr hands a peek the keyboard, and the
+// page takes it back: P or Esc closes the peek, and every other key still does its thing.
+// Shortcut: a peek closed with its own ✕ is not noticed, so the next P does nothing once.
+function closePeek(view) {
+  if (!view.peeking) return false;
+  view.peeking = null;
+  run("overlay.close");
+  return true;
+}
+function togglePeek(cx, view, row) {
+  if (closePeek(view)) return;
+  view.peeking = row.key;
+  run("terminal.peek", { terminal: target(row).agent.address });
+  cx.timer?.after(80, () => view.keys?.focus());
+}
 
-// One thread that needs you, as a card's rows: the thread, why it needs you, what its agent
-// shows, the buttons to answer with, and its other agents. Short on purpose: the agent's own
-// words stay folded until you ask for them.
+// One thread that needs you, as a card's rows: the thread, why it needs you in one sentence,
+// the buttons to answer with, and its other agents.
 function oneRows(ui, view, row, now, actions) {
   const { t } = ui;
   const reason = reasonOf(row);
@@ -394,64 +405,62 @@ function oneRows(ui, view, row, now, actions) {
           .split("\n")
           .filter((line) => line.trim())
           .slice(-SCREEN_LINES);
-  // The agent's own words, when it asked in an answer and not in a dialog.
-  const said = row.screensShown.length ? null : row.brief?.said;
-  const saidOpen = view.saidOpen === row.key;
+  const screens = row.screensShown.filter((shown) => shownLines(shown).length);
+  // The agent's own words: its dialog or screen when it is blocked, else the end of its
+  // answer. A brief already says them in one plain line, so they stay folded until you ask.
+  // With no brief, a blocked agent's screen is all there is to read: then it shows.
+  const said = screens.length ? null : row.brief?.said;
+  const hasWords = screens.length > 0 || Boolean(said);
+  const briefed = Boolean(row.brief?.why);
+  const wordsOpen = hasWords && (view.wordsOpen === row.key || (screens.length > 0 && !briefed));
 
   return [
     threadRow(ui, view, row, now),
     BREAK,
+    // Why it needs you, and nothing else: a small word for the kind, then one sentence.
     v_flex()
-      .py(AIR)
-      .child(div().line_height(1.5).font_medium().child(reason.why))
+      .py(GAP)
+      .gap(4)
       .child(
         h_flex()
-          .gap(GAP)
           .text_size(SMALL)
-          .line_height(1.5)
-          .child(
-            div()
-              .flex_none()
-              .text_color(t[reason.color] ?? t.dim)
-              .child(reason.label),
-          )
           .child(
             div()
               .flex_1()
-              .min_w(0)
-              .text_color(t.dim)
-              .child(reason.status ?? ""),
+              .text_color(t[reason.color] ?? t.dim)
+              .child(reason.label),
           )
-          .when(Boolean(said), (el) =>
+          .when(hasWords && briefed, (el) =>
             el.child(
               link(
                 ui,
-                `in-said-link-${row.key}`,
-                saidOpen ? "Hide its words" : "Its own words",
+                `in-words-${row.key}`,
+                wordsOpen ? "Hide its words" : "Its own words",
                 (cx) => {
-                  view.saidOpen = saidOpen ? null : row.key;
+                  view.wordsOpen = wordsOpen ? null : row.key;
                   cx.notify();
                 },
               ),
             ),
           ),
-      ),
+      )
+      .child(div().line_height(1.5).child(reason.why)),
     row.briefFailed && !row.brief
       ? ui
           .row(`in-nobrief-${row.key}`)
           .child(ui.small("No brief: the last try failed. It tries again in a few minutes."))
       : null,
-    said && saidOpen
+    wordsOpen && said
       ? div()
-          .py(AIR)
+          .pb(GAP)
           .text_size(SMALL)
           .text_color(t.muted)
           .line_height(1.5)
           .child(TextView.markdown(`in-said-${row.key}`, said))
       : null,
-    ...row.screensShown
-      .filter((shown) => shownLines(shown).length)
-      .map((shown) => screenBox(ui, shownLines(shown), Boolean(shown.dialog))),
+    ...(wordsOpen
+      ? screens.map((shown) => screenBox(ui, shownLines(shown), Boolean(shown.dialog)))
+      : []),
     lines.length ? BREAK : null,
     ...lines,
     others.length ? BREAK : null,
@@ -528,18 +537,13 @@ function oneView(ui, view, needs, rest, now) {
   // The keys do what the screen shows (keyDown).
   view.nav = { one: true, row, actions, step };
   return [
-    h_flex()
-      .gap(GAP)
-      .items_center()
-      .child(ui.mark(t.blocked))
-      .child(
-        div()
-          .flex_1()
-          .text_size(SMALL)
-          .text_color(t.dim)
-          .child(`${at + 1} of ${needs.length} that need you`),
-      ),
-    card(ui, `in-one-${row.key}`, oneRows(ui, view, row, now, actions)),
+    // The overview's "Needs you" section, with one thread in it: its header stays where it was.
+    section(ui, "in-needs", {
+      icon: ui.mark(t.blocked),
+      name: "Needs you",
+      meta: `${at + 1} of ${needs.length}`,
+      cards: [oneRows(ui, view, row, now, actions)],
+    }),
     hints(ui, [
       needs.length > 1 && { id: "prev", keys: ["←"], does: "previous", run: () => step(-1) },
       needs.length > 1 && { id: "next", keys: ["→"], does: "next", run: () => step(1) },
@@ -547,8 +551,8 @@ function oneView(ui, view, needs, rest, now) {
       {
         id: "peek",
         keys: ["P"],
-        does: "peek",
-        run: () => peek(row),
+        does: view.peeking ? "close peek" : "peek",
+        run: (cx) => togglePeek(cx, view, row),
         tip: "Look at the agent over this page",
       },
       reason.pr && {
@@ -700,8 +704,12 @@ export function keyDown(view, e, cx) {
   const nav = view.nav;
   if (!nav || held.platform || held.control || held.alt) return;
   const key = e.key;
-  // While you type a reply, only Esc is the page's: it gives the reply up.
-  if (view.replyTo) {
+  // A peek is closed by Esc or P, and by any key that moves on: it showed the thread you left.
+  const peeked = key === "p" ? false : closePeek(view);
+  if (peeked && key === "escape") {
+    // Esc closed the peek. The next Esc leaves the view.
+  } else if (view.replyTo) {
+    // While you type a reply, only Esc is the page's: it gives the reply up.
     if (key !== "escape") return;
     view.replyTo = null;
     view.keys?.focus();
@@ -716,7 +724,7 @@ export function keyDown(view, e, cx) {
     else if (key === "left") nav.step(-1);
     else if (key === "right") nav.step(1);
     else if (key === "enter") jump(target(nav.row));
-    else if (key === "p") peek(nav.row);
+    else if (key === "p") togglePeek(cx, view, nav.row);
     else if (key === "d" && nav.row.canDismiss) dismiss(nav.row);
     else return;
   } else {
@@ -809,10 +817,9 @@ export function inbox(view, t) {
         .child(
           v_flex()
             .w_full()
-            .max_w(one ? ONE_WIDTH : LIST_WIDTH)
+            .max_w(WIDTH)
             .mx_auto()
-            .gap(one ? GAP : SECTION)
-            .when(one, (el) => el.pt(SECTION))
+            .gap(SECTION)
             .when(Boolean(hint), (el) =>
               el.child(div().text_size(SMALL).text_color(t.dim).child(hint)),
             )

@@ -86,3 +86,19 @@ test("while you type a reply, only Esc is the page's", () => {
   assert.equal(press(view, "escape"), true);
   assert.equal(view.replyTo, null);
 });
+
+test("a peek closes on P or Esc, and Esc then stays in the view", () => {
+  const view = { nav: { one: true, row: thread("a", "needs"), actions: [], step() {} } };
+  press(view, "p");
+  assert.equal(view.peeking, "a");
+  // Esc closes the peek and nothing else: you are still in the one-at-a-time view.
+  assert.equal(press(view, "escape"), true);
+  assert.equal(view.peeking, null);
+  press(view, "p");
+  press(view, "p");
+  assert.equal(view.peeking, null);
+  // Moving to another thread closes the peek of the one you left.
+  press(view, "p");
+  press(view, "right");
+  assert.equal(view.peeking, null);
+});
