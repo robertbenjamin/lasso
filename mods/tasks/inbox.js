@@ -52,6 +52,7 @@ export { summary };
 // One column for both views, so nothing jumps when you switch: about 90 characters wide,
 // which a line of text stays readable in.
 const WIDTH = 720;
+const ENTER_GRACE = 400; // ms a new card ignores Enter: a held key repeats about this fast
 const SECTION_ROWS = 5; // rows of a section before "Show all": what a glance takes in
 const MEMBERS_SHOWN = 5; // agent rows in the one-thread card; the rest is a count
 const DOTS_SHOWN = 8; // agent dots in a thread's row
@@ -208,9 +209,9 @@ function threadRow(
 }
 
 // An answer as a wide button: its key, what it is, and under that exactly what it sends or
-// does. All of them start on one edge, so a list of answers reads top to bottom. The likely
-// reply has the accent border: one per card at most. `picked`: the arrow keys are on it.
-const act = (ui, id, { key, label, detail, run: onClick, primary = false, tip = null }, picked) =>
+// does. All of them start on one edge, so a list of answers reads top to bottom. `picked`:
+// the one Enter sends, the card's only accent.
+const act = (ui, id, { key, label, detail, run: onClick, tip = null }, picked) =>
   h_flex()
     .id(id)
     .my(AIR)
@@ -220,7 +221,7 @@ const act = (ui, id, { key, label, detail, run: onClick, primary = false, tip = 
     .items_start()
     .rounded(RADIUS_SM)
     .border_1()
-    .border_color(primary || picked ? ui.t.accent : ui.t.input)
+    .border_color(picked ? ui.t.accent : ui.t.input)
     .bg(picked ? ui.t.selected : ui.t.raised)
     .cursor_pointer()
     .hover((s) => s.opacity(0.88))
@@ -257,7 +258,7 @@ function actionsOf(view, row, screens) {
       : "";
   // A dialog is answered with its own options: a brief's replies beside them would only be
   // more to read.
-  const replies = (options.length ? [] : row.choices).map((choice, i) => {
+  const replies = (options.length ? [] : row.choices).map((choice) => {
     if (choice.action === "open_pr") {
       const pr = row.prs.find((pr) => pr.url === choice.text);
       return {
@@ -270,7 +271,6 @@ function actionsOf(view, row, screens) {
     return {
       label: choice.label,
       detail: `says “${choice.text}”${whomOf(to)}`,
-      primary: i === 0,
       run: (cx) => send(cx, view, row, choice),
     };
   });
@@ -555,11 +555,18 @@ function oneView(ui, view, needs, rest, now) {
     view.oneAt = (at + by + needs.length) % needs.length;
     view.oneKey = needs[view.oneAt].key;
   };
-  // The answer the arrow keys are on. None until an arrow moves: Enter must never send what
-  // you did not pick.
-  const pick = view.pick?.key === row.key ? Math.min(view.pick.at, actions.length - 1) : -1;
+  // The answer Enter sends: the first one (the likely reply, or the dialog's own first
+  // option) until the arrows move. One look says both "likely" and "picked".
+  const pick = !actions.length
+    ? -1
+    : view.pick?.key === row.key
+      ? Math.min(view.pick.at, actions.length - 1)
+      : 0;
+  // A card that just appeared ignores Enter for a moment (keyDown): the Enter that opened it,
+  // held a little long, must not also send its first answer.
+  if (view.shown?.key !== row.key) view.shown = { key: row.key, at: Date.now() };
   // The keys do what the screen shows (keyDown).
-  view.nav = { one: true, row, actions, step, pick };
+  view.nav = { one: true, row, actions, step, pick, shownAt: view.shown.at };
   return [
     // The overview's "Needs you" section, with one thread in it: its header stays where it was.
     section(ui, "in-needs", {
@@ -755,11 +762,10 @@ export function keyDown(view, e, cx) {
     else if (key === "right") nav.step(1);
     else if (key === "up" || key === "down") {
       if (!nav.actions?.length) return;
-      // The first arrow lands on the first answer; after that they move and stop at the ends.
-      const next = nav.pick < 0 ? 0 : nav.pick + (key === "down" ? 1 : -1);
+      const next = nav.pick + (key === "down" ? 1 : -1);
       view.pick = { key: nav.row.key, at: Math.max(0, Math.min(nav.actions.length - 1, next)) };
     } else if (key === "enter") {
-      if (!nav.actions?.[nav.pick]) return;
+      if (!nav.actions?.[nav.pick] || Date.now() - (nav.shownAt ?? 0) < ENTER_GRACE) return;
       nav.actions[nav.pick].run(cx);
     } else if (key === "o") jump(target(nav.row));
     else if (key === "p") togglePeek(cx, view, nav.row);

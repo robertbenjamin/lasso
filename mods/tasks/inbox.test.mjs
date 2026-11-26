@@ -115,24 +115,30 @@ test("Esc goes back the way you came", () => {
   assert.equal(press(one({ fromList: false }), "escape"), true);
 });
 
-test("one at a time: arrows pick an answer, and Enter sends only what you picked", () => {
+test("one at a time: the first answer is picked, arrows move, Enter sends the picked one", () => {
   const sent = [];
   const view = {};
-  // Each draw tells the keys what is on screen; this stands in for it.
-  const draw = () => {
+  // Each draw tells the keys what is on screen; this stands in for it. `age`: how long the
+  // card has shown.
+  const draw = (age = 1000) => {
     view.nav = {
       one: true,
       row: thread("a", "needs"),
       actions: [{ run: () => sent.push(1) }, { run: () => sent.push(2) }],
       step() {},
-      pick: view.pick?.key === "a" ? view.pick.at : -1,
+      pick: view.pick?.key === "a" ? view.pick.at : 0,
+      shownAt: Date.now() - age,
     };
   };
-  draw();
-  // Nothing is picked when the card shows: Enter is not taken and sends nothing.
+  // A card that just appeared ignores Enter: the press that opened it must not answer it.
+  draw(50);
   assert.equal(press(view, "enter"), false);
   assert.deepEqual(sent, []);
-  press(view, "down");
+  // After that, Enter sends the first answer, the one that shows as picked.
+  draw();
+  assert.equal(press(view, "enter"), true);
+  assert.deepEqual(sent, [1]);
+  press(view, "up"); // stays on the first answer
   draw();
   assert.equal(view.nav.pick, 0);
   press(view, "down");
@@ -140,12 +146,8 @@ test("one at a time: arrows pick an answer, and Enter sends only what you picked
   press(view, "down"); // stops at the last answer
   draw();
   assert.equal(view.nav.pick, 1);
-  assert.equal(press(view, "enter"), true);
-  assert.deepEqual(sent, [2]);
-  press(view, "up");
-  draw();
   press(view, "enter");
-  assert.deepEqual(sent, [2, 1]);
+  assert.deepEqual(sent, [1, 2]);
   // A card with no answers takes neither key.
   const bare = { nav: { one: true, row: thread("b", "needs"), actions: [], step() {}, pick: -1 } };
   assert.equal(press(bare, "down"), false);
