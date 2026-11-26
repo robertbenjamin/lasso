@@ -5,9 +5,16 @@ import { InputState } from "gpui-base";
 import { run, shared, setShared, hc, notify } from "herdr";
 import { screenEnd } from "./lib/shared.js";
 import { showBoard } from "./board.js";
-import { VIEW, DISMISSED, target } from "./inbox-rows.js";
+import { VIEW, DISMISSED, ANSWERED, target } from "./inbox-rows.js";
 
 const ENTER_GRACE = 400; // ms a new card ignores Enter: a held key repeats about this fast
+
+// You answered a thread: it leaves "Needs you" now and comes back when its agent is done
+// (agentsTurn in lib/threads.js). `sent` false: the answer did not go out after all.
+function answer(key, sent = true) {
+  const { [key]: _old, ...rest } = shared(ANSWERED) ?? {};
+  setShared(ANSWERED, sent ? { ...rest, [key]: Date.now() } : rest);
+}
 
 export function jump(member) {
   if (member.depth === 0 && member.pane) run("pane.focus", { pane: member.pane.pane });
@@ -17,14 +24,13 @@ export function jump(member) {
 
 const firstLine = (text) => (text ?? "").trim().split("\n")[0];
 
-// A reply goes out once: the buttons give way to "Sent" until the thread changes.
+// A reply goes out once: its thread leaves "Needs you" at once.
 export function send(cx, view, row, choice) {
-  view.acted.set(row.key, row.print);
-  cx.notify();
+  answer(row.key);
   cx.spawn(async (cx) => {
     const result = await hc(["send", choice.target, choice.text]).catch(() => null);
     if (result?.code === 0) return;
-    view.acted.delete(row.key);
+    answer(row.key, false);
     notify({
       title: "The message was not sent",
       body: firstLine(result?.stderr) || `to ${choice.target}`,
@@ -63,7 +69,7 @@ export function startReply(cx, view, row, member) {
 
 // Presses a key in a blocked agent only if its screen still shows what the card showed.
 export function press(cx, view, row, member, shown, key) {
-  cx.spawn(async (cx) => {
+  cx.spawn(async () => {
     const now = await hc(["read", member.agent.address]).catch(() => null);
     if (now?.code !== 0 || screenEnd(now.stdout) !== shown)
       return notify({
@@ -78,8 +84,7 @@ export function press(cx, view, row, member, shown, key) {
         body: firstLine(result?.stderr),
         level: "error",
       });
-    view.acted.set(row.key, row.print);
-    cx.notify();
+    answer(row.key);
   });
 }
 

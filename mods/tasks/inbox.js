@@ -39,6 +39,7 @@ import {
   SECTIONS,
   VIEW,
   DISMISSED,
+  ANSWERED,
   prName,
   inboxRows,
   target,
@@ -357,16 +358,13 @@ const link = (ui, id, label, onClick, tip = null) =>
 function oneRows(ui, view, row, now, actions, pick) {
   const { t } = ui;
   const reason = reasonOf(row);
-  const acted = view.acted.get(row.key) === row.print;
   const others = row.members.slice(1);
   const replying = view.replyTo?.key === row.key && view.reply;
-  const lines = acted
-    ? [ui.row(`in-sent-${row.key}`).child(ui.small("Sent. Waiting for the agent."))]
-    : actions.map((action, i) =>
-        action.reply && replying
-          ? replyField(ui, view)
-          : act(ui, `in-act-${row.key}-${i}`, action, i === pick),
-      );
+  const lines = actions.map((action, i) =>
+    action.reply && replying
+      ? replyField(ui, view)
+      : act(ui, `in-act-${row.key}-${i}`, action, i === pick),
+  );
   // A dialog shows as its question; any other screen, as its end.
   const shownLines = ({ text, dialog }) =>
     dialog
@@ -513,8 +511,7 @@ function oneView(ui, view, needs, rest, now) {
     .map((member) => ({ member, text: row.screens[member.agent.address]?.text }))
     .filter((shown) => shown.text)
     .map((shown) => ({ ...shown, dialog: screenDialog(shown.text) }));
-  const acted = view.acted.get(row.key) === row.print;
-  const actions = acted ? [] : actionsOf(view, row, row.screensShown);
+  const actions = actionsOf(view, row, row.screensShown);
   const step = (by) => {
     view.oneAt = (at + by + needs.length) % needs.length;
     view.oneKey = needs[view.oneAt].key;
@@ -605,7 +602,9 @@ function listView(ui, view, rows, waiting, now) {
   const order = []; // the threads the arrow keys walk, as shown
   const onRow = (row) => view.keyed && view.sel === row.key;
   const noteOf = (row) =>
-    (row.section === "waiting" && row.brief?.why) || row.brief?.status || row.recap;
+    row.turn === "answered"
+      ? "You answered. Waiting for the agent"
+      : (row.section === "waiting" && row.brief?.why) || row.brief?.status || row.recap;
   const line = (row) =>
     threadRow(ui, view, row, now, {
       note: noteOf(row),
@@ -702,7 +701,6 @@ export function inbox(view, t) {
     view.afterDraw?.(() => view.keys.focus());
   }
 
-  view.acted ??= new Map(); // root address → the print it had when you replied
   view.expanded ??= new Set(); // sections that show all their rows
   const ui = cardKit(t);
   const now = Date.now();
@@ -711,14 +709,12 @@ export function inbox(view, t) {
 
   // Threads that are gone: forget what you did with them.
   const alive = new Set(rows.map((row) => row.key));
-  for (const key of view.acted.keys()) if (!alive.has(key)) view.acted.delete(key);
   if (view.closing && !alive.has(view.closing)) view.closing = null;
-  const dismissed = shared(DISMISSED) ?? {};
-  if (Object.keys(dismissed).some((key) => !alive.has(key)))
-    setShared(
-      DISMISSED,
-      Object.fromEntries(Object.entries(dismissed).filter(([key]) => alive.has(key))),
-    );
+  for (const state of [DISMISSED, ANSWERED]) {
+    const kept = shared(state) ?? {};
+    if (Object.keys(kept).some((key) => !alive.has(key)))
+      setShared(state, Object.fromEntries(Object.entries(kept).filter(([key]) => alive.has(key))));
+  }
 
   const needs = rows.filter((row) => row.section === "needs");
   const one = shared(VIEW) === "one";

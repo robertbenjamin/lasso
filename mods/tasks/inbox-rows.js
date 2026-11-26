@@ -4,6 +4,7 @@
 // Shared state this file's page writes (mods/lasso-data writes the rest):
 //   task.dismissed  { [root address]: print and reason }  the cards you dismissed
 //   task.inboxView  "list" | "one"  which of the page's two views shows
+//   task.answered   { [root address]: time }  when you last answered a thread from the page
 
 import { spaces, panes, terminals, shared } from "herdr";
 import {
@@ -14,6 +15,7 @@ import {
   threadPrint,
   withDetails,
   attention,
+  agentsTurn,
   sectionOf,
   REASONS,
 } from "./lib/shared.js";
@@ -43,6 +45,8 @@ export const VIEW = "task.inboxView"; // "list" (the overview) or "one" (one thr
 // changes, or needs you for another reason (a brief that came later may find a question).
 // Shared, so the sidebar's Work row counts the same threads as the page.
 export const DISMISSED = "task.dismissed";
+// When you last answered each thread from the page, so it leaves "Needs you" at once.
+export const ANSWERED = "task.answered";
 
 // Your open PRs that no tab and no thread works on.
 const waitingPrs = (prs, infos) => {
@@ -157,7 +161,9 @@ export function inboxRows() {
     briefs = shared("task.briefs") ?? {},
     screens = shared("task.screens") ?? {},
     recaps = shared("task.recaps") ?? {};
-  const dismissed = shared(DISMISSED) ?? {};
+  const dismissed = shared(DISMISSED) ?? {},
+    answered = shared(ANSWERED) ?? {};
+  const now = Date.now();
 
   const rows = threadsOf(agents).map((thread) => {
     const root = thread[0].agent;
@@ -181,7 +187,24 @@ export function inboxRows() {
     const statuses = members.map((member) => member.status);
     const found = attention({ statuses, prs: ofThread, brief });
     const mark = `${print}#${found}`;
-    const reason = found !== "blocked" && dismissed[root.address] === mark ? null : found;
+    // After your answer the thread is the agent's until it has dealt with it; and a thread
+    // that just came to rest waits for its brief (lib/threads.js).
+    const turn = statuses.includes("working")
+      ? null
+      : agentsTurn({
+          sentAt: answered[root.address] ?? 0,
+          briefAt: current?.at ?? 0,
+          screenAt: Math.max(
+            0,
+            ...members
+              .filter((member) => member.status === "blocked")
+              .map((member) => screens[member.agent.address]?.at ?? 0),
+          ),
+          restedAt: found === "blocked" ? 0 : (tab?.changed_at ?? 0),
+          briefed: Boolean(current),
+          now,
+        });
+    const reason = turn || (found !== "blocked" && dismissed[root.address] === mark) ? null : found;
     // Closing a tab ends every agent in it: only offered when they all belong to this thread.
     const inThread = new Set(thread.map(({ agent }) => agent.address));
     const ownsTab =
@@ -201,8 +224,9 @@ export function inboxRows() {
       brief,
       briefFailed: Boolean(current?.failed),
       reason,
-      canDismiss: Boolean(found) && found !== "blocked",
-      section: sectionOf({ statuses, prs: ofThread, reason, brief }),
+      canDismiss: Boolean(reason) && found !== "blocked",
+      section: turn ? "working" : sectionOf({ statuses, prs: ofThread, reason, brief }),
+      turn,
       // The thread's dot. Working comes before done, so a thread under "Working" shows as
       // working even when one of its agents has finished.
       status: ["blocked", "working", "done"].find((s) => statuses.includes(s)) ?? "idle",
