@@ -33,6 +33,7 @@ import {
   sectionOf,
   screenEnd,
   screenDialog,
+  withDetails,
   REASONS,
   cardKit,
   section,
@@ -59,7 +60,9 @@ import { showBoard, prChip } from "./board.js";
 const REASON = {
   blocked: { label: "Waits for you", color: "blocked" },
   ci: { label: "CI failed", color: "working" },
+  conflict: { label: "Merge conflict", color: "working" },
   changes: { label: "Changes requested", color: "working" },
+  comments: { label: "Review comments", color: "done" },
   asks: { label: "Asks you", color: "done" },
   stalled: { label: "Stopped midway", color: "working" },
   done: { label: "Finished, not seen", color: "done" },
@@ -105,7 +108,24 @@ function ruleText(reason, row) {
     const names = waiting.map((m) => m.label).join(", ");
     return `${names} ${waiting.length > 1 ? "wait" : "waits"} for an answer or a permission`;
   }
-  if (reason === "ci") return `${open.filter(failing).map(prName).join(", ")}: checks failed`;
+  if (reason === "ci")
+    return open
+      .filter(failing)
+      .map(
+        (pr) =>
+          `${prName(pr)}: ${pr.failing?.length ? pr.failing.slice(0, 4).join(", ") : "checks"} failed`,
+      )
+      .join(". ");
+  if (reason === "conflict")
+    return `${open.filter(conflicting).map(prName).join(", ")}: conflicts with its base branch`;
+  if (reason === "comments")
+    return open
+      .filter(commented)
+      .map(
+        (pr) =>
+          `${prName(pr)}: ${pr.unresolved} review ${pr.unresolved === 1 ? "comment waits" : "comments wait"} for an answer${pr.by?.length ? ` (${pr.by.join(", ")})` : ""}`,
+      )
+      .join(". ");
   if (reason === "changes")
     return `${open.filter(changesAsked).map(prName).join(", ")}: a reviewer asked for changes`;
   if (reason === "done") return "Finished while you were away";
@@ -115,6 +135,8 @@ function ruleText(reason, row) {
 }
 const failing = (pr) => pr.ci === "FAILURE" || pr.ci === "ERROR";
 const changesAsked = (pr) => pr.review === "CHANGES_REQUESTED";
+const conflicting = (pr) => Boolean(pr.conflict);
+const commented = (pr) => pr.unresolved > 0;
 const mergeable = (pr) => !pr.draft && pr.review === "APPROVED";
 
 // Replies the rules know without a brief. They show like a brief's, with the text they send.
@@ -142,6 +164,22 @@ function ruleChoices(reason, row) {
         "A reviewer asked for changes. Read the review comments and address them:",
       ),
     ];
+  if (reason === "conflict" && open.some(conflicting))
+    return [
+      tell(
+        "Tell it to rebase",
+        open.find(conflicting),
+        "This PR conflicts with its base branch. Rebase it and resolve the conflicts:",
+      ),
+    ];
+  if (reason === "comments" && open.some(commented))
+    return [
+      tell(
+        "Tell it to answer",
+        open.find(commented),
+        "Review comments wait for an answer. Read the open review threads, address them and reply:",
+      ),
+    ];
   if (reason === "stalled")
     return [
       {
@@ -164,7 +202,8 @@ function inboxRows() {
     allSpaces.flatMap((space) => space.tabs.map((tab) => [tab.id, { tab, space }])),
   );
   const leads = leadPanes(allPanes);
-  const { info, prs } = context(allPanes);
+  const { info, prs: listed } = context(allPanes);
+  const prs = withDetails(listed, shared("task.prDetails") ?? {});
   const sessionPrs = shared("task.sessionPrs") ?? {},
     briefs = shared("task.briefs") ?? {},
     screens = shared("task.screens") ?? {},
@@ -220,7 +259,9 @@ function inboxRows() {
       recap: recaps[root.address]?.summary ?? null,
       screens,
     };
-    row.choices = brief?.choices?.length ? brief.choices : ruleChoices(reason, row);
+    // A rule's own reply fits its reason exactly; a brief's replies are for what it found.
+    const ruled = ruleChoices(reason, row);
+    row.choices = ruled.length ? ruled : (brief?.choices ?? []);
     return row;
   });
 
@@ -491,9 +532,13 @@ function needsRows(ui, view, row, now) {
       ? open.find(failing)
       : row.reason === "changes"
         ? open.find(changesAsked)
-        : row.reason === "ready"
-          ? open.find(mergeable)
-          : null;
+        : row.reason === "conflict"
+          ? open.find(conflicting)
+          : row.reason === "comments"
+            ? open.find(commented)
+            : row.reason === "ready"
+              ? open.find(mergeable)
+              : null;
   // A brief knows what an agent asks; the rules know the rest better.
   const briefed = ["asks", "blocked", "stalled"].includes(row.reason) ? row.brief?.why : null;
   const why = briefed || (row.reason === "asks" ? row.brief.status : ruleText(row.reason, row));

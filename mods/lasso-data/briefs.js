@@ -14,12 +14,14 @@ import {
   threadPrint,
   settled,
   screenEnd,
+  withDetails,
 } from "./lib/shared.js";
 import { readSession, oneLine } from "./titles.js";
+import { refreshPrDetails } from "./prdetails.js";
 
 const RETRY = 5 * 60000; // a failed brief waits this long
 // Bump when the brief's fields or bin/lasso-brief change: every brief is made again once.
-export const BRIEF_VERSION = 3;
+export const BRIEF_VERSION = 4;
 // Who has the next step.
 const BALLS = ["you", "agents", "others", "nobody"];
 const INPUT = 12000; // characters of answers and screens in one brief, shared by its agents
@@ -95,7 +97,13 @@ function agentInput({ agent, depth }, session, screen, share) {
 const prInput = (pr) =>
   `<pr url="${pr.url}" title="${oneLine(pr.title ?? "", 100).replaceAll('"', "'")}" state="${
     pr.merged ? "merged" : pr.draft ? "draft" : "open"
-  }" ci="${pr.ci ?? "none"}" review="${pr.review ?? "none"}"/>`;
+  }" ci="${pr.ci ?? "none"}" review="${pr.review ?? "none"}"` +
+  (pr.failing?.length ? ` failed_checks="${pr.failing.slice(0, 6).join(", ")}"` : "") +
+  (pr.unresolved
+    ? ` open_review_comments="${pr.unresolved} by ${pr.by.join(", ") || "others"}"`
+    : "") +
+  (pr.conflict ? ` merge_conflict="yes"` : "") +
+  "/>";
 
 // Null when no agent of the thread has said or shown anything yet.
 export function briefInput(members, sessions, screens, prs) {
@@ -128,7 +136,7 @@ export async function refreshBriefs() {
   const agents = liveAgents();
   const screens = await refreshScreens(agents);
   const paths = shared("task.transcripts") ?? {};
-  const { list: prs = [] } = shared("task.prs") ?? {};
+  const { list = [] } = shared("task.prs") ?? {};
   const sessionPrs = shared("task.sessionPrs") ?? {};
   const paneOf = new Map(
     panes()
@@ -138,6 +146,8 @@ export async function refreshBriefs() {
   const focus = focusedTerminal()?.address;
   const inFocus = (members) => members.some(({ agent }) => agent.address === focus);
   const threads = threadsOf(agents).sort((a, b) => inFocus(b) - inFocus(a));
+  const inThreads = threads.flatMap((members) => threadPrs(members, paneOf, list, sessionPrs));
+  const prs = withDetails(list, await refreshPrDetails(inThreads).catch(() => ({})));
 
   const saved = shared("task.briefs") ?? {};
   const roots = new Set(threads.map((members) => members[0].agent.address));
