@@ -12,10 +12,10 @@ status: at most 12 words, plain easy English, no final period: where the whole t
 ball: who has the next step, one of:
 "you": an agent waits for the developer: it asked a question, offered a next step, wants a decision or a look, or is blocked.
 "agents": an agent of this thread has the next step but none is working: it said it would go on, or it stopped in the middle of its work. An agent that is not listed in the message counts as "others".
-"others": the thread waits for a reviewer, CI, a deploy, a merge or another person. Also when an agent only added an optional offer ("say the word if you also want X") while the work itself waits for someone else: an offer the developer can ignore is not a reason to call them.
+"others": the thread waits for a reviewer, CI, a deploy, a merge or another person, and that is already under way: the review is requested, the check runs, the message is sent. When nobody asked them yet, it is not "others": whoever has to ask has the ball, "you" or "agents". Also when an agent only added an optional offer ("say the word if you also want X") while the work itself waits for someone else: an offer the developer can ignore is not a reason to call them.
 "nobody": the work is finished and reported, and nothing is open.
-sure: false when the text does not let you tell whether the developer is needed (the answer trails off, is cut, or can be read both ways); true otherwise. Do not guess to look certain.
-why: at most 20 words: what exactly is waited for, and from whom: the question itself when an agent asked one. Never "" unless ball is "nobody".
+sure: false when the text does not let you tell whether the developer is needed (the answer trails off, is cut, or can be read both ways). Also false, with ball "you", when the only open step is one the developer chose to leave for later ("we can wait on that"): it is theirs, but they need no call now. true otherwise. Do not guess to look certain.
+why: at most 20 words: what exactly is waited for, and from whom: the question itself when an agent asked one. Say whether it was already asked for or not yet ("nobody asked the platform team yet"). Never "" unless ball is "nobody".
 In status, why and facts, put code, commands, file names, branch names and ticket ids in `backticks`. In status and why, never write an agent's address (t12): say "the agent", "the parent", "a child" or its name.
 facts: 0 to 3 things the developer must know to decide well, most important first, each at most 12 words. Concrete: names, numbers, states, what each path costs or risks, what the agent recommends. Take them from the agents' own words and the pull requests, never guess, and do not repeat status or why. [] unless ball is "you".
 choices: 0 to 3 replies the developer would most likely give, most likely first. [] unless ball is "you", and [] when no short reply fits. Each is one of:
@@ -25,7 +25,7 @@ Offer only replies to what an agent really asked or offered. Never target a bloc
 PROMPT
 )
 # With stdin open, claude waits 3 s for piped input.
-# Low effort: on real threads every effort level, and Sonnet, picked the same next step; low
-# was the cheapest and among the fastest.
-exec claude -p --model haiku --effort low --no-session-persistence --setting-sources "" --strict-mcp-config \
+# Medium effort: on real threads low and default each left out half of what a thread waited
+# for; medium did not, at the same cost.
+exec claude -p --model haiku --effort medium --no-session-persistence --setting-sources "" --strict-mcp-config \
   --tools "" --disable-slash-commands --system-prompt $prompt $1 </dev/null

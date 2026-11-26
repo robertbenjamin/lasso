@@ -29,7 +29,7 @@ import { threadSlack } from "./slack.js";
 
 const RETRY = 5 * 60000; // a failed brief waits this long
 // Bump when the brief's fields or bin/lasso-brief change: every brief is made again once.
-export const BRIEF_VERSION = 12;
+export const BRIEF_VERSION = 13;
 // Who has the next step.
 const BALLS = ["you", "agents", "others", "nobody"];
 const SAID = 1200; // of the root agent's latest answer, kept for the Inbox to show
