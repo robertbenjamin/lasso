@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseBrief, briefDue, briefInput, answerEnd, BRIEF_VERSION } from "./briefs.js";
+import { parseBrief, briefDue, briefInput, answerEnd, ownBrief, BRIEF_VERSION } from "./briefs.js";
 
 const thread = { addresses: ["t1", "t2"], prUrls: ["https://github.com/o/r/pull/1"] };
 
@@ -179,4 +179,37 @@ test("answerEnd", () => {
   );
   // No break near the cut: it starts at the next whole word.
   assert.equal(answerEnd(`${"x".repeat(40)} last words here`, 20), "last words here");
+});
+
+test("ownBrief turns an agent's own status into a brief", () => {
+  const decide = ownBrief(
+    "Found it.\n\n---\n**Decide:** Which fix?\n- Fails 1 run in 40\n1. Mock the clock\n2. Rewrite the helper",
+    "t1",
+  );
+  assert.deepEqual(decide, {
+    own: true,
+    status: "Which fix?",
+    ball: "you",
+    needsYou: true,
+    why: "Which fix?",
+    facts: ["Fails 1 run in 40"],
+    choices: [
+      { label: "Mock the clock", action: "send", target: "t1", text: "Option 1: Mock the clock" },
+      {
+        label: "Rewrite the helper",
+        action: "send",
+        target: "t1",
+        text: "Option 2: Rewrite the helper",
+      },
+    ],
+  });
+  const waiting = ownBrief("**Waiting:** CI on the PR", "t1");
+  assert.deepEqual(
+    [waiting.ball, waiting.needsYou, waiting.why],
+    ["others", false, "CI on the PR"],
+  );
+  const done = ownBrief("**Done:** PR merged", "t1");
+  assert.deepEqual([done.ball, done.why, done.status], ["nobody", "", "PR merged"]);
+  assert.equal(ownBrief("**Need input:** the staging key", "t1").needsYou, true);
+  assert.equal(ownBrief("No status here.", "t1"), null);
 });

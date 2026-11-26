@@ -258,7 +258,8 @@ function actionsOf(view, row, screens) {
     const to = row.members.find((m) => m.agent.address === choice.target);
     return {
       label: choice.label,
-      detail: `says “${choice.text}”${whomOf(to)}`,
+      // The agent's own option is its own words already: no need to say them twice.
+      detail: row.brief?.own ? null : `says “${choice.text}”${whomOf(to)}`,
       run: (cx) => send(cx, view, row, choice),
     };
   });

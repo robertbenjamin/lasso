@@ -8,6 +8,7 @@
 !settings.json
 !lasso.example.json
 !herdr-agents.md
+!agent-status.md
 !install.sh
 !package.json
 !package-lock.json

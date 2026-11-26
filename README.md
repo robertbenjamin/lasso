@@ -99,6 +99,11 @@ facts to decide by and the answers as buttons, then the next one. A click on a t
   the next step and why in one sentence, gives up to 3 facts to decide by, and up to 3 replies you
   would likely give. A reply shows the exact text it sends. A brief shows only while its thread is
   as it was when the brief was made: a new turn or a PR change hides it until the next one is in.
+- **Agents say it themselves.** lasso adds [`agent-status.md`](agent-status.md) to the system
+  prompt of every agent it starts (your own Claude settings stay untouched). Each turn then ends
+  with one short status: **Decide** with numbered options, **Need input**, **Waiting** or
+  **Done**. The inbox reads that status as it is, with no model in between; Haiku briefs only
+  the threads whose agent wrote none, or where an agent is blocked.
 - **Opened from an agent,** the page starts on that agent's thread, and Esc takes you back to it.
 - **Keys.** The page takes the keyboard while it shows, and a line under it lists the keys.
   Overview: ↑ ↓ move, ↵ opens, Tab switches views, Esc closes. One at a time: ← → change the

@@ -1,5 +1,6 @@
 // Shared state this file writes:
-//   task.briefs   { [root address]: { created, print, v, at, failed, status, ball, needsYou, why, facts, choices, said } }
+//   task.briefs   { [root address]: { created, print, v, at, failed, status, ball, needsYou, why, facts, choices, said, own } }
+//     own: the agent wrote it itself, as the status block that ends its answer (lib/handoff.js)
 //   task.screens  { [address]: { text, at } }  what each blocked agent's screen shows
 //   task.threadSlack  { [root address]: mark }  the newest reply of each Slack thread a
 //     thread links, for the print (slack.js)
@@ -20,6 +21,7 @@ import {
   threadTickets,
   fetchIssues,
   ticketLine,
+  parseHandoff,
 } from "./lib/shared.js";
 import { readSession, oneLine } from "./titles.js";
 import { refreshPrDetails } from "./prdetails.js";
@@ -27,7 +29,7 @@ import { threadSlack } from "./slack.js";
 
 const RETRY = 5 * 60000; // a failed brief waits this long
 // Bump when the brief's fields or bin/lasso-brief change: every brief is made again once.
-export const BRIEF_VERSION = 10;
+export const BRIEF_VERSION = 11;
 // Who has the next step.
 const BALLS = ["you", "agents", "others", "nobody"];
 const SAID = 1200; // of the root agent's latest answer, kept for the Inbox to show
@@ -91,6 +93,29 @@ export function answerEnd(text, max = SAID) {
   const from =
     para >= 0 && para < max / 2 ? para + 2 : line >= 0 && line < max / 4 ? line + 1 : word + 1;
   return end.slice(from);
+}
+
+// The brief an agent wrote itself: the status block that ends its answer. Its options go back
+// to it by number, in its own words. Null when the answer has no block.
+const BALL = { decide: "you", input: "you", waiting: "others", done: "nobody" };
+export function ownBrief(answer, address) {
+  const handoff = parseHandoff(answer);
+  if (!handoff) return null;
+  const ball = BALL[handoff.kind];
+  return {
+    own: true,
+    status: handoff.text,
+    ball,
+    needsYou: ball === "you",
+    why: ball === "nobody" ? "" : handoff.text,
+    facts: handoff.facts,
+    choices: handoff.options.map((option, i) => ({
+      label: option,
+      action: "send",
+      target: address,
+      text: `Option ${i + 1}: ${option}`,
+    })),
+  };
 }
 
 // Whether a thread gets a new brief. Never while an agent in it works: its print changes
@@ -237,6 +262,23 @@ export async function refreshBriefs() {
       ),
     );
     const before = briefs[root.address];
+    // The top agent's own status needs no model. A blocked agent in the thread does: its
+    // dialog is not in anybody's answer.
+    const own = statuses.includes("blocked")
+      ? null
+      : ownBrief(sessions[0]?.answers.at(-1), root.address);
+    if (own) {
+      briefs[root.address] = {
+        ...own,
+        said: answerEnd(sessions[0].answers.at(-1)),
+        created: root.created_ms,
+        print,
+        v: BRIEF_VERSION,
+        at: Date.now(),
+      };
+      setShared("task.briefs", { ...briefs });
+      continue;
+    }
     const input = briefInput(
       members,
       sessions,

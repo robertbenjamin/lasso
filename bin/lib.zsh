@@ -19,7 +19,9 @@ if [[ $1 == (-h|--help) ]]; then lasso_help; exit 0; fi
 # in ~/.claude/settings.json, so it loads however the agent starts, restarts included.
 # LASSO_AGENT: a program that takes claude's arguments, to run in its place (the tour's
 # scripted agent, bin/lasso-tour-agent).
-LASSO_CLAUDE=(${LASSO_AGENT:-claude} --permission-mode auto)
+# agent-status.md goes into the agent's system prompt: every turn then ends with a status the
+# Work inbox reads. It comes before the other options, so the last argument stays what it was.
+LASSO_CLAUDE=(${LASSO_AGENT:-claude} --append-system-prompt-file ${LASSO_BIN:h}/agent-status.md --permission-mode auto)
 
 usage_error() { print -u2 -r -- "${ZSH_ARGZERO:t}: $* (see --help)"; exit 2; }
 
