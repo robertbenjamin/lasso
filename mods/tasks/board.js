@@ -2,10 +2,9 @@
 // (the Inbox and its bar, inbox.js). Any navigation hides the page. This file: showing the
 // page, and the pieces its rows share with the sidebar.
 
-import { div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { run, exec, setShared, focused } from "herdr";
-import { prLook, boardShown } from "./lib/shared.js";
+import { run, setShared, focused } from "herdr";
+import { prLook, boardShown, openUrl } from "./lib/shared.js";
 
 export const showBoard = (on) => {
   if (on === boardShown()) return;
@@ -14,12 +13,6 @@ export const showBoard = (on) => {
   run("layout.select", { stack: "work-stack", child: on ? "board-page" : "work" });
 };
 export const toggleBoard = () => showBoard(!boardShown());
-
-// Async work from a click goes through that click's cx.
-export const openUrl = (cx, url) =>
-  cx.spawn(async () => {
-    await exec("open", [url]).catch(() => null);
-  });
 
 export function prChip(t, pr) {
   const { label, fill } = prLook(t, pr);
@@ -41,32 +34,4 @@ export function prChip(t, pr) {
       openUrl(cx, pr.url);
     })
     .child(`#${pr.number}`);
-}
-
-export function header(t, view, id, label, color, count) {
-  const open = !view.folded.has(id);
-  return h_flex()
-    .id(id)
-    .px(10)
-    .pt(14)
-    .pb(4)
-    .flex_none()
-    .gap(6)
-    .items_center()
-    .text_size(11)
-    .font_medium()
-    .cursor_pointer()
-    .on_click((_e, cx) => {
-      if (open) view.folded.add(id);
-      else view.folded.delete(id);
-      cx.notify();
-    })
-    .child(div().text_color(color).child(label))
-    .child(div().text_color(t.dim).child(String(count)))
-    .child(div().flex_1())
-    .when(!open, (el) =>
-      el.child(
-        svg("mods/workspace-chrome/chevron-right.svg").size(11).flex_none().text_color(t.dim),
-      ),
-    );
 }

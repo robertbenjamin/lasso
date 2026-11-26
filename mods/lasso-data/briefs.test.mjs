@@ -1,13 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseBrief, briefDue, briefInput } from "./briefs.js";
+import { parseBrief, briefDue, briefInput, BRIEF_VERSION } from "./briefs.js";
 
 const thread = { addresses: ["t1", "t2"], prUrls: ["https://github.com/o/r/pull/1"] };
 
 test("parseBrief", () => {
   const answer = `Here you go:
 \`\`\`json
-{"status": "PR open, waiting for your go.", "needsYou": true, "why": "Asks whether to post.",
+{"status": "PR open, waiting for your go.", "ball": "you", "why": "Asks whether to post.",
  "choices": [
   {"label": "Go", "action": "send", "target": "t1", "text": " go "},
   {"label": "Other thread", "action": "send", "target": "t9", "text": "hi"},
@@ -21,6 +21,7 @@ test("parseBrief", () => {
 \`\`\``;
   assert.deepEqual(parseBrief(answer, thread), {
     status: "PR open, waiting for your go",
+    ball: "you",
     needsYou: true,
     why: "Asks whether to post",
     choices: [
@@ -29,27 +30,50 @@ test("parseBrief", () => {
       { label: "Second", action: "send", target: "t2", text: "ok" },
     ],
   });
-  // Nothing waits: no reason and no replies, whatever the answer holds.
+  // Not yours: the reason stays (who it waits for), the replies go.
   assert.deepEqual(
     parseBrief(
-      '{"status":"All merged","needsYou":"yes","why":"x","choices":[{"label":"Go","action":"send","target":"t1","text":"go"}]}',
+      '{"status":"PR in review","ball":"others","why":"Waits for a review.","choices":[{"label":"Go","action":"send","target":"t1","text":"go"}]}',
       thread,
     ),
-    { status: "All merged", needsYou: false, why: "", choices: [] },
+    {
+      status: "PR in review",
+      ball: "others",
+      needsYou: false,
+      why: "Waits for a review",
+      choices: [],
+    },
   );
-  assert.deepEqual(parseBrief('{"status":"Fine","needsYou":true,"choices":"none"}', thread), {
+  assert.deepEqual(parseBrief('{"status":"All merged","ball":"nobody","why":"x"}', thread), {
+    status: "All merged",
+    ball: "nobody",
+    needsYou: false,
+    why: "",
+    choices: [],
+  });
+  assert.deepEqual(parseBrief('{"status":"Fine","ball":"you","choices":"none"}', thread), {
     status: "Fine",
+    ball: "you",
     needsYou: true,
     why: "",
     choices: [],
   });
-  for (const bad of ["", "no json here", "{broken", '{"needsYou":true}', "[1]", "null"])
+  for (const bad of [
+    "",
+    "no json here",
+    "{broken",
+    '{"ball":"you"}',
+    '{"status":"x","ball":"me"}',
+    '{"status":"x","needsYou":true}',
+    "[1]",
+    "null",
+  ])
     assert.equal(parseBrief(bad, thread), null, bad);
 });
 
 test("briefDue", () => {
   const root = { created_ms: 5 };
-  const old = { created: 5, print: "p", at: 1000 };
+  const old = { created: 5, print: "p", v: BRIEF_VERSION, at: 1000 };
   const due = (saved, print = "p", statuses = ["idle"], now = 2000) =>
     briefDue(saved, root, print, statuses, now);
   assert.equal(due(null), true);
@@ -57,6 +81,7 @@ test("briefDue", () => {
   assert.equal(due(old, "changed"), true);
   // The address went to a new agent.
   assert.equal(due({ ...old, created: 4 }), true);
+  assert.equal(due({ ...old, v: BRIEF_VERSION - 1 }), true);
   assert.equal(due(null, "p", ["idle", "working"]), false);
   assert.equal(due({ ...old, failed: true }), false);
   assert.equal(due({ ...old, failed: true }, "p", ["idle"], 1000 + 5 * 60000), true);

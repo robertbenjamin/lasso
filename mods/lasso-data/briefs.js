@@ -1,5 +1,5 @@
 // Shared state this file writes:
-//   task.briefs   { [root address]: { created, print, at, failed, status, needsYou, why, choices } }
+//   task.briefs   { [root address]: { created, print, v, at, failed, status, ball, needsYou, why, choices } }
 //   task.screens  { [address]: { text, at } }  what each blocked agent's screen shows
 // A brief of each thread (a top-level agent and the agents under it) for the Inbox: where it
 // stands, whether it waits for you, and the replies you would most likely give. `print` is
@@ -18,6 +18,10 @@ import {
 import { readSession, oneLine } from "./titles.js";
 
 const RETRY = 5 * 60000; // a failed brief waits this long
+// Bump when the brief's fields or bin/lasso-brief change: every brief is made again once.
+export const BRIEF_VERSION = 3;
+// Who has the next step.
+const BALLS = ["you", "agents", "others", "nobody"];
 const INPUT = 12000; // characters of answers and screens in one brief, shared by its agents
 
 const liveAgents = () => terminals().filter((t) => t.state === "live" && t.program?.agent);
@@ -34,7 +38,9 @@ export function parseBrief(answer, { addresses, prUrls }) {
   const text = (value, max) => (typeof value === "string" ? oneLine(value.trim(), max) : "");
   const status = text(raw?.status, 120).replace(/\.$/, "");
   if (!status) return null;
-  const needsYou = raw.needsYou === true;
+  const ball = BALLS.includes(raw.ball) ? raw.ball : null;
+  if (!ball) return null;
+  const needsYou = ball === "you";
   const choices = (Array.isArray(raw.choices) ? raw.choices : [])
     .map((choice) => ({
       label: text(choice?.label, 32),
@@ -53,8 +59,9 @@ export function parseBrief(answer, { addresses, prUrls }) {
     .slice(0, 3);
   return {
     status,
+    ball,
     needsYou,
-    why: needsYou ? text(raw.why, 200).replace(/\.$/, "") : "",
+    why: ball === "nobody" ? "" : text(raw.why, 200).replace(/\.$/, ""),
     choices: needsYou ? choices : [],
   };
 }
@@ -64,6 +71,7 @@ export function parseBrief(answer, { addresses, prUrls }) {
 export function briefDue(old, root, print, statuses, now) {
   if (statuses.includes("working")) return false;
   if (!old || old.created !== root.created_ms || old.print !== print) return true;
+  if (old.v !== BRIEF_VERSION) return true;
   return Boolean(old.failed) && now - old.at >= RETRY;
 }
 
@@ -166,6 +174,7 @@ export async function refreshBriefs() {
       ...(brief ?? { failed: true }),
       created: root.created_ms,
       print,
+      v: BRIEF_VERSION,
       at: Date.now(),
     };
     setShared("task.briefs", { ...briefs });

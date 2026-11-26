@@ -15,6 +15,7 @@ import {
   SMALL,
   TITLE,
   tourNote,
+  button as baseButton,
 } from "./lib/shared.js";
 import { MODELS, detectModel, withoutModel } from "./models.js";
 import { keys } from "./typing.js";
@@ -332,26 +333,14 @@ export default class NewWork extends View {
         .text_size(TEXT)
         .text_color(t.foreground);
     const button = (id, s, primary, action) =>
-      h_flex()
-        .id(id)
-        .h(CONTROL)
-        .px(PAD)
-        .items_center()
-        .rounded(RADIUS_SM)
-        .border_1()
-        .border_color(primary ? t.solid : t.input)
-        .bg(primary ? t.solid : t.raised)
-        .text_color(primary ? t.solid_foreground : t.foreground)
-        .text_size(TEXT)
-        .font_medium()
+      baseButton(t, id, s, primary)
         .when(primary && (this.busy || !text), (el) => el.opacity(0.5))
         .when(!primary || (!this.busy && Boolean(text)), (el) =>
           el
             .cursor_pointer()
             .hover((s) => s.opacity(0.88))
             .on_click(action),
-        )
-        .child(s);
+        );
     const hint = (k, v) =>
       h_flex()
         .gap(4)
