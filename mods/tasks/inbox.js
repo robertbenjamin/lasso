@@ -371,17 +371,21 @@ const dismiss = (row) => setShared(DISMISSED, { ...shared(DISMISSED), [row.key]:
 // Peek shows the agent over the page, to look at. Herdr hands a peek the keyboard, and the
 // page takes it back: P or Esc closes the peek, and every other key still does its thing.
 // Shortcut: a peek closed with its own ✕ is not noticed, so the next P does nothing once.
-function closePeek(view) {
+// Herdr moves the keyboard when a peek opens and again when it closes: both times the page
+// takes it back a moment later.
+const keepKeys = (cx, view) => cx.timer?.after(80, () => view.keys?.focus());
+function closePeek(cx, view) {
   if (!view.peeking) return false;
   view.peeking = null;
   run("overlay.close");
+  keepKeys(cx, view);
   return true;
 }
 function togglePeek(cx, view, row) {
-  if (closePeek(view)) return;
+  if (closePeek(cx, view)) return;
   view.peeking = row.key;
   run("terminal.peek", { terminal: target(row).agent.address });
-  cx.timer?.after(80, () => view.keys?.focus());
+  keepKeys(cx, view);
 }
 
 // One thread that needs you, as a card's rows: the thread, why it needs you in one sentence,
@@ -723,7 +727,7 @@ export function keyDown(view, e, cx) {
   if (!nav || held.platform || held.control || held.alt) return;
   const key = e.key;
   // A peek is closed by Esc or P, and by any key that moves on: it showed the thread you left.
-  const peeked = key === "p" ? false : closePeek(view);
+  const peeked = key === "p" ? false : closePeek(cx, view);
   if (peeked && key === "escape") {
     // Esc closed the peek. The next Esc leaves the view.
   } else if (view.replyTo) {
