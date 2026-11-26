@@ -15,13 +15,16 @@ import {
   settled,
   screenEnd,
   withDetails,
+  threadTickets,
+  fetchIssues,
+  ticketLine,
 } from "./lib/shared.js";
 import { readSession, oneLine } from "./titles.js";
 import { refreshPrDetails } from "./prdetails.js";
 
 const RETRY = 5 * 60000; // a failed brief waits this long
 // Bump when the brief's fields or bin/lasso-brief change: every brief is made again once.
-export const BRIEF_VERSION = 7;
+export const BRIEF_VERSION = 9;
 // Who has the next step.
 const BALLS = ["you", "agents", "others", "nobody"];
 const SAID = 1200; // of the root agent's latest answer, kept for the Inbox to show
@@ -124,6 +127,27 @@ const prInput = (pr) =>
   (pr.conflict ? ` merge_conflict="yes"` : "") +
   "/>";
 
+const ticketInput = (ticket) =>
+  `<ticket id="${ticket.id}" title="${oneLine(ticket.title, 100).replaceAll('"', "'")}" state="${ticket.state}"` +
+  (ticket.blockedBy.length ? ` blocked_by="${ticket.blockedBy.join(", ")}"` : "") +
+  "/>";
+
+// The thread's tickets from Linear, as they are now. [] without a key, a network or a ticket.
+async function ticketsOf(members, paneOf, prs) {
+  const ids = threadTickets(members, paneOf, prs, shared("task.titles") ?? {});
+  if (!ids.length) return [];
+  // One request per ticket: Linear answers nothing at all when one id in a request is unknown,
+  // and a word like "TECH-1" in a PR title is no ticket.
+  const issues = await Promise.all(
+    ids.map((id) =>
+      fetchIssues([id])
+        .then((found) => found?.[0] ?? null)
+        .catch(() => null),
+    ),
+  );
+  return issues.filter(Boolean).map(ticketLine);
+}
+
 // The brief before this one: Haiku keeps its answers unless the thread changed, so a thread
 // does not move between sections from one brief to the next for no reason.
 const previousInput = (old) =>
@@ -132,13 +156,20 @@ const previousInput = (old) =>
     : null;
 
 // Null when no agent of the thread has said or shown anything yet.
-export function briefInput(members, sessions, screens, prs, old = null) {
+export function briefInput(members, sessions, screens, prs, old = null, tickets = []) {
   const share = Math.max(300, Math.floor(INPUT / members.length));
   const agents = members
     .map((member, i) => agentInput(member, sessions[i], screens[member.agent.address]?.text, share))
     .filter(Boolean);
   if (!agents.length) return null;
-  return ["<thread>", ...agents, ...prs.map(prInput), previousInput(old), "</thread>"]
+  return [
+    "<thread>",
+    ...agents,
+    ...prs.map(prInput),
+    ...tickets.map(ticketInput),
+    previousInput(old),
+    "</thread>",
+  ]
     .filter(Boolean)
     .join("\n");
 }
@@ -202,6 +233,7 @@ export async function refreshBriefs() {
       screens,
       ofThread,
       before?.created === root.created_ms ? before : null,
+      await ticketsOf(members, paneOf, ofThread),
     );
     if (!input) continue;
     budget--;

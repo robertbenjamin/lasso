@@ -1,6 +1,7 @@
-import { exec, appHome, readTextFile, shared } from "herdr";
+import { exec, shared } from "herdr";
 import { startLinks, branchState, branchName } from "./links.js";
-import { bin } from "./lib/shared.js";
+import { bin, fetchIssues } from "./lib/shared.js";
+export { fetchIssues };
 
 const USER_MESSAGE = '"message":{"role":"user","content":"';
 
@@ -59,35 +60,6 @@ export async function readBranch(cwd) {
   if (result?.code !== 0) return null;
   const out = result.stdout.trim();
   return { branch: branchName(out.split("\n")[0]), line: branchState(out) };
-}
-
-const ISSUE = "identifier title url state { name type color }";
-const ISSUE_FIELDS = `${ISSUE} parent { ${ISSUE} } project { name url }
-  relations { nodes { type relatedIssue { ${ISSUE} } } } inverseRelations { nodes { type issue { ${ISSUE} } } }
-  children { nodes { state { type } } }`;
-
-let linearKey;
-async function readLinearKey() {
-  const fromEnv = (await exec("printenv", ["LINEAR_API_KEY"]).catch(() => null))?.stdout.trim();
-  return fromEnv || (await readTextFile(`${appHome()}/linear-key`).catch(() => "")).trim();
-}
-
-// In the order of `ids`, null for an ID Linear doesn't know. Null when there is no key or no network.
-export async function fetchIssues(ids) {
-  linearKey ??= await readLinearKey();
-  if (!linearKey) return null;
-  const query = `{ ${ids.map((id, i) => `i${i}: issue(id: "${id}") { ${ISSUE_FIELDS} }`).join(" ")} }`;
-  try {
-    const response = await fetch("https://api.linear.app/graphql", {
-      method: "POST",
-      headers: { Authorization: linearKey, "Content-Type": "application/json" },
-      body: JSON.stringify({ query }),
-    });
-    const data = (await response.json()).data ?? {};
-    return ids.map((_, i) => data[`i${i}`] ?? null);
-  } catch {
-    return null;
-  }
 }
 
 const prFields = (

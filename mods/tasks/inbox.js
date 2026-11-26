@@ -132,6 +132,38 @@ function press(cx, view, row, member, shown, key) {
   });
 }
 
+// Code and ticket names read as code. A brief marks them with backticks; a ticket id it
+// forgot gets them here.
+const TICKET_ID = /(`[^`]*`)|\b([A-Z]{2,6}-\d+)\b/g;
+const coded = (text) => (text ?? "").replace(TICKET_ID, (all, code, id) => code ?? `\`${id}\``);
+// Wrapped text with its code spans, for the one-at-a-time card.
+const marked = (id, text) => TextView.markdown(id, coded(text)).raw_html(false);
+// One line of text with its code spans, for a row that fades at its end.
+const inlineRow = (ui, text) =>
+  h_flex()
+    .flex_none()
+    .gap(3)
+    .items_center()
+    .children(
+      coded(text)
+        .split("`")
+        .map((part, at) =>
+          !part
+            ? null
+            : at % 2
+              ? div()
+                  .flex_none()
+                  .px(4)
+                  .rounded(4)
+                  .bg(ui.t.raised)
+                  .font_family(settings()?.font_family ?? "monospace")
+                  .text_size(SMALL - 0.5)
+                  .child(part)
+              : div().flex_none().child(part),
+        )
+        .filter(Boolean),
+    );
+
 // A row's color: the fade at the end of its text is painted, so it must know (lib/fade-text.js).
 // `on`: the keyboard is on this row.
 const rowBg = (ui, view, id, on) =>
@@ -171,9 +203,7 @@ function threadRow(
         .text_color(row.status === "idle" ? t.muted : t.foreground)
         .child(head.label),
     )
-    .when(Boolean(note), (el) =>
-      el.child(div().flex_none().text_size(SMALL).text_color(t.dim).child(note)),
-    );
+    .when(Boolean(note), (el) => el.child(inlineRow(ui, note).text_size(SMALL).text_color(t.dim)));
   return fadeRow(ui, view, id, on, onClick)
     .when(Boolean(row.tab), (el) =>
       el.on_mouse_down("right", (_e, cx) => {
@@ -237,7 +267,13 @@ const act = (ui, id, { key, label, detail, run: onClick, tip = null }, picked) =
         .min_w(0)
         .child(div().line_height(1.5).font_medium().child(label))
         .when(Boolean(detail), (el) =>
-          el.child(div().text_size(SMALL).line_height(1.5).text_color(ui.t.dim).child(detail)),
+          el.child(
+            div()
+              .text_size(SMALL)
+              .line_height(1.5)
+              .text_color(ui.t.dim)
+              .child(marked(`${id}-detail`, detail)),
+          ),
         ),
     );
 
@@ -449,9 +485,13 @@ function oneRows(ui, view, row, now, actions, pick) {
             ),
           ),
       )
-      .child(div().line_height(1.5).child(reason.why))
+      .child(
+        div()
+          .line_height(1.5)
+          .child(marked(`in-why-text-${row.key}`, reason.why)),
+      )
       .children(
-        facts.map((fact) =>
+        facts.map((fact, at) =>
           h_flex()
             .gap(GAP)
             .items_start()
@@ -465,7 +505,12 @@ function oneRows(ui, view, row, now, actions, pick) {
                 .items_center()
                 .child(ui.dot(t.dim, 4)),
             )
-            .child(div().flex_1().min_w(0).child(fact)),
+            .child(
+              div()
+                .flex_1()
+                .min_w(0)
+                .child(marked(`in-fact-${row.key}-${at}`, fact)),
+            ),
         ),
       ),
     row.briefFailed && !row.brief
@@ -667,7 +712,7 @@ function listView(ui, view, rows, waiting, now) {
     const reason = reasonOf(row);
     const id = `in-why-${row.key}`;
     const open = () => openRow(view, row);
-    const why = div().flex_none().text_color(t.muted).child(reason.why);
+    const why = inlineRow(ui, reason.why).text_color(t.muted);
     return [
       threadRow(ui, view, row, now, { on: onRow(row), onClick: open }),
       fadeRow(ui, view, id, onRow(row), open)

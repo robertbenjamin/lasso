@@ -126,6 +126,18 @@ Do you want to proceed?
     ),
   );
   assert.ok(!briefInput(members, sessions, screens, prs, { failed: true }).includes("<previous"));
+  // The thread's tickets go in after its PRs.
+  const tickets = [
+    { id: "ABC-1", title: 'Fix "x"', state: "In Progress", blockedBy: ["ABC-2 (In Review)"] },
+    { id: "ABC-3", title: "Later", state: "Todo", blockedBy: [] },
+  ];
+  assert.ok(
+    briefInput(members, sessions, screens, prs, null, tickets).endsWith(
+      `<ticket id="ABC-1" title="Fix 'x'" state="In Progress" blocked_by="ABC-2 (In Review)"/>
+<ticket id="ABC-3" title="Later" state="Todo"/>
+</thread>`,
+    ),
+  );
   // Nothing said or shown yet: no brief.
   assert.equal(briefInput(members, [null, null, null], {}, prs), null);
   // Many agents share the input: each keeps the end of its answer.
