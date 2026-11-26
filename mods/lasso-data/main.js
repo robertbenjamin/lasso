@@ -31,6 +31,7 @@ import { runJobs } from "./jobs.js";
 
 const MINUTE = 60000;
 const LATEST_EVERY = 5000; // a transcript read only filters lines: a few ms
+const BLOCKED_EVERY = 10000; // one `hc read` per blocked agent
 
 // No gh or claude calls while the window is hidden; the next tick catches up.
 const shown = () => window()?.visible !== false;
@@ -101,7 +102,9 @@ export default class LassoData extends View {
     cx.spawn(async (cx) => {
       for (;;) {
         if (shown()) await refreshBriefs().catch(() => null);
-        await nap(cx, "briefs", MINUTE);
+        // A blocked agent's dialog can change while it stays blocked: the Inbox shows its screen.
+        const blocked = terminals().some((terminal) => terminal.status === "blocked");
+        await nap(cx, "briefs", blocked ? BLOCKED_EVERY : MINUTE);
       }
     });
 

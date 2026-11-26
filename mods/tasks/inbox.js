@@ -2,10 +2,24 @@
 // and every agent under it), the ones that need you first. Rules say which thread needs you
 // (lib/threads.js); a brief from mods/lasso-data says what it asks and which replies fit.
 // A brief shows only while its thread is as it was when the brief was made.
+//
+// Shared state this file writes (mods/lasso-data writes the rest):
+//   task.dismissed  { [root address]: print and reason }  the cards you dismissed
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { spaces, panes, terminals, run, shared, focused, hc, notify, settings } from "herdr";
+import {
+  spaces,
+  panes,
+  terminals,
+  run,
+  shared,
+  setShared,
+  focused,
+  hc,
+  notify,
+  settings,
+} from "herdr";
 import { spacePill, statusIcon, icon, repoSpace, forget } from "./look.js";
 import {
   tintOf,
@@ -24,7 +38,7 @@ import {
 } from "./lib/shared.js";
 import { context, duration, statusOf, childLabel, repoOf, bare, openKindMenu } from "./work.js";
 import { title } from "./titles.js";
-import { showBoard, prChip, header, openUrl, waitingPrs } from "./board.js";
+import { showBoard, prChip, header, openUrl } from "./board.js";
 
 const REASON = {
   blocked: { label: "Waits for you", color: "blocked" },
@@ -44,23 +58,21 @@ const MEMBERS_SHOWN = 8; // agent rows in one card; the rest is a count
 const SCREEN_LINES = 10;
 const INDENT = 28; // a card's body starts under its title: the status icon and the gap
 
-const DISMISSED = "inbox.dismissed";
 // { [root address]: print and reason }: a dismissed thread stays out of "Needs you" until it
 // changes, or needs you for another reason (a brief that came later may find a question).
-function dismissedOf(view) {
-  if (view.dismissed) return view.dismissed;
-  try {
-    view.dismissed = JSON.parse(localStorage.getItem(DISMISSED) ?? "{}");
-  } catch {}
-  if (!view.dismissed || typeof view.dismissed !== "object" || Array.isArray(view.dismissed))
-    view.dismissed = {};
-  return view.dismissed;
-}
-function saveDismissed(view) {
-  try {
-    localStorage.setItem(DISMISSED, JSON.stringify(view.dismissed));
-  } catch {}
-}
+// Shared, so the sidebar's Work row counts the same threads as the page.
+const DISMISSED = "task.dismissed";
+
+// Your open PRs that no tab and no thread works on.
+const waitingPrs = (prs, infos) => {
+  const taken = new Set(
+    infos
+      .flatMap((info) => [info.pr, ...(info.kidPrs ?? [])])
+      .map((pr) => pr?.url)
+      .filter(Boolean),
+  );
+  return prs.filter((pr) => !pr.merged && !taken.has(pr.url));
+};
 
 const prName = (pr) => `${repoAlias(pr.repo)}#${pr.number}`;
 
@@ -114,7 +126,7 @@ function ruleChoices(reason, row) {
 }
 
 // Every thread as the page shows it.
-function inboxRows(view) {
+function inboxRows() {
   const allPanes = panes(),
     allSpaces = spaces();
   const agents = terminals().filter((k) => k.state === "live" && k.program?.agent);
@@ -128,7 +140,7 @@ function inboxRows(view) {
     briefs = shared("task.briefs") ?? {},
     screens = shared("task.screens") ?? {},
     recaps = shared("task.recaps") ?? {};
-  const dismissed = dismissedOf(view);
+  const dismissed = shared(DISMISSED) ?? {};
 
   const rows = threadsOf(agents).map((thread) => {
     const root = thread[0].agent;
@@ -546,10 +558,8 @@ function needsCard(t, view, row, now) {
                   t,
                   `in-dismiss-${row.key}`,
                   "Dismiss",
-                  (cx) => {
-                    view.dismissed[row.key] = row.mark;
-                    saveDismissed(view);
-                    cx.notify();
+                  () => {
+                    setShared(DISMISSED, { ...shared(DISMISSED), [row.key]: row.mark });
                   },
                   { tip: "Hide it here until something in this thread changes" },
                 ),
@@ -620,7 +630,7 @@ export function inbox(view, t) {
 
   view.acted ??= new Map(); // root address → the print it had when you replied
   const now = Date.now();
-  const { rows, waiting, allSpaces } = inboxRows(view);
+  const { rows, waiting, allSpaces } = inboxRows();
   for (const row of rows) row.allSpaces = allSpaces;
 
   // Threads that are gone: forget what you did with them.
@@ -628,11 +638,12 @@ export function inbox(view, t) {
   for (const key of view.acted.keys()) if (!alive.has(key)) view.acted.delete(key);
   if (view.closing && !alive.has(view.closing)) view.closing = null;
   forget(view, new Set(rows.flatMap((row) => row.members.map((m) => m.agent.address))), "w-");
-  const gone = Object.keys(view.dismissed).filter((key) => !alive.has(key));
-  if (gone.length) {
-    for (const key of gone) delete view.dismissed[key];
-    saveDismissed(view);
-  }
+  const dismissed = shared(DISMISSED) ?? {};
+  if (Object.keys(dismissed).some((key) => !alive.has(key)))
+    setShared(
+      DISMISSED,
+      Object.fromEntries(Object.entries(dismissed).filter(([key]) => alive.has(key))),
+    );
 
   const line = (row) =>
     row.section === "finished" && row.ownsTab
@@ -707,5 +718,82 @@ export function inbox(view, t) {
             ...(view.folded.has(`in-${section.id}`) ? [] : section.rows),
           ]),
         ),
+    );
+}
+
+// For the sidebar's Work row and the page's bar: threads that need you, agents at work, and
+// everything the page lists.
+export function summary() {
+  const { rows, waiting } = inboxRows();
+  return {
+    needs: rows.filter((row) => row.section === "needs").length,
+    working: rows.filter((row) => row.section === "working").length,
+    total: rows.length + waiting.length,
+  };
+}
+
+export function bar(t) {
+  const fetched = shared("task.prs") ?? {};
+  const { needs, total } = summary();
+  return h_flex()
+    .size_full()
+    .min_w(0)
+    .px(10)
+    .gap(3)
+    .items_center()
+    .bg(t.chrome)
+    .border_b(1)
+    .border_color(t.border)
+    .child(
+      h_flex()
+        .h(29)
+        .px(10)
+        .gap(7)
+        .rounded(7)
+        .items_center()
+        .flex_none()
+        .text_size(12.8)
+        .border(1)
+        .border_color(t.border)
+        .bg(t.raised)
+        .text_color(t.foreground)
+        .child(svg("mods/workspace-chrome/circle-check.svg").size(14).text_color(t.muted))
+        .child("Work")
+        .child(
+          div()
+            .text_color(t.dim)
+            .child(needs ? `${needs} of ${total}` : String(total)),
+        ),
+    )
+    .child(div().flex_1())
+    .when(Boolean(fetched.error), (el) =>
+      el.child(
+        div()
+          .min_w(0)
+          .truncate()
+          .px(8)
+          .text_size(12)
+          .text_color(t.blocked)
+          .tooltip(fetched.error)
+          .child("GitHub failed"),
+      ),
+    )
+    .child(
+      h_flex()
+        .id("w-refresh")
+        .h(26)
+        .px(8)
+        .gap(5)
+        .flex_none()
+        .items_center()
+        .rounded(6)
+        .text_size(12)
+        .text_color(t.muted)
+        .hover((s) => s.bg(t.hover))
+        .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+        .tooltip("Refresh PRs")
+        .on_click(() => setShared("task.refreshPrs", Date.now()))
+        .child(svg("mods/workspace-chrome/git-branch.svg").size(14))
+        .child(fetched.at ? `PRs ${duration(Date.now() - fetched.at)} ago` : "PRs…"),
     );
 }

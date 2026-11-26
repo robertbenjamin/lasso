@@ -1,12 +1,11 @@
 // The layout's "work-stack" shows either "work" (tab bar and terminals) or "board-page"
-// (bar() + the Inbox, inbox.js). Any navigation hides the page. This file: showing the page,
-// its bar, and the pieces its rows share with the sidebar.
+// (the Inbox and its bar, inbox.js). Any navigation hides the page. This file: showing the
+// page, and the pieces its rows share with the sidebar.
 
 import { div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { spaces, panes, run, exec, shared, setShared, focused } from "herdr";
-import { prLook, boardShown, leadPanes } from "./lib/shared.js";
-import { context, duration } from "./work.js";
+import { run, exec, setShared, focused } from "herdr";
+import { prLook, boardShown } from "./lib/shared.js";
 
 export const showBoard = (on) => {
   if (on === boardShown()) return;
@@ -15,34 +14,6 @@ export const showBoard = (on) => {
   run("layout.select", { stack: "work-stack", child: on ? "board-page" : "work" });
 };
 export const toggleBoard = () => showBoard(!boardShown());
-
-export function agentCounts(allPanes = panes()) {
-  const count = (status) => allPanes.filter((p) => p.status === status).length;
-  return { blocked: count("blocked"), working: count("working") };
-}
-
-export const waitingPrs = (prs, infos) => {
-  const withTab = new Set(
-    infos
-      .flatMap((info) => [info.pr, ...(info.kidPrs ?? [])])
-      .map((pr) => pr?.url)
-      .filter(Boolean),
-  );
-  return prs.filter((pr) => !pr.merged && !withTab.has(pr.url));
-};
-
-export function summary() {
-  const allPanes = panes();
-  const { info, prs } = context(allPanes);
-  const leads = leadPanes(allPanes);
-  const tabs = spaces()
-    .flatMap((s) => s.tabs)
-    .filter((tab) => leads.has(tab.id));
-  return {
-    ...agentCounts(allPanes),
-    total: tabs.length + waitingPrs(prs, [...info.values()]).length,
-  };
-}
 
 // Async work from a click goes through that click's cx.
 export const openUrl = (cx, url) =>
@@ -97,67 +68,5 @@ export function header(t, view, id, label, color, count) {
       el.child(
         svg("mods/workspace-chrome/chevron-right.svg").size(11).flex_none().text_color(t.dim),
       ),
-    );
-}
-
-export function bar(t) {
-  const fetched = shared("task.prs") ?? {};
-  const { total } = summary();
-  return h_flex()
-    .size_full()
-    .min_w(0)
-    .px(10)
-    .gap(3)
-    .items_center()
-    .bg(t.chrome)
-    .border_b(1)
-    .border_color(t.border)
-    .child(
-      h_flex()
-        .h(29)
-        .px(10)
-        .gap(7)
-        .rounded(7)
-        .items_center()
-        .flex_none()
-        .text_size(12.8)
-        .border(1)
-        .border_color(t.border)
-        .bg(t.raised)
-        .text_color(t.foreground)
-        .child(svg("mods/workspace-chrome/circle-check.svg").size(14).text_color(t.muted))
-        .child("Work")
-        .child(div().text_color(t.dim).child(String(total))),
-    )
-    .child(div().flex_1())
-    .when(Boolean(fetched.error), (el) =>
-      el.child(
-        div()
-          .min_w(0)
-          .truncate()
-          .px(8)
-          .text_size(12)
-          .text_color(t.blocked)
-          .tooltip(fetched.error)
-          .child("GitHub failed"),
-      ),
-    )
-    .child(
-      h_flex()
-        .id("w-refresh")
-        .h(26)
-        .px(8)
-        .gap(5)
-        .flex_none()
-        .items_center()
-        .rounded(6)
-        .text_size(12)
-        .text_color(t.muted)
-        .hover((s) => s.bg(t.hover))
-        .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-        .tooltip("Refresh PRs")
-        .on_click(() => setShared("task.refreshPrs", Date.now()))
-        .child(svg("mods/workspace-chrome/git-branch.svg").size(14))
-        .child(fetched.at ? `PRs ${duration(Date.now() - fetched.at)} ago` : "PRs…"),
     );
 }

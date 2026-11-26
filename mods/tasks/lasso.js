@@ -49,8 +49,8 @@ import {
   sectionAction,
   SECTION_HEADER,
 } from "./lib/shared.js";
-import { bar, showBoard, toggleBoard, summary, prChip } from "./board.js";
-import { inbox } from "./inbox.js";
+import { showBoard, toggleBoard, prChip } from "./board.js";
+import { inbox, bar, summary } from "./inbox.js";
 export { holdDone, heldRank } from "./work.js";
 export { tourRow } from "./tour.js";
 export { statusOf, statusMark, forget, tourVeil };
@@ -292,8 +292,8 @@ const workTile = (mood) =>
 
 function nav(t, narrow) {
   const shown = boardShown();
-  const { total, blocked, working } = summary();
-  const tile = workTile(blocked ? "needs" : working ? "busy" : "calm");
+  const { total, needs, working } = summary();
+  const tile = workTile(needs ? "needs" : working ? "busy" : "calm");
   const button = (el) =>
     el
       .id("work-nav")
@@ -312,7 +312,7 @@ function nav(t, narrow) {
       .child(
         button(h_flex().mx(8).justify_center().gap(4))
           .child(tile)
-          .when(blocked > 0, (el) => el.child(div().text_color(t.blocked).child("●"))),
+          .when(needs > 0, (el) => el.child(div().text_color(t.blocked).child("●"))),
       )
       .children(veil);
   }
@@ -331,15 +331,15 @@ function nav(t, narrow) {
             .items_center()
             .text_size(11.5)
             .text_color(t.dim)
-            .when(blocked > 0, (el) =>
+            .when(needs > 0, (el) =>
               el.child(
                 div()
                   .flex_none()
                   .text_color(t.blocked)
-                  .child(`● ${blocked} need${blocked === 1 ? "s" : ""} you`),
+                  .child(`● ${needs} need${needs === 1 ? "s" : ""} you`),
               ),
             )
-            .when(blocked === 0 && total > 0, (el) =>
+            .when(needs === 0 && total > 0, (el) =>
               el.child(div().flex_none().child(String(total))),
             ),
         ),
