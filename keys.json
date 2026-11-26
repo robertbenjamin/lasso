@@ -62,7 +62,6 @@
   },
   "layout:lasso": {
     "cmd-k": "tasks.board",
-    "cmd-j": "tasks.next",
     "cmd-shift-k": "tasks.cycle",
     "cmd-shift-b": "tasks.spaces",
     "cmd-shift-.": "tour.next"

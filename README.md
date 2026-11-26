@@ -78,7 +78,7 @@ nothing.
 ### 📥 The Work inbox
 
 ⌘K, or the Work row in the sidebar. One row per thread: a top-level agent and every agent under
-it. ⌘J goes straight to the agent of the thread that needs you most.
+it.
 
 The page has two views, switched in its bar. **Overview** lists every thread in one row, by
 section. **One at a time** shows a single thread that needs you: why, the

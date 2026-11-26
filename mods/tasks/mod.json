@@ -12,11 +12,6 @@
       "words": "tasks prs inbox board lasso"
     },
     {
-      "title": "Go to what needs you next",
-      "command": "tasks.next",
-      "words": "inbox next attention blocked lasso"
-    },
-    {
       "title": "Switch the Work inbox between the overview and one at a time",
       "command": "tasks.view",
       "words": "inbox overview focus card lasso"

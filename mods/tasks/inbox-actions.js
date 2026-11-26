@@ -117,13 +117,6 @@ export function openRow(view, row) {
 // The "view" command: the overview, or one thread at a time.
 export const toggleView = () => setShared(VIEW, shared(VIEW) === "one" ? "list" : "one");
 
-// The "next" command: straight to the agent of the thread that needs you most.
-export function openNext() {
-  const row = inboxRows().rows.find((row) => row.section === "needs");
-  if (row) jump(target(row));
-  else notify({ title: "Nothing needs you" });
-}
-
 // The page's keys. They act on what the last draw showed (view.nav), and only plain keys:
 // with ⌘, ctrl or alt a key is Herdr's.
 export function keyDown(view, e, cx) {

@@ -55,9 +55,8 @@ import {
   openRow,
   keyDown,
   toggleView,
-  openNext,
 } from "./inbox-actions.js";
-export { summary, toggleView, openNext };
+export { summary, toggleView };
 
 // The page's two views: every thread at a glance, or one thread that needs you at a time.
 // One column for both views, so nothing jumps when you switch: about 90 characters wide,
