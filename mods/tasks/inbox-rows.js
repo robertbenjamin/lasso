@@ -32,6 +32,7 @@ export const REASON = {
   asks: { label: "Asks you", color: "done" },
   done: { label: "Finished, not seen", color: "done" },
   ready: { label: "Ready to merge", color: "ansi2" },
+  maybe: { label: "Might need you", color: "dim" },
 };
 export const SECTIONS = [
   { id: "needs", label: "Needs you" },
@@ -270,7 +271,7 @@ export function reasonOf(row) {
     comments: commented,
     ready: mergeable,
   }[row.reason];
-  const briefed = ["asks", "blocked"].includes(row.reason) ? row.brief?.why : null;
+  const briefed = ["asks", "blocked", "maybe"].includes(row.reason) ? row.brief?.why : null;
   const why = briefed || (row.reason === "asks" ? row.brief.status : ruleText(row.reason, row));
   return {
     ...REASON[row.reason],

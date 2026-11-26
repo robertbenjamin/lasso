@@ -24,6 +24,7 @@ test("parseBrief", () => {
     status: "PR open, waiting for your go",
     ball: "you",
     needsYou: true,
+    sure: true,
     facts: ["CI is green", "Two reviewers approved", "The channel has 40 people"],
     why: "Asks whether to post",
     choices: [
@@ -42,6 +43,7 @@ test("parseBrief", () => {
       status: "PR in review",
       ball: "others",
       needsYou: false,
+      sure: true,
       facts: [],
       why: "Waits for a review",
       choices: [],
@@ -51,6 +53,7 @@ test("parseBrief", () => {
     status: "All merged",
     ball: "nobody",
     needsYou: false,
+    sure: true,
     facts: [],
     why: "",
     choices: [],
@@ -59,6 +62,7 @@ test("parseBrief", () => {
     status: "Fine",
     ball: "you",
     needsYou: true,
+    sure: true,
     facts: [],
     why: "",
     choices: [],
@@ -107,13 +111,20 @@ test("briefInput", () => {
     briefInput(members, sessions, screens, prs),
     `<thread>
 <agent address="t1" status="idle" name="the "lead"">
-asked: do it
-said: Done. Say go.
+<asked>
+do
+it
+</asked>
+<said>
+Done.
+Say go.
+</said>
 </agent>
 <agent address="t2" status="blocked" parent="t1">
-screen:
+<screen>
 Do you want to proceed?
 ❯ 1. Yes
+</screen>
 </agent>
 <pr url="u1" title="fix: 'x'" state="draft" ci="none" review="none"/>
 </thread>`,
@@ -153,20 +164,24 @@ bo: yes
   );
   // Nothing said or shown yet: no brief.
   assert.equal(briefInput(members, [null, null, null], {}, prs), null);
-  // Many agents share the input: each keeps the end of its answer.
-  const many = Array.from({ length: 60 }, (_, i) => ({
-    agent: { address: `t${i}`, status: "idle" },
-    depth: 0,
-  }));
-  const long = { prompts: [], answers: [`${"x".repeat(5000)} the end`] };
-  const input = briefInput(
-    many,
-    many.map(() => long),
-    {},
-    [],
+  // The top agent's answer goes in whole; a very long one keeps its end. A child's answer
+  // is its end only.
+  const long = { prompts: [], answers: [`START ${"x".repeat(12000)} the end`] };
+  const short = { prompts: [], answers: [`Line one\n\n\n\nLine two   \nthe end`] };
+  const pair = [
+    { agent: { address: "t1", status: "idle" }, depth: 0 },
+    { agent: { address: "t2", status: "idle", parent: "t1" }, depth: 1 },
+  ];
+  const both = briefInput(pair, [long, long], {}, []);
+  const [top, child] = both.split("</agent>").map((part) => part.length);
+  assert.ok(top > 8000 && top < 8200, String(top));
+  assert.ok(child > 1500 && child < 1700, String(child));
+  assert.ok(!both.includes("START") && both.includes("the end\n</said>"));
+  assert.ok(
+    briefInput(pair, [short, null], {}, []).includes(
+      "<said>\nLine one\n\nLine two\nthe end\n</said>",
+    ),
   );
-  assert.ok(input.length < 60 * 400, String(input.length));
-  assert.ok(input.includes("said: xxx") && input.includes("the end\n</agent>"));
 });
 
 test("answerEnd", () => {

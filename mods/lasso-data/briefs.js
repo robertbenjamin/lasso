@@ -1,5 +1,5 @@
 // Shared state this file writes:
-//   task.briefs   { [root address]: { created, print, v, at, failed, status, ball, needsYou, why, facts, choices, said, own } }
+//   task.briefs   { [root address]: { created, print, v, at, failed, status, ball, needsYou, sure, why, facts, choices, said, own } }
 //     own: the agent wrote it itself, as the status block that ends its answer (lib/handoff.js)
 //   task.screens  { [address]: { text, at } }  what each blocked agent's screen shows
 //   task.threadSlack  { [root address]: mark }  the newest reply of each Slack thread a
@@ -29,11 +29,14 @@ import { threadSlack } from "./slack.js";
 
 const RETRY = 5 * 60000; // a failed brief waits this long
 // Bump when the brief's fields or bin/lasso-brief change: every brief is made again once.
-export const BRIEF_VERSION = 11;
+export const BRIEF_VERSION = 12;
 // Who has the next step.
 const BALLS = ["you", "agents", "others", "nobody"];
 const SAID = 1200; // of the root agent's latest answer, kept for the Inbox to show
-const INPUT = 12000; // characters of answers and screens in one brief, shared by its agents
+// How much of each text a brief reads, in characters.
+const ASKED = 1200, // the prompt before the answer
+  ANSWER = 8000, // the top agent's answer: whole, but for a very long one
+  CHILD_ANSWER = 1500; // the end of a child's answer
 
 const liveAgents = () => terminals().filter((t) => t.state === "live" && t.program?.agent);
 
@@ -76,6 +79,9 @@ export function parseBrief(answer, { addresses, prUrls }) {
     status,
     ball,
     needsYou,
+    // Haiku says when it cannot tell whether the person is needed: the Inbox then shows the
+    // thread as a maybe, and does not claim it.
+    sure: raw.sure !== false,
     facts: needsYou ? facts : [],
     why: ball === "nobody" ? "" : text(raw.why, 200).replace(/\.$/, ""),
     choices: needsYou ? choices : [],
@@ -127,8 +133,23 @@ export function briefDue(old, root, print, statuses, now) {
   return Boolean(old.failed) && now - old.at >= RETRY;
 }
 
-// One agent as the brief reads it. The end of its answer: that is where it asks.
-function agentInput({ agent, depth }, session, screen, share) {
+// A long text for the brief: blank runs squeezed, and when it is too long its end kept, cut
+// at a line when one is near.
+function textFor(text, max) {
+  const tidy = text
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  if (tidy.length <= max) return tidy;
+  const end = tidy.slice(-max);
+  const line = end.indexOf("\n");
+  return line >= 0 && line < max / 4 ? end.slice(line + 1) : end;
+}
+
+// One agent as the brief reads it: the prompt it last got and its whole answer to it. The
+// top agent's answer is what the person reads, so it goes in whole; a child's reports to its
+// parent, so its end is enough.
+function agentInput({ agent, depth }, session, screen) {
   const status = settled(agent.status);
   const head =
     `<agent address="${agent.address}" status="${status}"` +
@@ -137,10 +158,10 @@ function agentInput({ agent, depth }, session, screen, share) {
     ">";
   const lines = [];
   const asked = session?.prompts.at(-1);
-  if (asked) lines.push(`asked: ${oneLine(asked, 300)}`);
-  const said = session?.answers.at(-1)?.replace(/\s+/g, " ");
-  if (said) lines.push(`said: ${said.slice(-share)}`);
-  if (status === "blocked" && screen) lines.push(`screen:\n${screen.slice(-share)}`);
+  if (asked) lines.push(`<asked>\n${textFor(asked, ASKED)}\n</asked>`);
+  const said = session?.answers.at(-1);
+  if (said) lines.push(`<said>\n${textFor(said, depth ? CHILD_ANSWER : ANSWER)}\n</said>`);
+  if (status === "blocked" && screen) lines.push(`<screen>\n${screen}\n</screen>`);
   return lines.length ? [head, ...lines, "</agent>"].join("\n") : null;
 }
 
@@ -185,9 +206,8 @@ const previousInput = (old) =>
 
 // Null when no agent of the thread has said or shown anything yet.
 export function briefInput(members, sessions, screens, prs, old = null, tickets = [], slack = []) {
-  const share = Math.max(300, Math.floor(INPUT / members.length));
   const agents = members
-    .map((member, i) => agentInput(member, sessions[i], screens[member.agent.address]?.text, share))
+    .map((member, i) => agentInput(member, sessions[i], screens[member.agent.address]?.text))
     .filter(Boolean);
   if (!agents.length) return null;
   return [
