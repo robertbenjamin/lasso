@@ -12,6 +12,11 @@
       "words": "tasks prs inbox board lasso"
     },
     {
+      "title": "Go to what needs you next",
+      "command": "tasks.next",
+      "words": "inbox next attention blocked lasso"
+    },
+    {
       "title": "Cycle the tab's kind",
       "command": "tasks.cycle",
       "words": "recurring ship side lasso"

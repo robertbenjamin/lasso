@@ -77,23 +77,26 @@ nothing.
 
 ### 📥 The Work inbox
 
-⌘K, or the Work row in the sidebar. One card per thread: a top-level agent and every agent under it.
+⌘K, or the Work row in the sidebar. One row per thread: a top-level agent and every agent under
+it. ⌘J goes straight to the agent of the thread that needs you most.
 
-| Section               | What is in it                                                                                                          |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| **Needs you**         | An agent is blocked, CI failed, a reviewer asked for changes, an agent asked you something, or a PR is ready to merge. |
-| **Working**           | An agent in the thread is busy.                                                                                        |
-| **Quiet**             | Nothing to do.                                                                                                         |
-| **Finished**          | Every PR of the thread is merged. Close its tab from here.                                                             |
-| **Waiting on others** | Your open PRs that no agent works on.                                                                                  |
+| Section               | What is in it                                                                                                                            |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| **Needs you**         | An agent is blocked or asked you something, CI failed, a reviewer asked for changes, an agent stopped midway, or a PR is ready to merge. |
+| **Working**           | An agent in the thread is busy.                                                                                                          |
+| **Waiting on others** | A reviewer, CI or someone else has the next step. Your open PRs that no agent works on are here too.                                     |
+| **Done**              | Every PR is merged, or the work is finished and reported. Close its tab from here.                                                       |
+| **Quiet**             | Nothing known yet.                                                                                                                       |
 
-- **Briefs.** When a thread comes to rest, Haiku reads each agent's latest prompt and answer and the
-  thread's PRs, and says where it stands, whether it waits for you, and up to 3 replies you would
-  likely give. A reply button shows the exact text it sends. A brief shows only while its thread is
-  as it was when the brief was made: a new turn or a PR change hides it until the next one is in.
-- **Blocked agents.** The card shows the agent's screen, with one button per option of its dialog.
-  A button presses its key only if the screen still shows the same thing.
-- **Dismiss** hides a card until something in its thread changes.
+- **Briefs.** When a thread comes to rest, Haiku reads each agent's latest prompt and answer and
+  the thread's PRs. It says where the thread stands, who has the next step, and up to 3 replies you
+  would likely give. A reply row shows the exact text it sends. A brief shows only while its thread
+  is as it was when the brief was made: a new turn or a PR change hides it until the next one is in.
+  A new brief that needs you also shows as a toast: click it to go to the agent.
+- **Reply** types your own answer to the agent, from its card.
+- **Blocked agents.** The card shows the question of the agent's dialog and one row per option.
+  A row presses its number only if the agent's screen still shows the same thing.
+- **Peek** shows the agent over the page. **Dismiss** hides a card until its thread changes.
 - **Cost.** A brief is about 3k to 6k tokens on Haiku, and only threads that changed get one.
 
 ---

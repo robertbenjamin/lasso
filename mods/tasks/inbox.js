@@ -8,7 +8,7 @@
 //   task.dismissed  { [root address]: print and reason }  the cards you dismissed
 
 import { div, svg } from "gpui-kit";
-import { v_flex, h_flex } from "gpui-base";
+import { v_flex, h_flex, Input, InputState } from "gpui-base";
 import {
   spaces,
   panes,
@@ -49,6 +49,7 @@ import {
   RADIUS_SM,
   TEXT,
   SMALL,
+  CONTROL,
 } from "./lib/shared.js";
 import { context, duration, statusOf, childLabel, repoOf, bare, openKindMenu } from "./work.js";
 import { title } from "./titles.js";
@@ -266,6 +267,32 @@ function send(cx, view, row, choice) {
   });
 }
 
+// Your own words to an agent, typed in its card. The page has one field: it moves to the
+// card you reply in. Enter sends, and leaving it empty puts the "Reply" row back.
+function startReply(cx, view, row, member) {
+  if (!view.reply) {
+    const field = InputState.new({ placeholder: "Your reply. Enter sends it" });
+    field.on("submit", (_e, cx) => {
+      const text = field.value().trim(),
+        to = view.replyTo;
+      if (!text || !to) return;
+      view.replyTo = null;
+      field.set_value("");
+      send(cx, view, to, { target: to.target, text });
+    });
+    field.on("blur", (_e, cx) => {
+      if (field.value().trim()) return;
+      view.replyTo = null;
+      cx.notify();
+    });
+    view.reply = field;
+  }
+  view.replyTo = { key: row.key, print: row.print, target: member.agent.address };
+  view.reply.set_value("");
+  view.reply.focus();
+  cx.notify();
+}
+
 // Presses a key in a blocked agent only if its screen still shows what the card showed.
 function press(cx, view, row, member, shown, key) {
   cx.spawn(async (cx) => {
@@ -372,6 +399,35 @@ function choiceRow(ui, view, row, choice, i) {
   return actionRow(ui, id, choice.label, says, (cx) => send(cx, view, row, choice));
 }
 
+// "Reply": your own answer to the agent the thread waits on. A blocked agent takes no
+// message, only an answer to its dialog.
+function replyRow(ui, view, row) {
+  const { t } = ui;
+  const member = target(row);
+  if (member.status === "blocked") return null;
+  if (view.replyTo?.key !== row.key || !view.reply) {
+    const whom =
+      row.members.length > 1 ? ` to ${member.depth === 0 ? "the parent" : member.label}` : "";
+    return actionRow(ui, `in-reply-${row.key}`, "Reply", `type your own answer${whom}`, (cx) =>
+      startReply(cx, view, row, member),
+    );
+  }
+  return div()
+    .py(AIR)
+    .child(
+      Input.new(view.reply)
+        .h(CONTROL)
+        .items_center()
+        .px(PAD)
+        .rounded(RADIUS_SM)
+        .border_1()
+        .border_color(t.accent)
+        .bg(t.background)
+        .text_size(TEXT)
+        .text_color(t.foreground),
+    );
+}
+
 // Lines of a blocked agent's screen, in the terminal's font: you read what you answer.
 function screenBox(ui, lines) {
   const { t } = ui;
@@ -473,7 +529,8 @@ function needsRows(ui, view, row, now) {
     : [
         ...screens.flatMap(options),
         ...row.choices.map((choice, i) => choiceRow(ui, view, row, choice, i)),
-      ];
+        replyRow(ui, view, row),
+      ].filter(Boolean);
 
   return [
     threadRow(ui, view, row, now),
@@ -503,6 +560,15 @@ function needsRows(ui, view, row, now) {
           .when(Boolean(pr), (el) =>
             el.child(
               link(ui, `in-pr-${row.key}`, `Open ${prName(pr)}`, (cx) => openUrl(cx, pr.url)),
+            ),
+          )
+          .child(
+            link(
+              ui,
+              `in-peek-${row.key}`,
+              "Peek",
+              () => run("terminal.peek", { terminal: target(row).agent.address }),
+              "Look at the agent over this page",
             ),
           )
           .when(row.canDismiss, (el) =>
@@ -649,6 +715,13 @@ export function inbox(view, t) {
             .children(parts.map((part) => part.el())),
         ),
     );
+}
+
+// The "next" command: straight to the agent of the thread that needs you most.
+export function openNext() {
+  const row = inboxRows().rows.find((row) => row.section === "needs");
+  if (row) jump(target(row));
+  else notify({ title: "Nothing needs you" });
 }
 
 // For the sidebar's Work row and the page's bar: threads that need you, agents at work, and
