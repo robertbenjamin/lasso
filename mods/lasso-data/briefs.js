@@ -5,7 +5,7 @@
 // stands, whether it waits for you, and the replies you would most likely give. `print` is
 // what the brief was made from: the Inbox hides a brief whose thread has another print now.
 
-import { terminals, panes, shared, setShared, exec, hc, notify } from "herdr";
+import { terminals, panes, shared, setShared, exec, hc } from "herdr";
 import {
   bin,
   focusedTerminal,
@@ -191,14 +191,6 @@ export async function refreshBriefs() {
             prUrls: ofThread.map((pr) => pr.url),
           })
         : null;
-    // Herdr's own toast says an agent finished. This one says what it wants from you.
-    const before = briefs[root.address];
-    if (brief?.needsYou && before?.why !== brief.why && !inFocus(members))
-      notify({
-        title: brief.why || brief.status,
-        body: brief.status,
-        action: { name: "tasks.next" },
-      });
     briefs[root.address] = {
       ...(brief ?? { failed: true }),
       said: answerEnd(sessions[0]?.answers.at(-1)),
