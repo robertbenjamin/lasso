@@ -1,0 +1,173 @@
+// Shared state this file writes:
+//   task.briefs   { [root address]: { created, print, at, failed, status, needsYou, why, choices } }
+//   task.screens  { [address]: { text, at } }  what each blocked agent's screen shows
+// A brief of each thread (a top-level agent and the agents under it) for the Inbox: where it
+// stands, whether it waits for you, and the replies you would most likely give. `print` is
+// what the brief was made from: the Inbox hides a brief whose thread has another print now.
+
+import { terminals, panes, shared, setShared, exec, hc } from "herdr";
+import {
+  bin,
+  focusedTerminal,
+  threadsOf,
+  threadPrs,
+  threadPrint,
+  settled,
+  screenEnd,
+} from "./lib/shared.js";
+import { readSession, oneLine } from "./titles.js";
+
+const RETRY = 5 * 60000; // a failed brief waits this long
+const INPUT = 12000; // characters of answers and screens in one brief, shared by its agents
+
+const liveAgents = () => terminals().filter((t) => t.state === "live" && t.program?.agent);
+
+// Haiku's answer as a brief, or null. `addresses`: the thread's agents that can take a
+// message (not blocked). `prUrls`: the thread's PRs. A choice outside those is dropped.
+export function parseBrief(answer, { addresses, prUrls }) {
+  let raw;
+  try {
+    raw = JSON.parse(answer.slice(answer.indexOf("{"), answer.lastIndexOf("}") + 1));
+  } catch {
+    return null;
+  }
+  const text = (value, max) => (typeof value === "string" ? oneLine(value.trim(), max) : "");
+  const status = text(raw?.status, 120).replace(/\.$/, "");
+  if (!status) return null;
+  const needsYou = raw.needsYou === true;
+  const choices = (Array.isArray(raw.choices) ? raw.choices : [])
+    .map((choice) => ({
+      label: text(choice?.label, 32),
+      action: choice?.action,
+      target: choice?.target,
+      text: typeof choice?.text === "string" ? choice.text.trim().slice(0, 500) : "",
+    }))
+    .filter(({ label, action, target, text }) =>
+      !label || !text
+        ? false
+        : action === "send"
+          ? addresses.includes(target)
+          : action === "open_pr" && prUrls.includes(text),
+    )
+    .map(({ target, ...choice }) => (choice.action === "send" ? { ...choice, target } : choice))
+    .slice(0, 3);
+  return {
+    status,
+    needsYou,
+    why: needsYou ? text(raw.why, 200).replace(/\.$/, "") : "",
+    choices: needsYou ? choices : [],
+  };
+}
+
+// Whether a thread gets a new brief. Never while an agent in it works: its print changes
+// again when the turn ends, and that brief would be stale at once.
+export function briefDue(old, root, print, statuses, now) {
+  if (statuses.includes("working")) return false;
+  if (!old || old.created !== root.created_ms || old.print !== print) return true;
+  return Boolean(old.failed) && now - old.at >= RETRY;
+}
+
+// One agent as the brief reads it. The end of its answer: that is where it asks.
+function agentInput({ agent, depth }, session, screen, share) {
+  const status = settled(agent.status);
+  const head =
+    `<agent address="${agent.address}" status="${status}"` +
+    (depth ? ` parent="${agent.parent}"` : "") +
+    (agent.name ? ` name="${oneLine(agent.name, 60)}"` : "") +
+    ">";
+  const lines = [];
+  const asked = session?.prompts.at(-1);
+  if (asked) lines.push(`asked: ${oneLine(asked, 300)}`);
+  const said = session?.answers.at(-1)?.replace(/\s+/g, " ");
+  if (said) lines.push(`said: ${said.length > share ? "…" : ""}${said.slice(-share)}`);
+  if (status === "blocked" && screen) lines.push(`screen:\n${screen.slice(-share)}`);
+  return lines.length ? [head, ...lines, "</agent>"].join("\n") : null;
+}
+
+const prInput = (pr) =>
+  `<pr url="${pr.url}" title="${oneLine(pr.title ?? "", 100).replaceAll('"', "'")}" state="${
+    pr.merged ? "merged" : pr.draft ? "draft" : "open"
+  }" ci="${pr.ci ?? "none"}" review="${pr.review ?? "none"}"/>`;
+
+// Null when no agent of the thread has said or shown anything yet.
+export function briefInput(members, sessions, screens, prs) {
+  const share = Math.max(300, Math.floor(INPUT / members.length));
+  const agents = members
+    .map((member, i) => agentInput(member, sessions[i], screens[member.agent.address]?.text, share))
+    .filter(Boolean);
+  if (!agents.length) return null;
+  return ["<thread>", ...agents, ...prs.map(prInput), "</thread>"].join("\n");
+}
+
+// Each blocked agent's screen: the Inbox shows what it asks, and checks it before a key press.
+async function refreshScreens(agents) {
+  const old = shared("task.screens") ?? {};
+  const next = {};
+  for (const agent of agents.filter((agent) => settled(agent.status) === "blocked")) {
+    const result = await hc(["read", agent.address]).catch(() => null);
+    const text = result?.code === 0 ? screenEnd(result.stdout) : null;
+    const prev = old[agent.address];
+    if (text) next[agent.address] = prev?.text === text ? prev : { text, at: Date.now() };
+    else if (prev) next[agent.address] = prev;
+  }
+  if (JSON.stringify(next) !== JSON.stringify(old)) setShared("task.screens", next);
+  return next;
+}
+
+// At most 4 calls per run, the thread you look at first. A thread that did not change costs
+// nothing.
+export async function refreshBriefs() {
+  const agents = liveAgents();
+  const screens = await refreshScreens(agents);
+  const paths = shared("task.transcripts") ?? {};
+  const { list: prs = [] } = shared("task.prs") ?? {};
+  const sessionPrs = shared("task.sessionPrs") ?? {};
+  const paneOf = new Map(
+    panes()
+      .filter((pane) => pane.terminal)
+      .map((pane) => [pane.terminal, pane]),
+  );
+  const focus = focusedTerminal()?.address;
+  const inFocus = (members) => members.some(({ agent }) => agent.address === focus);
+  const threads = threadsOf(agents).sort((a, b) => inFocus(b) - inFocus(a));
+
+  const saved = shared("task.briefs") ?? {};
+  const roots = new Set(threads.map((members) => members[0].agent.address));
+  const briefs = Object.fromEntries(Object.entries(saved).filter(([root]) => roots.has(root)));
+  if (Object.keys(briefs).length !== Object.keys(saved).length) setShared("task.briefs", briefs);
+
+  let budget = 4;
+  for (const members of threads) {
+    if (budget <= 0) break;
+    const root = members[0].agent;
+    const ofThread = threadPrs(members, paneOf, prs, sessionPrs);
+    const print = threadPrint(members, ofThread);
+    const statuses = members.map(({ agent }) => settled(agent.status));
+    if (!briefDue(briefs[root.address], root, print, statuses, Date.now())) continue;
+    const sessions = await Promise.all(
+      members.map(({ agent }) =>
+        paths[agent.address] ? readSession(paths[agent.address]).catch(() => null) : null,
+      ),
+    );
+    const input = briefInput(members, sessions, screens, ofThread);
+    if (!input) continue;
+    budget--;
+    const result = await exec(bin("lasso-brief"), [input]).catch(() => null);
+    const brief =
+      result?.code === 0
+        ? parseBrief(result.stdout, {
+            addresses: members
+              .filter((_, i) => statuses[i] !== "blocked")
+              .map(({ agent }) => agent.address),
+            prUrls: ofThread.map((pr) => pr.url),
+          })
+        : null;
+    briefs[root.address] = {
+      ...(brief ?? { failed: true }),
+      created: root.created_ms,
+      print,
+      at: Date.now(),
+    };
+    setShared("task.briefs", { ...briefs });
+  }
+}

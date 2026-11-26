@@ -1,0 +1,711 @@
+// The Inbox: the page behind the sidebar's Work row. One card per thread (a top-level agent
+// and every agent under it), the ones that need you first. Rules say which thread needs you
+// (lib/threads.js); a brief from mods/lasso-data says what it asks and which replies fit.
+// A brief shows only while its thread is as it was when the brief was made.
+
+import { div, svg } from "gpui-kit";
+import { v_flex, h_flex } from "gpui-base";
+import { spaces, panes, terminals, run, shared, focused, hc, notify, settings } from "herdr";
+import { spacePill, statusIcon, icon, repoSpace, forget } from "./look.js";
+import {
+  tintOf,
+  workingTitle,
+  boardShown,
+  leadPanes,
+  repoAlias,
+  threadsOf,
+  threadPrs,
+  threadPrint,
+  attention,
+  sectionOf,
+  screenEnd,
+  REASONS,
+} from "./lib/shared.js";
+import { context, duration, statusOf, childLabel, repoOf, bare, openKindMenu } from "./work.js";
+import { title } from "./titles.js";
+import { showBoard, prChip, header, openUrl, waitingPrs } from "./board.js";
+
+const REASON = {
+  blocked: { label: "Waits for you", color: "blocked" },
+  ci: { label: "CI failed", color: "blocked" },
+  changes: { label: "Changes requested", color: "ansi3" },
+  asks: { label: "Asks you", color: "accent" },
+  done: { label: "Finished, not seen", color: "done" },
+  ready: { label: "Ready to merge", color: "ansi2" },
+};
+const SECTIONS = [
+  { id: "needs", label: "Needs you", color: "blocked" },
+  { id: "working", label: "Working", color: "working" },
+  { id: "quiet", label: "Quiet", color: "dim" },
+  { id: "finished", label: "Finished", color: "dim" },
+];
+const MEMBERS_SHOWN = 8; // agent rows in one card; the rest is a count
+const SCREEN_LINES = 10;
+const INDENT = 28; // a card's body starts under its title: the status icon and the gap
+// Claude Code's permission prompt, with "Yes" picked. Only then does Enter mean "approve".
+const PERMISSION = /❯\s*1\.\s*Yes\b/;
+
+const DISMISSED = "inbox.dismissed";
+// { [root address]: print }: a dismissed thread stays out of "Needs you" until it changes.
+function dismissedOf(view) {
+  if (view.dismissed) return view.dismissed;
+  try {
+    view.dismissed = JSON.parse(localStorage.getItem(DISMISSED) ?? "{}");
+  } catch {}
+  if (!view.dismissed || typeof view.dismissed !== "object" || Array.isArray(view.dismissed))
+    view.dismissed = {};
+  return view.dismissed;
+}
+function saveDismissed(view) {
+  try {
+    localStorage.setItem(DISMISSED, JSON.stringify(view.dismissed));
+  } catch {}
+}
+
+const prName = (pr) => `${repoAlias(pr.repo)}#${pr.number}`;
+
+// The rule's own words, for a reason no brief explains.
+function ruleText(reason, row) {
+  const open = row.prs.filter((pr) => !pr.merged);
+  if (reason === "blocked") {
+    const names = row.members.filter((m) => m.status === "blocked").map((m) => m.label);
+    return `${names.join(", ")} ${names.length > 1 ? "wait" : "waits"} for an answer or a permission`;
+  }
+  if (reason === "ci") return `${open.filter(failing).map(prName).join(", ")}: checks failed`;
+  if (reason === "changes")
+    return `${open.filter(changesAsked).map(prName).join(", ")}: a reviewer asked for changes`;
+  if (reason === "done") return "Finished while you were away";
+  if (reason === "ready") return `${open.filter(mergeable).map(prName).join(", ")}: approved`;
+  return "";
+}
+const failing = (pr) => pr.ci === "FAILURE" || pr.ci === "ERROR";
+const changesAsked = (pr) => pr.review === "CHANGES_REQUESTED";
+const mergeable = (pr) => !pr.draft && pr.review === "APPROVED";
+
+// Replies the rules know without a brief. They show like a brief's, with the text they send.
+function ruleChoices(reason, row) {
+  const open = row.prs.filter((pr) => !pr.merged);
+  const tell = (label, pr, text) => ({
+    label,
+    action: "send",
+    target: row.root.address,
+    text: `${text} ${pr.url}`,
+  });
+  if (reason === "ci" && open.some(failing))
+    return [
+      tell(
+        "Tell it to fix CI",
+        open.find(failing),
+        "CI failed. Read the failing checks and fix them:",
+      ),
+    ];
+  if (reason === "changes" && open.some(changesAsked))
+    return [
+      tell(
+        "Tell it to address",
+        open.find(changesAsked),
+        "A reviewer asked for changes. Read the review comments and address them:",
+      ),
+    ];
+  return [];
+}
+
+// Every thread as the page shows it. Exported for the test.
+export function inboxRows(view) {
+  const allPanes = panes(),
+    allSpaces = spaces();
+  const agents = terminals().filter((k) => k.state === "live" && k.program?.agent);
+  const paneOf = new Map(allPanes.filter((p) => p.terminal).map((p) => [p.terminal, p]));
+  const placeOf = new Map(
+    allSpaces.flatMap((space) => space.tabs.map((tab) => [tab.id, { tab, space }])),
+  );
+  const leads = leadPanes(allPanes);
+  const { info, prs } = context(allPanes);
+  const sessionPrs = shared("task.sessionPrs") ?? {},
+    briefs = shared("task.briefs") ?? {},
+    screens = shared("task.screens") ?? {},
+    recaps = shared("task.recaps") ?? {};
+  const dismissed = dismissedOf(view);
+
+  const rows = threadsOf(agents).map((thread) => {
+    const root = thread[0].agent;
+    const pane = paneOf.get(root.address);
+    const { tab, space } = placeOf.get(pane?.tab) ?? {};
+    const leadsTab = pane && leads.get(pane.tab)?.terminal === root.address;
+    const tabInfo = leadsTab ? info.get(pane.tab) : null;
+    const members = thread.map(({ agent, depth }) => {
+      const own = paneOf.get(agent.address);
+      const label =
+        depth === 0 && leadsTab
+          ? title(tab, pane, tabInfo)
+          : childLabel(agent.address, own ?? agent, prs).text || agent.name || agent.address;
+      return { agent, depth, pane: own, status: statusOf(own, agent), label };
+    });
+    const ofThread = threadPrs(thread, paneOf, prs, sessionPrs);
+    const print = threadPrint(thread, ofThread);
+    const saved = briefs[root.address]?.created === root.created_ms ? briefs[root.address] : null;
+    const current = saved?.print === print ? saved : null;
+    const brief = current && !current.failed ? current : null;
+    const statuses = members.map((member) => member.status);
+    const found = attention({ statuses, prs: ofThread, brief });
+    const reason = found !== "blocked" && dismissed[root.address] === print ? null : found;
+    const row = {
+      key: root.address,
+      root,
+      pane,
+      tab,
+      space,
+      members,
+      prs: ofThread,
+      print,
+      brief,
+      briefFailed: Boolean(current?.failed),
+      reason,
+      canDismiss: Boolean(found) && found !== "blocked",
+      section: sectionOf({ statuses, prs: ofThread, reason }),
+      status: ["blocked", "done", "working"].find((s) => statuses.includes(s)) ?? "idle",
+      kind: tabInfo?.kind ?? null,
+      changed: tab?.changed_at ?? root.created_ms ?? 0,
+      recap: recaps[root.address]?.summary ?? null,
+      screens,
+    };
+    row.choices = brief?.choices?.length ? brief.choices : ruleChoices(reason, row);
+    return row;
+  });
+
+  const urgency = (row) => REASONS.indexOf(row.reason);
+  // Needs you: the most urgent reason first, then who waits longest. The rest: newest first.
+  rows.sort((a, b) =>
+    a.section === "needs" && b.section === "needs"
+      ? urgency(a) - urgency(b) || a.changed - b.changed
+      : b.changed - a.changed,
+  );
+  const tabInfos = [...info.values(), ...rows.map((row) => ({ kidPrs: row.prs }))];
+  return { rows, waiting: waitingPrs(prs, tabInfos), allSpaces };
+}
+
+// The agent to open for a thread: the one that waits, else the one a reply goes to.
+const target = (row) =>
+  row.members.find((m) => m.status === "blocked") ??
+  row.members.find((m) => m.agent.address === row.choices.find((c) => c.target)?.target) ??
+  row.members.find((m) => m.status === "done") ??
+  row.members[0];
+
+function jump(member) {
+  if (member.depth === 0 && member.pane) run("pane.focus", { pane: member.pane.pane });
+  else run(member.pane ? "agent.focus" : "terminal.peek", { terminal: member.agent.address });
+  showBoard(false);
+}
+
+const firstLine = (text) => (text ?? "").trim().split("\n")[0];
+
+// A reply goes out once: the buttons give way to "Sent" until the thread changes.
+function send(cx, view, row, choice) {
+  view.acted.set(row.key, row.print);
+  cx.notify();
+  cx.spawn(async (cx) => {
+    const result = await hc(["send", choice.target, choice.text]).catch(() => null);
+    if (result?.code === 0) return;
+    view.acted.delete(row.key);
+    notify({
+      title: "The message was not sent",
+      body: firstLine(result?.stderr) || `to ${choice.target}`,
+      level: "error",
+    });
+    cx.notify();
+  });
+}
+
+// Presses a key in a blocked agent only if its screen still shows what the card showed.
+function press(cx, view, row, member, shown, key) {
+  cx.spawn(async (cx) => {
+    const now = await hc(["read", member.agent.address]).catch(() => null);
+    if (now?.code !== 0 || screenEnd(now.stdout) !== shown)
+      return notify({
+        title: "The screen changed, nothing was pressed",
+        body: "Open the agent and answer there.",
+        level: "warning",
+      });
+    const result = await hc(["keys", member.agent.address, key]).catch(() => null);
+    if (result?.code !== 0)
+      return notify({
+        title: "The key was not pressed",
+        body: firstLine(result?.stderr),
+        level: "error",
+      });
+    view.acted.set(row.key, row.print);
+    cx.notify();
+  });
+}
+
+function button(t, id, label, onClick, { primary = false, tip = null } = {}) {
+  return h_flex()
+    .id(id)
+    .h(26)
+    .px(10)
+    .flex_none()
+    .items_center()
+    .rounded(6)
+    .text_size(12)
+    .cursor_pointer()
+    .border(1)
+    .border_color(primary ? t.solid : t.border)
+    .bg(primary ? t.solid : t.raised)
+    .text_color(primary ? t.solid_foreground : t.foreground)
+    .when(!primary, (el) => el.hover((s) => s.bg(t.hover)))
+    .when(Boolean(tip), (el) => el.tooltip(tip))
+    .on_click((_e, cx) => {
+      cx.stop_propagation();
+      onClick(cx);
+    })
+    .child(label);
+}
+
+const dimLine = (t, text) =>
+  div().flex_1().min_w(0).truncate().text_size(12).text_color(t.dim).tooltip(text).child(text);
+
+// A reply with what it does: you see the exact text before it goes to an agent.
+function choiceRow(t, view, row, choice, i) {
+  const id = `in-choice-${row.key}-${i}`;
+  if (choice.action === "open_pr") {
+    const pr = row.prs.find((pr) => pr.url === choice.text);
+    return h_flex()
+      .gap(8)
+      .items_center()
+      .child(button(t, id, choice.label, (cx) => openUrl(cx, choice.text), { primary: i === 0 }))
+      .child(dimLine(t, pr ? `opens ${prName(pr)}` : choice.text));
+  }
+  const to = row.members.find((m) => m.agent.address === choice.target);
+  const says = `says “${choice.text}”${row.members.length > 1 ? ` to ${to?.label ?? choice.target}` : ""}`;
+  return h_flex()
+    .gap(8)
+    .items_center()
+    .child(button(t, id, choice.label, (cx) => send(cx, view, row, choice), { primary: i === 0 }))
+    .child(dimLine(t, says));
+}
+
+// What a blocked agent shows, in the terminal's font: you read what you approve.
+function screenBox(t, text) {
+  const lines = text
+    .split("\n")
+    .filter((line) => line.trim())
+    .slice(-SCREEN_LINES);
+  return v_flex()
+    .px(10)
+    .py(8)
+    .rounded(6)
+    .bg(t.canvas ?? t.raised)
+    .border(1)
+    .border_color(t.border)
+    .font_family(settings()?.font_family ?? "monospace")
+    .text_size(11.5)
+    .text_color(t.muted)
+    .children(lines.map((line) => div().truncate().child(line)));
+}
+
+function memberRow(t, view, row, member) {
+  const { agent, pane, status } = member;
+  return h_flex()
+    .id(`in-m-${agent.address}`)
+    .h(28)
+    .pl(Math.min(member.depth - 1, 4) * 14)
+    .pr(6)
+    .gap(8)
+    .flex_none()
+    .rounded(6)
+    .items_center()
+    .cursor_pointer()
+    .hover((el) => el.bg(t.hover))
+    .on_click((_e, cx) => {
+      cx.stop_propagation();
+      jump(member);
+    })
+    .child(
+      statusIcon(
+        t,
+        `w-${agent.address}`,
+        status,
+        false,
+        icon(agent.program, t.foreground),
+        tintOf(t, pane?.cwd, row.space?.id),
+        view.redrawIn,
+      ),
+    )
+    .child(
+      div()
+        .flex_1()
+        .min_w(0)
+        .truncate()
+        .text_size(12.5)
+        .text_color(status === "idle" ? t.muted : t.foreground)
+        .tooltip(agent.name || agent.address)
+        .child(member.label),
+    );
+}
+
+// The thread's first line: who it is, its PRs, how many agents, since when. Click: open it.
+function headRow(t, view, row, now) {
+  const { root, pane, tab, space } = row;
+  const repo = repoOf(space?.name ?? "", pane?.cwd ?? root.cwd);
+  const tint = tintOf(t, pane?.cwd, space?.id);
+  const text = row.members[0].label;
+  const working = row.status === "working";
+  const note = row.section === "needs" ? null : (row.brief?.status ?? row.recap);
+  return h_flex()
+    .id(`in-head-${row.key}`)
+    .h(34)
+    .px(10)
+    .gap(10)
+    .flex_none()
+    .rounded(8)
+    .items_center()
+    .cursor_pointer()
+    .hover((el) => el.bg(t.hover))
+    .on_click(() => jump(target(row)))
+    .when(Boolean(tab), (el) =>
+      el.on_mouse_down("right", (_e, cx) => {
+        cx.stop_propagation();
+        openKindMenu(tab.id, { tabSpace: space.id });
+      }),
+    )
+    .child(
+      statusIcon(
+        t,
+        `w-${row.key}`,
+        row.status,
+        false,
+        icon(root.program, t.foreground),
+        tint,
+        view.redrawIn,
+      ),
+    )
+    .when(Boolean(repo), (el) =>
+      el.child(spacePill(t, repoSpace(row.allSpaces, repo, space?.id), repoAlias(repo))),
+    )
+    .child(
+      h_flex()
+        .flex_1()
+        .min_w(0)
+        .gap(8)
+        .items_center()
+        .child(
+          div()
+            .min_w(0)
+            .truncate()
+            .text_color(row.status === "idle" ? t.muted : t.foreground)
+            .child(working ? workingTitle(`w-${row.key}`, text, t, tint) : text),
+        )
+        .when(Boolean(note), (el) => el.child(dimLine(t, note))),
+    )
+    .children(row.prs.map((pr) => prChip(t, pr)))
+    .when(row.members.length > 1, (el) =>
+      el.child(
+        div().flex_none().text_size(11).text_color(t.dim).child(`${row.members.length} agents`),
+      ),
+    )
+    .when(row.changed > 0, (el) =>
+      el.child(
+        div()
+          .flex_none()
+          .text_size(11)
+          .text_color(t.dim)
+          .child(duration(now - row.changed)),
+      ),
+    );
+}
+
+// A thread that needs you: why, what the agent shows or asks, and what you can do about it.
+function needsCard(t, view, row, now) {
+  const reason = REASON[row.reason];
+  const blocked = row.members.filter((m) => m.status === "blocked");
+  const acted = view.acted.get(row.key) === row.print;
+  const open = row.prs.filter((pr) => !pr.merged);
+  const pr =
+    row.reason === "ci"
+      ? open.find(failing)
+      : row.reason === "changes"
+        ? open.find(changesAsked)
+        : row.reason === "ready"
+          ? open.find(mergeable)
+          : null;
+  // A brief knows what a blocked agent asks; the rules know the rest better.
+  const briefed = row.reason === "asks" || row.reason === "blocked" ? row.brief?.why : null;
+  const why = briefed || (row.reason === "asks" ? row.brief.status : ruleText(row.reason, row));
+  const others = row.members.slice(1);
+
+  const screens = blocked
+    .map((member) => ({ member, text: row.screens[member.agent.address]?.text }))
+    .filter((shown) => shown.text);
+  const keys = (shown) =>
+    PERMISSION.test(shown.text) && !acted
+      ? [
+          button(
+            t,
+            `in-yes-${shown.member.agent.address}`,
+            "Approve",
+            (cx) => press(cx, view, row, shown.member, shown.text, "enter"),
+            {
+              primary: true,
+              tip: "Presses Enter on “1. Yes”, if the screen still shows this",
+            },
+          ),
+          button(
+            t,
+            `in-no-${shown.member.agent.address}`,
+            "Deny",
+            (cx) => press(cx, view, row, shown.member, shown.text, "esc"),
+            {
+              tip: "Presses Esc, if the screen still shows this",
+            },
+          ),
+        ]
+      : [];
+
+  return v_flex()
+    .id(`in-card-${row.key}`)
+    .flex_none()
+    .mt(6)
+    .pb(10)
+    .rounded(8)
+    .border(1)
+    .border_color(t.border)
+    .child(headRow(t, view, row, now))
+    .child(
+      v_flex()
+        .pl(10 + INDENT)
+        .pr(12)
+        .gap(8)
+        .child(
+          h_flex()
+            .gap(8)
+            .items_start()
+            .child(
+              div()
+                .flex_none()
+                .text_size(12)
+                .font_medium()
+                .text_color(t[reason.color] ?? t.foreground)
+                .child(reason.label),
+            )
+            .child(div().flex_1().min_w(0).text_size(12.5).line_height(1.45).child(why)),
+        )
+        .when(why !== row.brief?.status && Boolean(row.brief?.status), (el) =>
+          el.child(div().text_size(12).text_color(t.dim).child(row.brief.status)),
+        )
+        .when(row.briefFailed && !row.brief, (el) =>
+          el.child(
+            div()
+              .text_size(12)
+              .text_color(t.dim)
+              .child(
+                "No brief for this thread: the last try failed. It tries again in a few minutes.",
+              ),
+          ),
+        )
+        .children(
+          screens.flatMap((shown) => [
+            screenBox(t, shown.text),
+            ...(keys(shown).length ? [h_flex().gap(6).children(keys(shown))] : []),
+          ]),
+        )
+        .when(acted, (el) =>
+          el.child(div().text_size(12).text_color(t.dim).child("Sent. Waiting for the agent.")),
+        )
+        .when(!acted, (el) =>
+          el.children(row.choices.map((choice, i) => choiceRow(t, view, row, choice, i))),
+        )
+        .when(others.length > 0, (el) =>
+          el.child(
+            v_flex()
+              .children(
+                others.slice(0, MEMBERS_SHOWN).map((member) => memberRow(t, view, row, member)),
+              )
+              .when(others.length > MEMBERS_SHOWN, (el) =>
+                el.child(
+                  div()
+                    .pl(26)
+                    .text_size(12)
+                    .text_color(t.dim)
+                    .child(`and ${others.length - MEMBERS_SHOWN} more`),
+                ),
+              ),
+          ),
+        )
+        .child(
+          h_flex()
+            .gap(6)
+            .child(button(t, `in-open-${row.key}`, "Open agent", () => jump(target(row))))
+            .when(Boolean(pr), (el) =>
+              el.child(
+                button(t, `in-pr-${row.key}`, `Open ${prName(pr)}`, (cx) => openUrl(cx, pr.url)),
+              ),
+            )
+            .when(row.canDismiss, (el) =>
+              el.child(
+                button(
+                  t,
+                  `in-dismiss-${row.key}`,
+                  "Dismiss",
+                  (cx) => {
+                    view.dismissed[row.key] = row.print;
+                    saveDismissed(view);
+                    cx.notify();
+                  },
+                  { tip: "Hide it here until something in this thread changes" },
+                ),
+              ),
+            ),
+        ),
+    );
+}
+
+// Closing ends the agents in the tab, so the button asks once more.
+function closeButton(t, view, row) {
+  const sure = view.closing === row.key;
+  return button(
+    t,
+    `in-close-${row.key}`,
+    sure ? "Close the tab?" : "Close",
+    (cx) => {
+      if (sure) run("tab.close", { id: row.tab.id });
+      view.closing = sure ? null : row.key;
+      cx.notify();
+    },
+    { tip: "Every PR of this thread is merged. Closes its tab and ends its agents." },
+  );
+}
+
+function waitingRow(t, pr, now) {
+  return h_flex()
+    .id(`wait-${pr.url}`)
+    .h(34)
+    .px(10)
+    .gap(10)
+    .flex_none()
+    .rounded(8)
+    .items_center()
+    .cursor_pointer()
+    .hover((el) => el.bg(t.hover))
+    .on_click((_e, cx) => openUrl(cx, pr.url))
+    .child(svg("mods/workspace-chrome/git-branch.svg").size(15).flex_none().text_color(t.dim))
+    .child(
+      h_flex()
+        .flex_1()
+        .min_w(0)
+        .gap(6)
+        .items_center()
+        .child(
+          div()
+            .flex_none()
+            .text_color(t.dim)
+            .child(`${repoAlias(pr.repo)} ·`),
+        )
+        .child(div().min_w(0).truncate().text_color(t.muted).child(bare(pr.title))),
+    )
+    .child(prChip(t, pr))
+    .child(
+      div()
+        .flex_none()
+        .text_size(11)
+        .text_color(t.dim)
+        .child(duration(now - pr.updated)),
+    );
+}
+
+export function inbox(view, t) {
+  // With the terminals covered there may be no focused tab: that is not a move.
+  const focusedTab = focused()?.tab,
+    openedFrom = shared("task.boardFrom");
+  if (focusedTab && openedFrom && focusedTab !== openedFrom && boardShown()) showBoard(false);
+
+  view.acted ??= new Map(); // root address → the print it had when you replied
+  const now = Date.now();
+  const { rows, waiting, allSpaces } = inboxRows(view);
+  for (const row of rows) row.allSpaces = allSpaces;
+
+  // Threads that are gone: forget what you did with them.
+  const alive = new Set(rows.map((row) => row.key));
+  for (const key of view.acted.keys()) if (!alive.has(key)) view.acted.delete(key);
+  if (view.closing && !alive.has(view.closing)) view.closing = null;
+  forget(view, new Set(rows.flatMap((row) => row.members.map((m) => m.agent.address))), "w-");
+  const gone = Object.keys(view.dismissed).filter((key) => !alive.has(key));
+  if (gone.length) {
+    for (const key of gone) delete view.dismissed[key];
+    saveDismissed(view);
+  }
+
+  const line = (row) =>
+    row.section === "finished" && row.tab
+      ? h_flex()
+          .items_center()
+          .child(
+            div()
+              .flex_1()
+              .min_w(0)
+              .child(headRow(t, view, row, now)),
+          )
+          .child(
+            div()
+              .pr(10)
+              .child(closeButton(t, view, row)),
+          )
+      : headRow(t, view, row, now);
+  const sections = [
+    ...SECTIONS.map((section) => {
+      const ofSection = rows.filter((row) => row.section === section.id);
+      return {
+        ...section,
+        color: t[section.color] ?? t.dim,
+        count: ofSection.length,
+        rows: ofSection.map((row) =>
+          section.id === "needs" ? needsCard(t, view, row, now) : line(row),
+        ),
+      };
+    }),
+    {
+      id: "waiting",
+      label: "Waiting on others",
+      color: t.dim,
+      count: waiting.length,
+      rows: waiting.map((pr) => waitingRow(t, pr, now)),
+    },
+  ].filter((section) => section.count);
+
+  const calm = rows.length > 0 && !rows.some((row) => row.section === "needs");
+  const empty = !sections.length;
+  return v_flex()
+    .size_full()
+    .min_h(0)
+    .rounded(10)
+    .bg(t.background)
+    .text_size(13)
+    .when(empty || calm, (el) =>
+      el.child(
+        div()
+          .px(20)
+          .pt(16)
+          .text_size(12)
+          .text_color(t.dim)
+          .child(
+            empty
+              ? "No agents open. Start one with New work (⌘⇧N). Your open PRs show up here too."
+              : "Nothing needs you.",
+          ),
+      ),
+    )
+    .child(
+      v_flex()
+        .id("in-list")
+        .flex_1()
+        .min_h(0)
+        .px(10)
+        .pb(10)
+        .overflow_y_scrollbar()
+        .children(
+          sections.flatMap((section) => [
+            header(t, view, `in-${section.id}`, section.label, section.color, section.count),
+            ...(view.folded.has(`in-${section.id}`) ? [] : section.rows),
+          ]),
+        ),
+    );
+}

@@ -10,6 +10,7 @@ const STUBS = {
     "closeOverlay",
     "exec",
     "focused",
+    "hc",
     "knownAgents",
     "layout",
     "nextCommand",

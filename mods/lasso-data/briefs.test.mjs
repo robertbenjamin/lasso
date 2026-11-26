@@ -1,0 +1,105 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { parseBrief, briefDue, briefInput } from "./briefs.js";
+
+const thread = { addresses: ["t1", "t2"], prUrls: ["https://github.com/o/r/pull/1"] };
+
+test("parseBrief", () => {
+  const answer = `Here you go:
+\`\`\`json
+{"status": "PR open, waiting for your go.", "needsYou": true, "why": "Asks whether to post.",
+ "choices": [
+  {"label": "Go", "action": "send", "target": "t1", "text": " go "},
+  {"label": "Other thread", "action": "send", "target": "t9", "text": "hi"},
+  {"label": "Merge", "action": "merge", "target": "t1", "text": "merge it"},
+  {"label": "No text", "action": "send", "target": "t1", "text": ""},
+  {"label": "Look", "action": "open_pr", "text": "https://github.com/o/r/pull/1"},
+  {"label": "Elsewhere", "action": "open_pr", "text": "https://evil.example/pull/1"},
+  {"label": "Second", "action": "send", "target": "t2", "text": "ok"},
+  {"label": "Fourth", "action": "send", "target": "t2", "text": "too many"}
+ ]}
+\`\`\``;
+  assert.deepEqual(parseBrief(answer, thread), {
+    status: "PR open, waiting for your go",
+    needsYou: true,
+    why: "Asks whether to post",
+    choices: [
+      { label: "Go", action: "send", target: "t1", text: "go" },
+      { label: "Look", action: "open_pr", text: "https://github.com/o/r/pull/1" },
+      { label: "Second", action: "send", target: "t2", text: "ok" },
+    ],
+  });
+  // Nothing waits: no reason and no replies, whatever the answer holds.
+  assert.deepEqual(
+    parseBrief(
+      '{"status":"All merged","needsYou":"yes","why":"x","choices":[{"label":"Go","action":"send","target":"t1","text":"go"}]}',
+      thread,
+    ),
+    { status: "All merged", needsYou: false, why: "", choices: [] },
+  );
+  assert.deepEqual(parseBrief('{"status":"Fine","needsYou":true,"choices":"none"}', thread), {
+    status: "Fine",
+    needsYou: true,
+    why: "",
+    choices: [],
+  });
+  for (const bad of ["", "no json here", "{broken", '{"needsYou":true}', "[1]", "null"])
+    assert.equal(parseBrief(bad, thread), null, bad);
+});
+
+test("briefDue", () => {
+  const root = { created_ms: 5 };
+  const old = { created: 5, print: "p", at: 1000 };
+  const due = (saved, print = "p", statuses = ["idle"], now = 2000) =>
+    briefDue(saved, root, print, statuses, now);
+  assert.equal(due(null), true);
+  assert.equal(due(old), false);
+  assert.equal(due(old, "changed"), true);
+  // The address went to a new agent.
+  assert.equal(due({ ...old, created: 4 }), true);
+  assert.equal(due(null, "p", ["idle", "working"]), false);
+  assert.equal(due({ ...old, failed: true }), false);
+  assert.equal(due({ ...old, failed: true }, "p", ["idle"], 1000 + 5 * 60000), true);
+});
+
+test("briefInput", () => {
+  const members = [
+    { agent: { address: "t1", status: "done", name: 'the "lead"' }, depth: 0 },
+    { agent: { address: "t2", status: "blocked", parent: "t1" }, depth: 1 },
+    { agent: { address: "t3", status: "idle", parent: "t1" }, depth: 1 },
+  ];
+  const sessions = [{ prompts: ["do\nit"], answers: ["first", "Done.\nSay go."] }, null, null];
+  const screens = { t2: { text: "Do you want to proceed?\n❯ 1. Yes" } };
+  const prs = [{ url: "u1", title: 'fix: "x"', merged: false, draft: true, ci: null, review: null }];
+  assert.equal(
+    briefInput(members, sessions, screens, prs),
+    `<thread>
+<agent address="t1" status="idle" name="the "lead"">
+asked: do it
+said: Done. Say go.
+</agent>
+<agent address="t2" status="blocked" parent="t1">
+screen:
+Do you want to proceed?
+❯ 1. Yes
+</agent>
+<pr url="u1" title="fix: 'x'" state="draft" ci="none" review="none"/>
+</thread>`,
+  );
+  // Nothing said or shown yet: no brief.
+  assert.equal(briefInput(members, [null, null, null], {}, prs), null);
+  // Many agents share the input: each keeps the end of its answer.
+  const many = Array.from({ length: 60 }, (_, i) => ({
+    agent: { address: `t${i}`, status: "idle" },
+    depth: 0,
+  }));
+  const long = { prompts: [], answers: [`${"x".repeat(5000)} the end`] };
+  const input = briefInput(
+    many,
+    many.map(() => long),
+    {},
+    [],
+  );
+  assert.ok(input.length < 60 * 400, String(input.length));
+  assert.ok(input.includes("…xxx") && input.includes("the end\n</agent>"));
+});

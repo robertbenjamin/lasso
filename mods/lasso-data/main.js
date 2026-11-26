@@ -26,6 +26,7 @@ import { refreshPrs } from "./prs.js";
 import { refreshSessionPrs } from "./sessions.js";
 import { refreshTitles } from "./titles.js";
 import { refreshRecaps, refreshLatest } from "./recaps.js";
+import { refreshBriefs } from "./briefs.js";
 import { runJobs } from "./jobs.js";
 
 const MINUTE = 60000;
@@ -97,6 +98,13 @@ export default class LassoData extends View {
       }
     });
 
+    cx.spawn(async (cx) => {
+      for (;;) {
+        if (shown()) await refreshBriefs().catch(() => null);
+        await nap(cx, "briefs", MINUTE);
+      }
+    });
+
     // A prompt sent mid-turn starts nothing, so while an agent works this looks every few seconds.
     cx.spawn(async (cx) => {
       for (;;) {
@@ -145,7 +153,10 @@ export default class LassoData extends View {
     if (!this.ready) return div();
     trackRuns();
     nameWorktreeSpaces();
-    this.badge = updateBadge(this.badge);
+    // An agent that got blocked, or that you unblocked: its thread's brief is stale.
+    const badge = updateBadge(this.badge);
+    if (badge !== this.badge) wake.briefs?.();
+    this.badge = badge;
 
     const asked = shared("task.refreshPrs") ?? 0;
     if (asked !== this.asked) {
@@ -164,6 +175,7 @@ export default class LassoData extends View {
     if ([...this.working].some((address) => !working.has(address))) {
       wake.titles?.();
       wake.recaps?.();
+      wake.briefs?.();
       wake.prs?.();
       wake.sessionPrs?.();
     }

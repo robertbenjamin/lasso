@@ -49,7 +49,8 @@ import {
   sectionAction,
   SECTION_HEADER,
 } from "./lib/shared.js";
-import { board, bar, showBoard, toggleBoard, summary, prChip } from "./board.js";
+import { bar, showBoard, toggleBoard, summary, prChip } from "./board.js";
+import { inbox } from "./inbox.js";
 export { holdDone, heldRank } from "./work.js";
 export { tourRow } from "./tour.js";
 export { statusOf, statusMark, forget, tourVeil };
@@ -158,7 +159,7 @@ export function page(view, t, narrow, cx) {
   view.redrawIn = (ms) => cx.timer.after(ms, (cx) => cx.notify());
   const pageProps = props() ?? {};
   if (pageProps.kindMenu) return kindMenu(view, t);
-  if (pageProps.board) return board(view, t);
+  if (pageProps.board) return inbox(view, t);
   if (pageProps.nav) return nav(t, narrow);
   if (pageProps.boardBar) return bar(t);
   return null;
