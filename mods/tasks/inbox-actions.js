@@ -67,8 +67,8 @@ export function startReply(cx, view, row, member) {
   cx.notify();
 }
 
-// Presses a key in a blocked agent only if its screen still shows what the card showed.
-export function press(cx, view, row, member, shown, key) {
+// Presses keys in a blocked agent only if its screen still shows what the card showed.
+export function press(cx, view, row, member, shown, keys) {
   cx.spawn(async () => {
     const now = await hc(["read", member.agent.address]).catch(() => null);
     if (now?.code !== 0 || screenEnd(now.stdout) !== shown)
@@ -77,7 +77,7 @@ export function press(cx, view, row, member, shown, key) {
         body: "Open the agent and answer there.",
         level: "warning",
       });
-    const result = await hc(["keys", member.agent.address, key]).catch(() => null);
+    const result = await hc(["keys", member.agent.address, ...keys]).catch(() => null);
     if (result?.code !== 0)
       return notify({
         title: "The key was not pressed",

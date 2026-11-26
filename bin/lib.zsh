@@ -21,7 +21,11 @@ if [[ $1 == (-h|--help) ]]; then lasso_help; exit 0; fi
 # scripted agent, bin/lasso-tour-agent).
 # agent-status.md goes into the agent's system prompt: every turn then ends with a status the
 # Work inbox reads. It comes before the other options, so the last argument stays what it was.
-LASSO_CLAUDE=(${LASSO_AGENT:-claude} --append-system-prompt-file ${LASSO_BIN:h}/agent-status.md --permission-mode auto)
+# "agentStatus": false in lasso.json turns it off. Read here without herdr-conf, which sources
+# this file itself.
+LASSO_CLAUDE=(${LASSO_AGENT:-claude} --permission-mode auto)
+[[ -r ${LASSO_BIN:h}/lasso.json && $(<${LASSO_BIN:h}/lasso.json) =~ '"agentStatus"[[:space:]]*:[[:space:]]*false' ]] ||
+  LASSO_CLAUDE=(${LASSO_AGENT:-claude} --append-system-prompt-file ${LASSO_BIN:h}/agent-status.md --permission-mode auto)
 
 usage_error() { print -u2 -r -- "${ZSH_ARGZERO:t}: $* (see --help)"; exit 2; }
 

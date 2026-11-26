@@ -190,6 +190,7 @@ All keys are optional. See [`lasso.example.json`](lasso.example.json).
 | `reviewLabel` | The PR label that asks for review. The Context panel says "post for review" until the PR has it.                                                 |
 | `autoUpdate`  | `false` stops Herdr pulling lasso by itself.                                                                                                     |
 | `ticketWord`  | The word your PR titles use when there is no ticket (for example `TECH`). The inbox leaves it out.                                               |
+| `agentStatus` | `false` stops lasso asking its agents to end a turn with a status (see the Work inbox).                                                          |
 
 **Optional:** a Linear API key in `~/.config/herdr-app/linear-key` (or `$LINEAR_API_KEY`) shows
 tickets in the Context panel and picks the repo faster in New work.

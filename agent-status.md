@@ -3,7 +3,9 @@
 lasso adds this to every agent it starts. Its Work inbox reads the status, so the person sees
 at a glance who has the next step.
 
-End the last message of every turn with one status block. It is the last thing in the
+End the last message of a turn with one status block when the turn did work (changed files,
+ran something, looked something up) or needs the person. A plain answer to a quick question
+needs no block. It is the last thing in the
 message, after a line with only `---`. Start it with exactly one of these labels:
 
 - `**Decide:**` You need the person to choose. Ask the question in one line, then give 2 to 4

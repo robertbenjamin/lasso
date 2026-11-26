@@ -13,6 +13,7 @@ import {
   boardShown,
   repoAlias,
   screenDialog,
+  screenLines,
   cardKit,
   section,
   keyChip,
@@ -236,8 +237,8 @@ function actionsOf(view, row, screens) {
     (shown.dialog?.options ?? []).map((option) => ({
       label: option.label,
       detail: option.note,
-      tip: `Presses ${option.key} in the agent, if its screen still shows this`,
-      run: (cx) => press(cx, view, row, shown.member, shown.text, option.key),
+      tip: "Picks this in the agent, if its screen still shows the same",
+      run: (cx) => press(cx, view, row, shown.member, shown.text, option.keys),
     })),
   );
   const whomOf = (member) =>
@@ -296,10 +297,9 @@ const replyField = (ui, view) =>
         .text_color(ui.t.foreground),
     );
 
-// What a blocked agent shows, in the terminal's font: you read what you answer. A dialog's
-// question is prose the terminal broke into lines, so it wraps here; a screen keeps its
-// lines, cut at the box's edge.
-function screenBox(ui, lines, wrap) {
+// What a blocked agent shows, in the terminal's font: you read what you answer. Each line of
+// the screen stays a line, and a long one wraps.
+function screenBox(ui, lines) {
   const { t } = ui;
   return v_flex()
     .my(AIR)
@@ -311,17 +311,7 @@ function screenBox(ui, lines, wrap) {
     .font_family(settings()?.font_family ?? "monospace")
     .text_size(SMALL)
     .text_color(t.muted)
-    .children(
-      wrap
-        ? [div().line_height(1.5).child(lines.join(" "))]
-        : lines.map((line) =>
-            div()
-              .h(LINE - 2)
-              .overflow_hidden()
-              .whitespace_nowrap()
-              .child(line),
-          ),
-    );
+    .children(lines.map((line) => div().line_height(1.5).child(line)));
 }
 
 function memberRow(ui, view, member) {
@@ -370,12 +360,7 @@ function oneRows(ui, view, row, now, actions, pick) {
   );
   // A dialog shows as its question; any other screen, as its end.
   const shownLines = ({ text, dialog }) =>
-    dialog
-      ? dialog.question
-      : text
-          .split("\n")
-          .filter((line) => line.trim())
-          .slice(-SCREEN_LINES);
+    dialog ? dialog.question : screenLines(text, SCREEN_LINES);
   const screens = row.screensShown.filter((shown) => shownLines(shown).length);
   // Enough to decide, and no more. A blocked agent's dialog shows: its exact question is
   // what you answer. Otherwise the brief's few facts show, and the agent's own words (the end
@@ -446,7 +431,7 @@ function oneRows(ui, view, row, now, actions, pick) {
           .line_height(1.5)
           .child(TextView.markdown(`in-said-${row.key}`, said))
       : null,
-    ...screens.map((shown) => screenBox(ui, shownLines(shown), Boolean(shown.dialog))),
+    ...screens.map((shown) => screenBox(ui, shownLines(shown))),
     lines.length ? BREAK : null,
     ...lines,
     others.length ? BREAK : null,
