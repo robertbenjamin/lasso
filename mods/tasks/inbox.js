@@ -21,6 +21,7 @@ import {
   openUrl,
   BREAK,
   AIR,
+  HOVER,
   SLOT,
   EDGE,
   GAP,
@@ -136,13 +137,14 @@ const fadeRow = (ui, view, id, on, onClick, url = null) =>
 
 // One thread in one row: its state, repo and title, then what a brief or recap says about
 // it, its PRs, a dot per agent, and since when. Click: open the agent that matters, unless
-// the caller says otherwise.
+// the caller says otherwise. `within`: the color of a block that lights up as one and takes
+// the click itself; then this row is only a line in it.
 function threadRow(
   ui,
   view,
   row,
   now,
-  { note = null, more = [], on = false, onClick = () => jump(target(row)) } = {},
+  { note = null, more = [], on = false, onClick = () => jump(target(row)), within = null } = {},
 ) {
   const { t } = ui;
   const id = `in-row-${row.key}`;
@@ -158,7 +160,7 @@ function threadRow(
         .child(head.label),
     )
     .when(Boolean(note), (el) => el.child(inlineRow(ui, note).text_size(SMALL).text_color(t.dim)));
-  return fadeRow(ui, view, id, on, onClick)
+  return (within ? ui.row(id) : fadeRow(ui, view, id, on, onClick))
     .when(Boolean(row.tab), (el) =>
       el.on_mouse_down("right", (_e, cx) => {
         cx.stop_propagation();
@@ -169,7 +171,7 @@ function threadRow(
     .when(Boolean(repo), (el) =>
       el.child(spacePill(t, repoSpace(row.allSpaces, repo, row.space?.id), repoAlias(repo))),
     )
-    .child(fadeText(text, rowBg(ui, view, id, on), id, view))
+    .child(fadeText(text, within ?? rowBg(ui, view, id, on), id, view))
     .children(row.prs.map((pr) => prChip(t, pr)))
     .when(row.members.length > 1, (el) =>
       el.child(
@@ -617,18 +619,30 @@ function listView(ui, view, rows, waiting, now) {
           ? [closeLink(ui, view, row)]
           : [],
     });
-  const needsLines = (row) => {
+  // A thread that needs you is two lines that light up and open as one.
+  const needsBlock = (row) => {
     const reason = reasonOf(row);
-    const id = `in-why-${row.key}`;
-    const open = () => openRow(view, row);
+    const id = `in-need-${row.key}`;
+    const bg = rowBg(ui, view, id, onRow(row));
     const why = inlineRow(ui, reason.why).text_color(t.muted);
-    return [
-      threadRow(ui, view, row, now, { on: onRow(row), onClick: open }),
-      fadeRow(ui, view, id, onRow(row), open)
-        .child(ui.slot(div()))
-        .child(ui.small(reason.label, t[reason.color] ?? t.dim))
-        .child(fadeText(why, rowBg(ui, view, id, onRow(row)), id, view)),
-    ];
+    return v_flex()
+      .id(id)
+      .mx(-HOVER)
+      .px(HOVER)
+      .rounded(RADIUS_SM)
+      .cursor_pointer()
+      .when(onRow(row), (el) => el.bg(t.selected))
+      .hover((style) => style.bg(t.hover))
+      .on_hover(tracksHover(view, id))
+      .on_click(() => openRow(view, row))
+      .child(threadRow(ui, view, row, now, { within: bg }))
+      .child(
+        ui
+          .row(`in-why-${row.key}`)
+          .child(ui.slot(div()))
+          .child(ui.small(reason.label, t[reason.color] ?? t.dim))
+          .child(fadeText(why, bg, `in-why-${row.key}`, view)),
+      );
   };
   const DOT = { needs: t.blocked, working: t.working };
   const parts = SECTIONS.map(({ id, label }) => {
@@ -644,7 +658,7 @@ function listView(ui, view, rows, waiting, now) {
     order.push(...shown);
     const lines =
       id === "needs"
-        ? shown.flatMap((row, i) => [i ? BREAK : null, ...needsLines(row)])
+        ? shown.flatMap((row, i) => [i ? BREAK : null, needsBlock(row)])
         : [...shown.map(line), ...shownPrs.map((pr) => prRow(ui, view, pr, now))];
     return section(ui, `in-${id}`, {
       icon: ui.mark(DOT[id] ?? t.dim),
