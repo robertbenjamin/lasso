@@ -36,7 +36,16 @@ import {
 } from "./lib/shared.js";
 import { duration, repoOf, openKindMenu } from "./work.js";
 import { showBoard, prChip } from "./board.js";
-import { DISMISSED, ANSWERED, prName, inboxRows, target, reasonOf, summary } from "./inbox-rows.js";
+import {
+  SHOWN,
+  DISMISSED,
+  ANSWERED,
+  prName,
+  inboxRows,
+  target,
+  reasonOf,
+  summary,
+} from "./inbox-rows.js";
 import { jump, send, startReply, press, dismiss, togglePeek, keyDown } from "./inbox-actions.js";
 export { summary };
 
@@ -544,6 +553,8 @@ export function inbox(view, t) {
     .filter(Boolean)
     .join(" · ");
   const parts = oneView(ui, view, needs, rest, now);
+  const shownKey = needs.length ? view.oneKey : null;
+  if (shared(SHOWN) !== shownKey) setShared(SHOWN, shownKey);
   return (
     v_flex()
       .id("in-page")

@@ -99,6 +99,8 @@ merge.
   **Done**. The inbox reads that status as it is, with no model in between; Haiku briefs only
   the threads whose agent wrote none, or where an agent is blocked.
 - **Opened from an agent,** the page starts on that agent's thread, and Esc takes you back to it.
+- **Which one is it?** While the page shows, the sidebar selects the row of the thread in the
+  card, and the card names it as that row does.
 - **Keys.** The page takes the keyboard while it shows, and a line under it lists the keys.
   ← → change the thread, ↑ ↓ pick an answer and ↵ sends it, a number sends that answer at
   once, O opens the agent, P peeks, D dismisses, Esc closes the page.

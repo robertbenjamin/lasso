@@ -4,6 +4,7 @@
 // Shared state this file's page writes (mods/lasso-data writes the rest):
 //   task.dismissed  { [root address]: print and reason }  the cards you dismissed
 //   task.answered   { [root address]: time }  when you last answered a thread from the page
+//   task.inboxShown root address  the thread the card shows, so the sidebar selects its row
 
 import { spaces, panes, terminals, shared } from "herdr";
 import {
@@ -39,6 +40,7 @@ export const REASON = {
 export const DISMISSED = "task.dismissed";
 // When you last answered each thread from the page, so it leaves "Needs you" at once.
 export const ANSWERED = "task.answered";
+export const SHOWN = "task.inboxShown";
 
 // Your open PRs that no tab and no thread works on.
 const waitingPrs = (prs, infos) => {
@@ -155,7 +157,8 @@ export function inboxRows() {
     recaps = shared("task.recaps") ?? {};
   const dismissed = shared(DISMISSED) ?? {},
     answered = shared(ANSWERED) ?? {},
-    slackMarks = shared("task.threadSlack") ?? {};
+    slackMarks = shared("task.threadSlack") ?? {},
+    sidebarLabels = shared("task.labels") ?? {};
   const now = Date.now();
 
   const rows = threadsOf(agents).map((thread) => {
@@ -166,10 +169,12 @@ export function inboxRows() {
     const tabInfo = leadsTab ? info.get(pane.tab) : null;
     const members = thread.map(({ agent, depth }) => {
       const own = paneOf.get(agent.address);
+      // The sidebar's own name for the thread, so you know which row you look at.
       const label =
-        depth === 0 && leadsTab
+        (depth === 0 && sidebarLabels[agent.address]) ||
+        (depth === 0 && leadsTab
           ? title(tab, pane, tabInfo)
-          : childLabel(agent.address, own ?? agent, prs).text || agent.name || agent.address;
+          : childLabel(agent.address, own ?? agent, prs).text || agent.name || agent.address);
       return { agent, depth, pane: own, status: statusOf(own, agent), label };
     });
     const ofThread = threadPrs(thread, paneOf, prs, sessionPrs);

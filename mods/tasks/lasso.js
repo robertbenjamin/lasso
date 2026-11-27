@@ -51,6 +51,7 @@ import {
 } from "./lib/shared.js";
 import { showBoard, toggleBoard, prChip } from "./board.js";
 import { inbox, bar, summary } from "./inbox.js";
+import { SHOWN } from "./inbox-rows.js";
 export { holdDone, heldRank } from "./work.js";
 export { tourRow } from "./tour.js";
 export { statusOf, statusMark, forget, tourVeil };
@@ -372,6 +373,7 @@ export function renderState(view, sort) {
     allSpaces,
     kindAt,
     onBoard: boardShown(),
+    inboxShown: shared(SHOWN) ?? null,
     hoverSpace,
     hovered: hoverSpace ? allSpaces.find((s) => s.id === hoverSpace) : null,
     byKind: sort.id === KIND_SORT.id,
@@ -481,9 +483,19 @@ export function labels(view, state, list, tabCounts, allTerminals, into) {
         : (tabLabels.get(agent.tab) ?? (agent.title || agent.program?.name || ""));
     into.set(agent.address, label);
   }
+  // The Work page names a thread as its row here does. A tab number says nothing: it keeps its own.
+  publish(
+    "task.labels",
+    Object.fromEntries([...into].filter(([, label]) => label && !/^\d+$/.test(label))),
+  );
 }
 
-function railRow(view, agent, t, pic, tip, onBoard, tint) {
+// On the Work page the row of the thread its card shows is the selected one, not the agent
+// you came from.
+const isSelected = (agent, state) =>
+  state.onBoard ? agent.address === state.inboxShown : agent.focused;
+
+function railRow(view, agent, t, pic, tip, selected, tint) {
   return h_flex()
     .id(`ag-${agent.address}`)
     .h(AGENT_ROW)
@@ -493,7 +505,7 @@ function railRow(view, agent, t, pic, tip, onBoard, tint) {
     .justify_center()
     .gap(6)
     .rounded(8)
-    .when(agent.focused && !onBoard, (el) => el.bg(t.selected))
+    .when(selected, (el) => el.bg(t.selected))
     .hover((s) => s.bg(t.hover))
     .tooltip(tip)
     .on_click(() => focusPane(agent.pane))
@@ -511,8 +523,8 @@ export function row(
   const pic = icon(agent.program, t.foreground);
   const tint = tintOf(t, view.paneOf.get(agent.address)?.cwd, agent.space);
   const spaceName = state.spaceName(agent) || label(agent);
-  if (collapsed) return railRow(view, agent, t, pic, spaceName, state.onBoard, tint);
-  const selected = agent.focused && !state.onBoard;
+  if (collapsed) return railRow(view, agent, t, pic, spaceName, isSelected(agent, state), tint);
+  const selected = isSelected(agent, state);
 
   // Without a space header above it (priority, by kind, pinned), the row names its space.
   const noHeader = byPriority || state.byKind || agent.pinned;
@@ -615,7 +627,7 @@ export function subRow(view, t, sub, shown) {
   const kid = sub.t;
   const pane = view.paneOf?.get(kid.address);
   const status = statusOf({ status: view.listed.get(kid.address) }, kid);
-  const selected = kid.address === shown;
+  const selected = kid.address === shown && !boardShown();
   const own = childLabel(kid.address, pane, view.prs ?? []);
   return h_flex()
     .id(`sub-${kid.address}`)
