@@ -3,7 +3,6 @@
 //
 // Shared state this file's page writes (mods/lasso-data writes the rest):
 //   task.dismissed  { [root address]: print and reason }  the cards you dismissed
-//   task.inboxView  "list" | "one"  which of the page's two views shows
 //   task.answered   { [root address]: time }  when you last answered a thread from the page
 
 import { spaces, panes, terminals, shared } from "herdr";
@@ -34,14 +33,6 @@ export const REASON = {
   ready: { label: "Ready to merge", color: "ansi2" },
   maybe: { label: "Might need you", color: "dim" },
 };
-export const SECTIONS = [
-  { id: "needs", label: "Needs you" },
-  { id: "working", label: "Working" },
-  { id: "waiting", label: "Waiting on others" },
-  { id: "done", label: "Done" },
-  { id: "quiet", label: "Quiet" },
-];
-export const VIEW = "task.inboxView"; // "list" (the overview) or "one" (one thread at a time)
 // { [root address]: print and reason }: a dismissed thread stays out of "Needs you" until it
 // changes, or needs you for another reason (a brief that came later may find a question).
 // Shared, so the sidebar's Work row counts the same threads as the page.

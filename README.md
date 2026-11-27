@@ -70,27 +70,21 @@ nothing.
 | --- | ------------------ | --------------------------------------------------------------------------------------------------------------- |
 | 🆕  | **New work** ⌘⇧N   | Paste a Linear ticket, a PR link or a note. Claude starts in a fresh worktree of the right repo.                |
 | 🧭  | **Sidebar**        | Agents grouped by kind (Recurring, Ship, Review, Side), with live status and their child agents nested.         |
-| 📥  | **Work inbox** ⌘K  | Every thread of agents, the ones that need you first: what each asks, with the replies that fit as buttons.     |
+| 📥  | **Work inbox** ⌘K  | The threads that need you, one at a time: what each asks, with the replies that fit as buttons.                 |
 | 🔗  | **Context panel**  | The task's link (a Slack thread gets a short summary), its ticket, PRs and branch. One click jumps to a prompt. |
 | 📊  | **Usage footer**   | Your Claude usage for the 5 hour and the weekly window.                                                         |
 | 🤝  | **Agent teamwork** | Agents start child agents in split panes and talk to them. See below.                                           |
 
 ### 📥 The Work inbox
 
-⌘K, or the Work row in the sidebar. One row per thread: a top-level agent and every agent under
-it.
+⌘K, or the Work row in the sidebar. It shows one thread that needs you at a time (a thread is a
+top-level agent and every agent under it), the most urgent first: why, the facts to decide by
+and the answers as buttons, then the next one. A line counts the other threads: working,
+waiting on others, done and quiet.
 
-The page has two views, switched in its bar. **Overview** lists every thread in one row, by
-section. **One at a time** shows a single thread that needs you: why, the
-facts to decide by and the answers as buttons, then the next one. A click on a thread that needs you opens it there.
-
-| Section               | What is in it                                                                                                                                                                 |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Needs you**         | An agent is blocked or asked you something, CI failed, a reviewer asked for changes, a PR has a merge conflict or review comments nobody answered, or a PR is ready to merge. |
-| **Working**           | An agent in the thread is busy.                                                                                                                                               |
-| **Waiting on others** | A reviewer, CI or someone else has the next step. Your open PRs that no agent works on are here too.                                                                          |
-| **Done**              | Every PR is merged, or the work is finished and reported. Close its tab from here.                                                                                            |
-| **Quiet**             | Nothing known yet.                                                                                                                                                            |
+A thread needs you when an agent is blocked or asked you something, CI failed, a reviewer asked
+for changes, a PR has a merge conflict or review comments nobody answered, or a PR is ready to
+merge.
 
 - **Briefs.** When a thread comes to rest, Haiku reads each agent's latest prompt and answer, a
   blocked agent's screen, the thread's PRs (failed checks, review comments nobody answered, a merge
@@ -106,9 +100,8 @@ facts to decide by and the answers as buttons, then the next one. A click on a t
   the threads whose agent wrote none, or where an agent is blocked.
 - **Opened from an agent,** the page starts on that agent's thread, and Esc takes you back to it.
 - **Keys.** The page takes the keyboard while it shows, and a line under it lists the keys.
-  Overview: ↑ ↓ move, ↵ opens, Tab switches views, Esc closes. One at a time: ← → change the
-  thread, ↑ ↓ pick an answer and ↵ sends it, a number sends that answer at once, O opens the
-  agent, P peeks, D dismisses, Esc goes back.
+  ← → change the thread, ↑ ↓ pick an answer and ↵ sends it, a number sends that answer at
+  once, O opens the agent, P peeks, D dismisses, Esc closes the page.
 - **Reply** types your own answer to the agent, from its card.
 - **Blocked agents.** The card shows the question of the agent's dialog and one button per
   option. A button presses its number only if the agent's screen still shows the same thing.

@@ -5,7 +5,7 @@ import { InputState } from "gpui-base";
 import { run, shared, setShared, hc, notify } from "herdr";
 import { screenEnd } from "./lib/shared.js";
 import { showBoard } from "./board.js";
-import { VIEW, DISMISSED, ANSWERED, target } from "./inbox-rows.js";
+import { DISMISSED, ANSWERED, target } from "./inbox-rows.js";
 
 const ENTER_GRACE = 400; // ms a new card ignores Enter: a held key repeats about this fast
 
@@ -110,18 +110,6 @@ export function togglePeek(cx, view, row) {
   keepKeys(cx, view);
 }
 
-// Opens a thread from the overview: one that needs you, in the one-at-a-time view; any other,
-// at its agent.
-export function openRow(view, row) {
-  if (row.section !== "needs") return jump(target(row));
-  view.oneKey = row.key;
-  view.fromList = true;
-  setShared(VIEW, "one");
-}
-
-// The "view" command: the overview, or one thread at a time.
-export const toggleView = () => setShared(VIEW, shared(VIEW) === "one" ? "list" : "one");
-
 // The page's keys. They act on what the last draw showed (view.nav), and only plain keys:
 // with ⌘, ctrl or alt a key is Herdr's.
 export function keyDown(view, e, cx) {
@@ -139,12 +127,9 @@ export function keyDown(view, e, cx) {
     view.replyTo = null;
     view.keys?.focus();
   } else if (key === "escape") {
-    // Esc goes back: to the overview when a row there opened this thread, else out of the
-    // page, to the agent you came from.
-    if (nav.one && view.fromList) setShared(VIEW, "list");
-    else showBoard(false);
-  } else if (key === "tab") toggleView();
-  else if (nav.one) {
+    // Esc leaves the page, to the agent you came from.
+    showBoard(false);
+  } else {
     const action = /^[1-9]$/.test(key) ? nav.actions?.[Number(key) - 1] : null;
     if (action) action.run(cx);
     else if (!nav.row) return;
@@ -160,16 +145,6 @@ export function keyDown(view, e, cx) {
     } else if (key === "o") jump(target(nav.row));
     else if (key === "p") togglePeek(cx, view, nav.row);
     else if (key === "d" && nav.row.canDismiss) dismiss(nav.row);
-    else return;
-  } else {
-    const at = nav.order.findIndex((row) => row.key === view.sel);
-    const move = { down: 1, up: -1 }[key];
-    if (move && nav.order.length) {
-      // The first press shows where you are: the top row.
-      const next = view.keyed && at >= 0 ? at + move : 0;
-      view.sel = nav.order[Math.max(0, Math.min(nav.order.length - 1, next))].key;
-      view.keyed = true;
-    } else if (key === "enter" && view.keyed && at >= 0) openRow(view, nav.order[at]);
     else return;
   }
   cx.stop_propagation();
