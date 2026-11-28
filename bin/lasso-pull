@@ -8,6 +8,12 @@ source ${0:A:h}/lib.zsh
 [[ $(herdr-conf autoUpdate) == false ]] && exit 0
 APP=${LASSO_BIN:h}
 
+# A pull that changes lasso-data reloads it, and each reload starts a pull: run one at a time.
+zmodload zsh/system
+LOCK=$APP/.lasso-pull.lock
+: >> $LOCK
+zsystem flock -t 0 $LOCK 2>/dev/null || exit 0
+
 # keys.json and settings.json are the person's (Herdr writes zoom into settings.json), and git
 # refuses a pull that changes one they edited. Then: set those aside, pull, put them back.
 pull() {
