@@ -35,8 +35,7 @@ const TICKET = /\b([A-Z]{2,6}-\d+)\b/;
 
 export function plan(text, chosen) {
   const pr = text.match(PR);
-  if (pr)
-    return { what: `PR #${pr[2]}`, repo: pr[1], pr: pr[2], task: text };
+  if (pr) return { what: `PR #${pr[2]}`, repo: pr[1], pr: pr[2], task: text };
   const id = (text.match(LINEAR)?.[1] ?? text.match(TICKET)?.[1])?.toUpperCase();
   // Your own words next to the links: then Claude picks the repo, not the ticket's label.
   const extra = /[A-Za-z]{2,}/.test(text.replace(/https?:\/\/\S+/g, " ").replace(TICKET, " "));
@@ -273,7 +272,10 @@ export default class NewWork extends View {
       ? `${named.name} from “${this.text.slice(chosen.found.start, chosen.found.end)}”`
       : "";
     const key = (k) =>
-      keyChip(t, k.endsWith(".svg") ? svg(`mods/new-work/${k}`).size(SMALL).text_color(t.muted) : k);
+      keyChip(
+        t,
+        k.endsWith(".svg") ? svg(`mods/new-work/${k}`).size(SMALL).text_color(t.muted) : k,
+      );
     const segment = ({ id, name, version }) => {
       const on = chosen.model === id;
       return h_flex()

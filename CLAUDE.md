@@ -12,12 +12,12 @@
 
 **Where rules go:**
 
-| Rule | File |
-|---|---|
-| How to change lasso (for everyone) | this file |
-| How agents use Herdr at runtime (children, spaces, worktrees) | `herdr-agents.md` |
-| One person's own setup or habits | `CLAUDE.local.md` (git ignores it) |
-| Never | the person's global `~/.claude/CLAUDE.md` |
+| Rule                                                          | File                                      |
+| ------------------------------------------------------------- | ----------------------------------------- |
+| How to change lasso (for everyone)                            | this file                                 |
+| How agents use Herdr at runtime (children, spaces, worktrees) | `herdr-agents.md`                         |
+| One person's own setup or habits                              | `CLAUDE.local.md` (git ignores it)        |
+| Never                                                         | the person's global `~/.claude/CLAUDE.md` |
 
 lasso sits on top of Herdr. Keep it separate from Herdr's own code:
 

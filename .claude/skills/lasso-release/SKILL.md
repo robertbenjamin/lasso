@@ -42,6 +42,7 @@ rewrites them into something a person reads, then merges.
 <details><summary>📜 All commits</summary>
 
 - <sha> <subject>
+
 </details>
 ```
 
@@ -53,13 +54,13 @@ rewrites them into something a person reads, then merges.
 - **Emojis:** one per line, the area's emoji below, so the same area always looks the same.
   A highlight may use a more fitting one.
 
-| Area | Emoji | Area | Emoji |
-|---|---|---|---|
-| Install | 📦 | Work board | 🗂️ |
-| Updates | 🔄 | Tour | 🎓 |
-| Context panel | 🧠 | Agents | 🤖 |
-| New work | 🆕 | Usage footer | 📊 |
-| Sidebar | 🧭 | Releases | 🏷️ |
+| Area          | Emoji | Area         | Emoji |
+| ------------- | ----- | ------------ | ----- |
+| Install       | 📦    | Work board   | 🗂️    |
+| Updates       | 🔄    | Tour         | 🎓    |
+| Context panel | 🧠    | Agents       | 🤖    |
+| New work      | 🆕    | Usage footer | 📊    |
+| Sidebar       | 🧭    | Releases     | 🏷️    |
 
 - Merge commits that tweak the same thing into one line (ten commits on a pill's color: one line).
 - Drop commits that only undo or redo something inside this release, and commits that change
