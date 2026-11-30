@@ -17,7 +17,7 @@ function keep(state, changed) {
 }
 
 // You answered a thread: it leaves "Needs you" now and comes back when its agent is done
-// (agentsTurn in lib/threads.js). `sent` false: the answer did not go out after all.
+// (agentsTurn in rules.js). `sent` false: the answer did not go out after all.
 const answer = (key, sent = true) => keep(ANSWERED, { [key]: sent ? Date.now() : null });
 
 export function jump(member) {

@@ -2,7 +2,7 @@
 //   **Decide:** the question          also "Need input", "Waiting" and "Done"
 //   - a fact to decide by             up to 3, optional
 //   1. the recommended option         2 to 4, for "Decide"
-// The Inbox reads it as the agent's own word on who has the next step, so no model has to
+// The Inbox's brief reads it as the agent's own word on who has the next step, so no model has to
 // guess it from the answer.
 
 const HEAD = /^\s*\*\*(decide|need input|waiting|done):\*\*\s*(\S.*?)\s*$/i;

@@ -92,12 +92,10 @@ export function statusIcon(t, id, status, focused, pic, tint, redrawIn) {
     );
 }
 
-// Board rows have the prefix "w-" in both maps; agent rows have "ag-" in view.fit only.
+// Forgets what it kept for agents that are gone: their rows' widths (view.fit, ids with
+// `prefix`) and their dots' colors.
 export function forget(view, alive, prefix) {
-  const onBoard = prefix === "w-";
   for (const key of view.fit?.keys() ?? [])
     if (key.startsWith(prefix) && !alive.has(key.slice(prefix.length))) view.fit.delete(key);
-  for (const key of dotColor.keys())
-    if (onBoard === key.startsWith("w-") && !alive.has(onBoard ? key.slice(2) : key))
-      dotColor.delete(key);
+  for (const key of dotColor.keys()) if (!alive.has(key)) dotColor.delete(key);
 }

@@ -1,6 +1,6 @@
 // The Inbox: the page behind the sidebar's Work row. One thread (a top-level agent and every
 // agent under it) that needs you at a time, the most urgent first. Rules say which thread needs you
-// (lib/threads.js); a brief from mods/lasso-data says what it asks and which replies fit.
+// (rules.js); a brief from mods/lasso-data says what it asks and which replies fit.
 // A brief shows only while its thread is as it was when the brief was made.
 // This file draws the page, with the Context panel's cards (lib/card.js). rows.js builds what
 // it shows and actions.js does what its buttons and keys ask.
@@ -11,8 +11,6 @@ import { shared, setShared, focused, settings } from "herdr";
 import {
   boardShown,
   repoAlias,
-  screenDialog,
-  screenLines,
   cardKit,
   section,
   keyChip,
@@ -42,6 +40,7 @@ import {
   SHOWN,
 } from "./lib/shared.js";
 import { prName, inboxRows, target, reasonOf, summary } from "./rows.js";
+import { screenDialog, screenLines } from "./dialog.js";
 import { jump, send, startReply, press, dismiss, togglePeek, keyDown } from "./actions.js";
 
 const MINUTE = 60000;
@@ -54,7 +53,7 @@ const duration = (ms) => {
 };
 
 // A thread's repo, in its space's color.
-export const spacePill = (t, id, label) => {
+const spacePill = (t, id, label) => {
   const { bg, fg } = spaceFill(t, id);
   return h_flex()
     .h(18)

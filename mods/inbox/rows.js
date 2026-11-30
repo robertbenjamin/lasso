@@ -17,6 +17,13 @@ import {
   threadPrs,
   threadPrint,
   withDetails,
+  statusOf,
+  title,
+  liveTitle,
+  prForBranch,
+  worktreeRepo,
+} from "./lib/shared.js";
+import {
   attention,
   agentsTurn,
   sectionOf,
@@ -26,12 +33,7 @@ import {
   changesAsked,
   commented,
   mergeable,
-  statusOf,
-  title,
-  liveTitle,
-  prForBranch,
-  worktreeRepo,
-} from "./lib/shared.js";
+} from "./rules.js";
 
 // Calm, like the Context panel: a dot and a word say why, and only a blocked agent is loud.
 const REASON = {
@@ -189,7 +191,7 @@ export function inboxRows() {
     const found = attention({ statuses, prs: ofThread, brief });
     const mark = `${print}#${found}`;
     // After your answer the thread is the agent's until it has dealt with it; and a thread
-    // that just came to rest waits for its brief (lib/threads.js).
+    // that just came to rest waits for its brief (rules.js).
     const turn = statuses.includes("working")
       ? null
       : agentsTurn({

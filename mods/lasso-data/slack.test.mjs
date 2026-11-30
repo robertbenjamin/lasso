@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clipThread, connectorThread, upToDate } from "./slack.js";
+import { clipThread, connectorThread, upToDate, slackLinks } from "./slack.js";
+import { slackTs } from "./lib/shared.js";
 
 test("clipThread keeps the start and the end of a long thread", () => {
   assert.equal(clipThread("short"), "short");
@@ -35,4 +36,30 @@ test("the connector is asked only for a brief Haiku makes, a free read every 2 m
   assert.equal(upToDate(free, false, 1 * min), true);
   assert.equal(upToDate(free, false, 2 * min), false);
   assert.equal(upToDate(free, true, 0), false);
+});
+
+test("slackLinks", () => {
+  const text = `see https://acme.slack.com/archives/C1AB/p1793274803396029 and again
+(https://acme.slack.com/archives/C1AB/p1793274803396029), a reply
+https://acme.slack.com/archives/C2/p1793279999000100?thread_ts=1793270000.000200&cid=C2 and
+https://example.com/archives/C3/p1793274803396029`;
+  assert.deepEqual(slackLinks(text), [
+    {
+      url: "https://acme.slack.com/archives/C1AB/p1793274803396029",
+      channel: "C1AB",
+      ts: "1793274803.396029",
+    },
+    // A link to a reply means its thread.
+    {
+      url: "https://acme.slack.com/archives/C2/p1793279999000100",
+      channel: "C2",
+      ts: "1793270000.000200",
+    },
+  ]);
+  assert.deepEqual(slackLinks("no links here"), []);
+  assert.deepEqual(slackLinks(undefined), []);
+  assert.equal(
+    slackTs("https://acme.slack.com/archives/C1/p1793274803396029"),
+    "1793274803.396029",
+  );
 });

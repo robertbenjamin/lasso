@@ -1,6 +1,6 @@
 // Shared state this file writes:
 //   task.briefs   { [root address]: { created, print, v, at, failed, status, ball, needsYou, sure, why, facts, choices, said, own } }
-//     own: the agent wrote it itself, as the status block that ends its answer (lib/handoff.js)
+//     own: the agent wrote it itself, as the status block that ends its answer (handoff.js)
 //   task.threadSlack  { [root address]: mark }  the newest reply of each Slack thread a
 //     thread links, for the print (slack.js)
 // A brief of each thread (a top-level agent and the agents under it) for the Inbox: where it
@@ -16,14 +16,12 @@ import {
   threadPrint,
   settled,
   withDetails,
-  threadTickets,
-  fetchIssues,
-  ticketLine,
-  parseHandoff,
 } from "./lib/shared.js";
 import { readSession, oneLine } from "./titles.js";
 import { refreshPrDetails } from "./prdetails.js";
 import { threadSlack, forgetGone } from "./slack.js";
+import { ticketsOf } from "./tickets.js";
+import { parseHandoff } from "./handoff.js";
 
 const RETRY = 5 * 60000; // a failed brief waits this long
 const BRIEF_TIMEOUT = 90000; // a Haiku call takes 5 to 20 s: past this it hangs
@@ -179,22 +177,6 @@ const ticketInput = (ticket) =>
   `<ticket id="${ticket.id}" title="${oneLine(ticket.title, 100).replaceAll('"', "'")}" state="${ticket.state}"` +
   (ticket.blockedBy.length ? ` blocked_by="${ticket.blockedBy.join(", ")}"` : "") +
   "/>";
-
-// The thread's tickets from Linear, as they are now. [] without a key, a network or a ticket.
-async function ticketsOf(members, paneOf, prs) {
-  const ids = threadTickets(members, paneOf, prs, shared("task.titles") ?? {});
-  if (!ids.length) return [];
-  // One request per ticket: Linear answers nothing at all when one id in a request is unknown,
-  // and a word like "TECH-1" in a PR title is no ticket.
-  const issues = await Promise.all(
-    ids.map((id) =>
-      fetchIssues([id])
-        .then((found) => found?.[0] ?? null)
-        .catch(() => null),
-    ),
-  );
-  return issues.filter(Boolean).map(ticketLine);
-}
 
 // The brief before this one: Haiku keeps its answers unless the thread changed, so a thread
 // does not move between sections from one brief to the next for no reason.

@@ -4,7 +4,8 @@
 // neither answers, the brief gets what an agent last read of it.
 
 import { exec } from "herdr";
-import { bin, slackLinks, fetchSlackThread, readThread } from "./lib/shared.js";
+import { bin, slackTs, readThread } from "./lib/shared.js";
+import { fetchSlackThread } from "./slack-api.js";
 import { readSession } from "./titles.js";
 
 const THREADS = 2; // Slack threads read for one brief
@@ -51,6 +52,21 @@ export function forgetGone(roots) {
   const kept = new Set([...linksOf.values()].flatMap(({ links }) => links.map((link) => link.url)));
   for (const cache of [read, connectorOff])
     for (const url of cache.keys()) if (!kept.has(url)) cache.delete(url);
+}
+
+// The Slack threads a text links, as [{ url, channel, ts }], each thread once. A link to a
+// reply names its thread in `thread_ts`: that thread is the one meant.
+const SLACK_LINK =
+  /https:\/\/[a-z0-9-]+\.slack\.com\/archives\/([A-Z0-9]+)\/p\d{16}(?:\?[^\s)>"']*thread_ts=(\d{10}\.\d{6}))?/g;
+export function slackLinks(text) {
+  const found = new Map();
+  for (const match of (text ?? "").matchAll(SLACK_LINK)) {
+    const url = match[0].split("?")[0];
+    const ts = match[2] ?? slackTs(url);
+    if (!found.has(`${match[1]}:${ts}`))
+      found.set(`${match[1]}:${ts}`, { url, channel: match[1], ts });
+  }
+  return [...found.values()];
 }
 
 // One "name: text" line per message. Haiku copies the thread, and two copies can differ by a
