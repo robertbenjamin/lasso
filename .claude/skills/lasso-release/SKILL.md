@@ -31,12 +31,15 @@ No Features / Fixes split: a change shows once, where its importance puts it.
 
 ```markdown
 ### <emoji> <Short headline in plain words>
+
 One or two plain sentences: what changed for the person, and how to use or turn it off.
 
 ### <emoji> <Next headline>
+
 ...
 
 ### Smaller things
+
 - <emoji> <one line each, no period>
 
 <details><summary>📜 All commits</summary>
@@ -50,9 +53,11 @@ Example (0.2.0):
 
 ```markdown
 ### 🗂️ Work is now an Inbox
+
 The Work page (⌘K) shows the one agent that needs you most, with a short summary of what it asks. Answer, reply or peek right from the card.
 
 ### Smaller things
+
 - 🆕 New work sends your text as typed, and works with Spaces hidden
 ```
 
