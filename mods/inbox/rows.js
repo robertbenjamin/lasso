@@ -1,12 +1,12 @@
 // The Inbox's rows: every thread (a top-level agent and every agent under it) as the page
-// shows it, with why it needs you and what you can answer. No drawing here: inbox.js draws.
+// shows it, with why it needs you and what you can answer. No drawing here: page.js draws.
 //
 // Shared state the Inbox writes (mods/lasso-data writes task.*):
 //   inbox.dismissed   { [root address]: print and reason }  the cards you dismissed
 //   inbox.answered    { [root address]: time }  when you last answered a thread from the page
 //   inbox.shown       root address  the thread the card shows, so the sidebar selects its row
-//   inbox.opened      { at, pane, terminal }  when the page opened, and from where (board.js)
-//   inbox.from        tab id  the tab the page opened from (board.js)
+//   inbox.opened      { at, pane, terminal }  when the page opened, and from where (lib/board.js)
+//   inbox.from        tab id  the tab the page opened from (lib/board.js)
 //   inbox.refreshPrs  a time: mods/lasso-data fetches the PRs now (the refresh button)
 
 import { spaces, panes, terminals, shared } from "herdr";
@@ -26,9 +26,12 @@ import {
   changesAsked,
   commented,
   mergeable,
+  statusOf,
+  title,
+  liveTitle,
+  prForBranch,
+  worktreeRepo,
 } from "./lib/shared.js";
-import { context, statusOf, childLabel } from "./work.js";
-import { title } from "./titles.js";
 
 // Calm, like the Context panel: a dot and a word say why, and only a blocked agent is loud.
 const REASON = {
@@ -48,15 +51,14 @@ const REASON = {
 export const DISMISSED = "inbox.dismissed";
 // When you last answered each thread from the page, so it leaves "Needs you" at once.
 export const ANSWERED = "inbox.answered";
-export const SHOWN = "inbox.shown";
 
-// Your open PRs that no tab and no thread works on.
-const waitingPrs = (prs, infos) => {
+// Your open PRs that no pane and no thread works on.
+const waitingPrs = (prs, allPanes, rows) => {
   const taken = new Set(
-    infos
-      .flatMap((info) => [info.pr, ...(info.kidPrs ?? [])])
-      .map((pr) => pr?.url)
-      .filter(Boolean),
+    [
+      ...allPanes.map((pane) => prForBranch(prs, pane.branch, worktreeRepo(pane.cwd))),
+      ...rows.flatMap((row) => row.prs),
+    ].map((pr) => pr?.url),
   );
   return prs.filter((pr) => !pr.merged && !taken.has(pr.url));
 };
@@ -152,8 +154,8 @@ export function inboxRows() {
     allSpaces.flatMap((space) => space.tabs.map((tab) => [tab.id, { tab, space }])),
   );
   const leads = leadPanes(allPanes);
-  const { info, prs: listed } = context(allPanes);
-  const prs = withDetails(listed, shared("task.prDetails") ?? {});
+  const prs = withDetails(shared("task.prs")?.list ?? [], shared("task.prDetails") ?? {});
+  const titles = shared("task.titles") ?? {};
   const sessionPrs = shared("task.sessionPrs") ?? {},
     briefs = shared("task.briefs") ?? {},
     screens = shared("task.screens") ?? {};
@@ -168,15 +170,14 @@ export function inboxRows() {
     const pane = paneOf.get(root.address);
     const { tab, space } = placeOf.get(pane?.tab) ?? {};
     const leadsTab = pane && leads.get(pane.tab)?.terminal === root.address;
-    const tabInfo = leadsTab ? info.get(pane.tab) : null;
     const members = thread.map(({ agent, depth }) => {
       const own = paneOf.get(agent.address);
       // The sidebar's own name for the thread, so you know which row you look at.
       const label =
         (depth === 0 && sidebarLabels[agent.address]) ||
         (depth === 0 && leadsTab
-          ? title(tab, pane, tabInfo)
-          : childLabel(agent.address, own ?? agent, prs).text || agent.name || agent.address);
+          ? title(tab, pane, { summary: titles[pane.tab]?.text, branch: pane.branch })
+          : titles[agent.address]?.short || liveTitle(own ?? agent) || agent.name || agent.address);
       return { agent, depth, pane: own, status: statusOf(own, agent), label };
     });
     const ofThread = threadPrs(thread, paneOf, prs, sessionPrs);
@@ -239,8 +240,7 @@ export function inboxRows() {
       ? urgency(a) - urgency(b) || a.changed - b.changed
       : (b.section === "needs") - (a.section === "needs") || b.changed - a.changed,
   );
-  const tabInfos = [...info.values(), ...rows.map((row) => ({ kidPrs: row.prs }))];
-  return { rows, waiting: waitingPrs(prs, tabInfos), allSpaces };
+  return { rows, waiting: waitingPrs(prs, allPanes, rows), allSpaces };
 }
 
 // The agent to open for a thread: the one that waits, else the one a reply goes to.

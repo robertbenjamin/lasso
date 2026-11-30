@@ -1,7 +1,8 @@
 // lasso's additions to the stock `agents` mod, called from one-line hooks in main.js (L.*).
-// With props, this mod draws another page instead of the agents list (see page()).
+// With props, this mod draws the kind menu instead of the agents list (see page()). The Work
+// row and the Work inbox are mods/inbox.
 
-import { div, svg, PathBuilder, Background } from "gpui-kit";
+import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import {
   run,
@@ -17,23 +18,9 @@ import {
   shared,
   setShared,
 } from "herdr";
-import {
-  repoOf,
-  KINDS,
-  AUTO,
-  RANK,
-  setKind,
-  carryKinds,
-  kindOf,
-  kindItems,
-  openKindMenu,
-  context,
-  statusOf,
-  childLabel,
-  spaceLabel,
-} from "./work.js";
+import { RANK, setKind, carryKinds, kindOf, context, childLabel, spaceLabel } from "./work.js";
 import { shortTitle } from "./titles.js";
-import { spaceCard, statusIcon, statusMark, icon, repoSpace, forget } from "./look.js";
+import { spaceCard, statusIcon, icon, forget } from "./look.js";
 import {
   solid,
   fadeText,
@@ -49,10 +36,18 @@ import {
   sectionHeader,
   sectionAction,
   SECTION_HEADER,
+  repoOf,
+  repoSpace,
+  KINDS,
+  AUTO,
+  kindItems,
+  openKindMenu,
+  statusOf,
+  statusMark,
+  showBoard,
+  prChip,
+  SHOWN,
 } from "./lib/shared.js";
-import { showBoard, toggleBoard, prChip } from "./board.js";
-import { inbox, bar, summary } from "./inbox.js";
-import { SHOWN } from "./inbox-rows.js";
 export { holdDone, heldRank } from "./work.js";
 export { tourRow } from "./tour.js";
 export { statusOf, statusMark, forget, tourVeil };
@@ -73,15 +68,10 @@ function cycleKind(tab) {
   setKind(tab, manual ? (KINDS[KINDS.indexOf(kind) + 1]?.id ?? AUTO.id) : KINDS[0].id);
 }
 
-// Returns true for the pages. mods/lasso-data writes the shared data that every copy reads.
-export function initWork(cx, view) {
+// mods/lasso-data writes the shared data that every copy reads.
+export function initWork(cx) {
   keepConfFresh(cx);
   carryKinds();
-  const isPage = Boolean(props()?.board || props()?.nav || props()?.boardBar);
-  // The Inbox takes the keyboard while it shows (inbox.js).
-  if (props()?.board) view.keys = cx.focus_handle();
-  if (isPage) cx.timer.every(30000, (cx) => cx.notify()); // the "5m ago" texts
-  return isPage;
 }
 
 // Only the sidebar copy listens, so a shown board doesn't act twice.
@@ -101,7 +91,6 @@ export function listenKeys(cx, view) {
     for (;;) {
       const command = await nextCommand();
       if (command === "cycle") cycleKind(focused()?.tab);
-      if (command === "board") toggleBoard();
       if (command === "spaces") toggleSection("spaces");
       if (command === "agents") toggleSection("agents");
     }
@@ -160,16 +149,9 @@ export function withSetup(list) {
 }
 
 // Called first in every render. Null: draw the agents list.
-export function page(view, t, narrow, cx) {
+export function page(view, t, cx) {
   view.redrawIn = (ms) => cx.timer.after(ms, (cx) => cx.notify());
-  // Focus cannot move while a view draws: the Inbox takes the keyboard right after.
-  view.afterDraw = (run) => cx.timer.after(1, run);
-  const pageProps = props() ?? {};
-  if (pageProps.kindMenu) return kindMenu(view, t);
-  if (pageProps.board) return inbox(view, t);
-  if (pageProps.nav) return nav(t, narrow);
-  if (pageProps.boardBar) return bar(t);
-  return null;
+  return props()?.kindMenu ? kindMenu(view, t) : null;
 }
 
 // Built like Herdr's own menu (mods/menu). An entry with `cmd` runs that command instead of
@@ -238,120 +220,14 @@ function pickMenu(view, t, entries, current, pick) {
 
 function kindMenu(view, t) {
   const { kindMenu: tab, tabSpace, pin } = props();
-  const { kind, manual } = kindOf(tab, context().info);
-  return pickMenu(view, t, kindItems(tab, tabSpace, pin), manual ? kind.id : AUTO.id, (picked) =>
-    setKind(tab, picked.id),
+  const now = kindOf(tab, context().info);
+  return pickMenu(
+    view,
+    t,
+    kindItems(tab, tabSpace, pin, now),
+    now.manual ? now.kind.id : AUTO.id,
+    (picked) => setKind(tab, picked.id),
   );
-}
-
-// Its motion says how work is going. Painted paths ignore a parent's opacity, so the moving
-// layers are plain fills.
-const ROUNDED18 = () =>
-  PathBuilder.fill()
-    .move_to(5, 0)
-    .line_to(13, 0)
-    .arc_to(5, 5, 0, false, true, 18, 5)
-    .line_to(18, 13)
-    .arc_to(5, 5, 0, false, true, 13, 18)
-    .line_to(5, 18)
-    .arc_to(5, 5, 0, false, true, 0, 13)
-    .line_to(0, 5)
-    .arc_to(5, 5, 0, false, true, 5, 0)
-    .close()
-    .build();
-const paint = (angle, from, to) =>
-  globalThis.window
-    .paint_path(ROUNDED18(), Background.linear_gradient(angle, from, to))
-    .absolute()
-    .top(0)
-    .left(0)
-    .size_full();
-const wash = (id, color, to, period) =>
-  div()
-    .id(`wash-${id}`)
-    .absolute()
-    .top(0)
-    .left(0)
-    .size_full()
-    .rounded(5)
-    .bg(color)
-    .loop("opacity", { from: 0, to, period });
-const workTile = (mood) =>
-  h_flex()
-    .relative()
-    .size(18)
-    .flex_none()
-    .items_center()
-    .justify_center()
-    .child(mood === "needs" ? paint(135, "#a855f7", "#f43f5e") : paint(135, "#8b5cf6", "#ec4899"))
-    .when(mood === "busy", (el) =>
-      el
-        .child(wash("busy-pink", "#f472b6", 0.45, 4600))
-        .child(wash("busy-indigo", "#818cf8", 0.3, 3100)),
-    )
-    .when(mood === "needs", (el) =>
-      el
-        .child(wash("needs-rose", "#fb7185", 0.5, 2400))
-        .child(wash("needs-fuchsia", "#e879f9", 0.3, 1700)),
-    )
-    .child(paint(180, "#ffffff38", "#ffffff00"))
-    .child(svg("mods/workspace-chrome/check.svg").size(11).text_color("#ffffff"));
-
-function nav(t, narrow) {
-  const shown = boardShown();
-  const { total, needs, working } = summary();
-  const tile = workTile(needs ? "needs" : working ? "busy" : "calm");
-  const button = (el) =>
-    el
-      .id("work-nav")
-      .h(32)
-      .items_center()
-      .rounded(8)
-      .when(shown, (el) => el.bg(t.selected))
-      .when(!shown, (el) => el.hover((s) => s.bg(t.hover)))
-      .tooltip("Work inbox (⌘K)")
-      .on_click(() => toggleBoard());
-  const frame = v_flex().size_full().bg(t.chrome).text_size(13).justify_center();
-  // Last, so it lies over the button.
-  const veil = tourVeil(t, "nav");
-  if (narrow) {
-    return frame
-      .child(
-        button(h_flex().mx(8).justify_center().gap(4))
-          .child(tile)
-          .when(needs > 0, (el) => el.child(div().text_color(t.blocked).child("●"))),
-      )
-      .children(veil);
-  }
-  return frame
-    .px(8)
-    .child(
-      button(h_flex().px(8).flex_none().gap(9))
-        .child(tile)
-        .child(div().flex_shrink(0).text_color(t.foreground).child("Work"))
-        .child(
-          h_flex()
-            .flex_1()
-            .min_w(0)
-            .gap(5)
-            .justify_end()
-            .items_center()
-            .text_size(11.5)
-            .text_color(t.dim)
-            .when(needs > 0, (el) =>
-              el.child(
-                div()
-                  .flex_none()
-                  .text_color(t.blocked)
-                  .child(`● ${needs} need${needs === 1 ? "s" : ""} you`),
-              ),
-            )
-            .when(needs === 0 && total > 0, (el) =>
-              el.child(div().flex_none().child(String(total))),
-            ),
-        ),
-    )
-    .children(veil);
 }
 
 function focusPane(pane) {

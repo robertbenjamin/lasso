@@ -1,11 +1,10 @@
 // What the Inbox's buttons and keys do: open an agent, send a reply, press a key in a blocked
-// agent, peek, dismiss, and the page's keyboard. inbox.js draws; this file acts.
+// agent, peek, dismiss, and the page's keyboard. page.js draws; this file acts.
 
 import { InputState } from "gpui-base";
 import { run, shared, setShared, hc, notify, terminals } from "herdr";
-import { screenEnd } from "./lib/shared.js";
-import { showBoard } from "./board.js";
-import { DISMISSED, ANSWERED, target } from "./inbox-rows.js";
+import { screenEnd, showBoard } from "./lib/shared.js";
+import { DISMISSED, ANSWERED, target } from "./rows.js";
 
 const ENTER_GRACE = 400; // ms a new card ignores Enter: a held key repeats about this fast
 

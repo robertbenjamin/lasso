@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ruleText, ruleChoices, reasonOf, target } from "./inbox-rows.js";
+import { ruleText, ruleChoices, reasonOf, target } from "./rows.js";
 
 const pr = (number, more = {}) => ({
   number,

@@ -1,0 +1,11 @@
+{
+  "place": "none",
+  "title": "Work inbox",
+  "palette": [
+    {
+      "title": "Toggle the Work inbox",
+      "command": "inbox.board",
+      "words": "tasks prs inbox board lasso"
+    }
+  ]
+}

@@ -4,7 +4,7 @@
 //   sidebar.child   { [address]: label }  each child agent's name, for its pane header (lasso.js)
 //   sidebar.labels  { [address]: label }  each row's name, so the Inbox names a thread the same (lasso.js)
 
-import { panes, spaces, terminals, shared, setShared, openOverlay } from "herdr";
+import { panes, spaces, terminals, shared, setShared } from "herdr";
 import {
   words,
   liveTitle,
@@ -15,18 +15,12 @@ import {
   isFeatureBranch,
   worktreeRepo,
   prForBranch,
+  KINDS,
 } from "./lib/shared.js";
 
-export const KINDS = [
-  { id: "loop", label: "Recurring", color: "ansi3" },
-  { id: "ship", label: "Ship", color: "ansi6" },
-  { id: "review", label: "Review", color: "ansi4" },
-  { id: "side", label: "Side", color: "ansi5" },
-];
 const [LOOP, SHIP, REVIEW, SIDE] = KINDS;
 // Titles start with a verb: "Review data#7420", not "Address review comments".
 const REVIEWING = /^review\b/i;
-export const AUTO = { id: "auto", label: "Auto", color: "dim" };
 
 const MINUTE = 60000,
   DAY = 24 * 60 * MINUTE;
@@ -51,50 +45,6 @@ export function setKind(tab, kind) {
 }
 
 export const kindOf = (tab, info) => info.get(tab) ?? { kind: SIDE, manual: false };
-
-export function kindItems(tab, tabSpace, pin) {
-  const { kind, manual } = kindOf(tab, context().info);
-  const auto = { ...AUTO, label: manual ? "Auto" : `Auto (${kind.label.toLowerCase()} now)` };
-  const items = [...KINDS, auto].map((k) => ({ ...k, dot: k.color }));
-  if (tabSpace)
-    items.push(
-      {
-        id: "rename",
-        label: "Rename",
-        icon: "square-pen",
-        sep: true,
-        cmd: "tab.rename",
-        args: { id: tab },
-      },
-      { id: "new", label: "New tab", icon: "plus", cmd: "tab.new", args: { space: tabSpace } },
-      { id: "close", label: "Close", icon: "x", cmd: "tab.close", args: { id: tab } },
-    );
-  if (pin)
-    items.push({
-      id: "pin",
-      label: pin.pinned ? "Unpin" : "Pin to the top",
-      icon: pin.pinned ? "pin-off" : "pin",
-      sep: true,
-      cmd: "terminal.pin",
-      args: { terminal: pin.terminal, pinned: !pin.pinned },
-    });
-  return items;
-}
-
-// A popup needs its height up front: 5px padding top and bottom, 31px rows, 9px separators
-// (pickMenu in lasso.js). mods/tasks-tabs/lasso.js has this number for the tab menu.
-export const menuHeight = (items) =>
-  10 + 31 * items.length + 9 * items.filter((item) => item.sep).length;
-
-export const openKindMenu = (tab, { tabSpace = null, pin = null } = {}) =>
-  openOverlay({
-    mod: "tasks",
-    kind: "popup",
-    width: 200,
-    height: menuHeight(kindItems(tab, tabSpace, pin)),
-    at: "pointer",
-    props: { kindMenu: tab, tabSpace, pin },
-  });
 
 // Only PRs in your PR list count, so each has its status.
 const madePrs = (address, prs) => {
@@ -199,7 +149,6 @@ export function bare(prTitle) {
   return word && rest.startsWith(`${word} `) ? rest.slice(word.length + 1) : rest;
 }
 
-export const repoOf = (spaceName, cwd) => worktreeRepo(cwd) ?? spaceName;
 // An unnamed worktree space is named after its folder (the branch): show its repo instead.
 export const spaceLabel = (spaceName, cwd) => {
   const [, repo, folder] = cwd?.match(WORKTREE) ?? [];
@@ -207,22 +156,6 @@ export const spaceLabel = (spaceName, cwd) => {
 };
 
 export const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
-
-export function duration(ms) {
-  const minutes = Math.floor(ms / MINUTE);
-  if (minutes < 1) return "<1m";
-  if (minutes < 60) return `${minutes}m`;
-  const hours = Math.floor(minutes / 60);
-  return hours < 24 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
-}
-
-// An agent's own status, not its tab's. A parked child has no pane, and "done" turns idle
-// only in a pane, so a parked "done" counts as idle.
-export function statusOf(pane, terminal) {
-  if (pane?.status) return pane.status;
-  const status = terminal?.status ?? "idle";
-  return status === "error" ? "blocked" : status === "done" ? "idle" : status;
-}
 
 // Never the PR's title: the PR shows as a chip.
 export function childLabel(address, pane, prs) {

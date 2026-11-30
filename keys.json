@@ -61,7 +61,7 @@
     "cmd-m": "window.minimize"
   },
   "layout:lasso": {
-    "cmd-k": "tasks.board",
+    "cmd-k": "inbox.board",
     "cmd-shift-k": "tasks.cycle",
     "cmd-shift-b": "tasks.spaces",
     "cmd-shift-.": "tour.next"

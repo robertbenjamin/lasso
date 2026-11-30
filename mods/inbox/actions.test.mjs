@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { keyDown } from "./inbox-actions.js";
+import { keyDown } from "./actions.js";
 
 // A key press as the page gets it. Returns whether the page took the key.
 function press(view, key, modifiers = {}) {

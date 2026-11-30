@@ -208,7 +208,8 @@ The repo is `~/.config/herdr-app` itself. Its `.gitignore` lets in only lasso's 
 
 | Part                 | What it does                                                                                                               |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `mods/tasks*`        | The sidebar, the Work inbox, the tabs and the pane headers.                                                                |
+| `mods/tasks*`        | The sidebar, the tabs and the pane headers.                                                                                |
+| `mods/inbox`         | The sidebar's Work row and the Work inbox behind it.                                                                       |
 | `mods/new-work`      | The New work dialog (⌘⇧N).                                                                                                 |
 | `mods/context`       | The Context panel.                                                                                                         |
 | `mods/tour`          | The tour. Its scripted agent is `bin/lasso-tour-agent`.                                                                    |

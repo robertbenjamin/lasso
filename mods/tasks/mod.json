@@ -7,11 +7,6 @@
   },
   "palette": [
     {
-      "title": "Toggle the Work inbox",
-      "command": "tasks.board",
-      "words": "tasks prs inbox board lasso"
-    },
-    {
       "title": "Cycle the tab's kind",
       "command": "tasks.cycle",
       "words": "recurring ship side lasso"

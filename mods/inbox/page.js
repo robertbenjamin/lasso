@@ -2,13 +2,12 @@
 // agent under it) that needs you at a time, the most urgent first. Rules say which thread needs you
 // (lib/threads.js); a brief from mods/lasso-data says what it asks and which replies fit.
 // A brief shows only while its thread is as it was when the brief was made.
-// This file draws the page, with the Context panel's cards (lib/card.js). inbox-rows.js
-// builds what it shows and inbox-actions.js does what its buttons and keys ask.
+// This file draws the page, with the Context panel's cards (lib/card.js). rows.js builds what
+// it shows and actions.js does what its buttons and keys ask.
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, Input, TextView } from "gpui-base";
 import { shared, setShared, focused, settings } from "herdr";
-import { spacePill, statusMark, repoSpace } from "./look.js";
 import {
   boardShown,
   repoAlias,
@@ -33,12 +32,42 @@ import {
   TEXT,
   SMALL,
   CONTROL,
+  spaceFill,
+  statusMark,
+  repoSpace,
+  repoOf,
+  openKindMenu,
+  showBoard,
+  prChip,
+  SHOWN,
 } from "./lib/shared.js";
-import { duration, repoOf, openKindMenu } from "./work.js";
-import { showBoard, prChip } from "./board.js";
-import { SHOWN, prName, inboxRows, target, reasonOf, summary } from "./inbox-rows.js";
-import { jump, send, startReply, press, dismiss, togglePeek, keyDown } from "./inbox-actions.js";
-export { summary };
+import { prName, inboxRows, target, reasonOf, summary } from "./rows.js";
+import { jump, send, startReply, press, dismiss, togglePeek, keyDown } from "./actions.js";
+
+const MINUTE = 60000;
+const duration = (ms) => {
+  const minutes = Math.floor(ms / MINUTE);
+  if (minutes < 1) return "<1m";
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  return hours < 24 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
+};
+
+// A thread's repo, in its space's color.
+export const spacePill = (t, id, label) => {
+  const { bg, fg } = spaceFill(t, id);
+  return h_flex()
+    .h(18)
+    .px(6)
+    .flex_none()
+    .rounded(5)
+    .bg(bg)
+    .items_center()
+    .text_size(11)
+    .font_medium()
+    .text_color(fg)
+    .child(label);
+};
 
 // The page shows one thread that needs you at a time, in a column about 90 characters wide:
 // what a line of text stays readable in.

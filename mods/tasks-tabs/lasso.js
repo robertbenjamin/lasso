@@ -6,7 +6,7 @@ export { breathing, tintOf, tourVeil } from "./lib/shared.js";
 
 export const tabName = (tab, name) => (shared("sidebar.short") ?? {})[tab.id] ?? name;
 
-// A popup needs its height up front: 236 is menuHeight() in mods/tasks/work.js for these 7
+// A popup needs its height up front: 236 is menuHeight() in lib/kinds.js for these 7
 // entries.
 export const tabMenu = (tab, space) =>
   openOverlay({

@@ -28,7 +28,7 @@
             "px": 36
           },
           "content": {
-            "mod": "tasks",
+            "mod": "inbox",
             "props": {
               "nav": true
             }
@@ -213,7 +213,7 @@
               },
               "window_drag": true,
               "content": {
-                "mod": "tasks",
+                "mod": "inbox",
                 "props": {
                   "boardBar": true
                 }
@@ -234,7 +234,7 @@
                     "color": "border"
                   },
                   "content": {
-                    "mod": "tasks",
+                    "mod": "inbox",
                     "props": {
                       "board": true
                     }
