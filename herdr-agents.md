@@ -16,14 +16,16 @@ gets its own worktree.
     `hc get $HC_TERMINAL_ID`). Message it with `hc send`. Never start a new agent for it.
   - "stacked on", "based on", "base PR": a PR with `--base <branch>`, not an agent relation.
   - Anything else, or unsure which: ask in one line before starting an agent.
-- **For several PRs from one task, or for a side task (an exploration, a check), start each one
-  as a child agent with `herdr-child`.** The child becomes an hc child of this session, so the
+- **Start a child agent with `herdr-child` only when the user asks for one, for several PRs from
+  one task, or for a side task (an exploration, a check).** One PR is not a reason: do it in this
+  session. A new parent for one PR in another repo is `herdr-open-work --repo <that repo>`, so it
+  works there itself, never a parent whose only job is one child. The child becomes an hc child of this session, so the
   sidebar and the Work board nest it under this session. Its pane goes in the current tab, on
   the right in columns of two: odd children start a new column, even ones go below. Do not open new tabs.
 - Never use `herdr-app do terminal.open` or `tab.new` with `claude` for child agents. They get no
   parent, so they show flat.
 - How:
-  - PR (code change): `herdr-child --worktree <repo> <branch> "<task>"`. It makes the worktree
+  - PR child (only when the rule above calls for a child): `herdr-child --worktree <repo> <branch> "<task>"`. It makes the worktree
     with `herdr-worktree` (from a fresh `origin/HEAD`, at `~/.herdr/worktrees/<repo>/<branch>`).
   - Side task in this folder: `herdr-child --name <short-name> "<task>"`.
   - Side task in another repo: `herdr-child --folder <path> --name <short-name> "<task>"`.
