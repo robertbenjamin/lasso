@@ -23,6 +23,7 @@ import {
   AUTO,
   RANK,
   setKind,
+  carryKinds,
   kindOf,
   kindItems,
   openKindMenu,
@@ -75,6 +76,7 @@ function cycleKind(tab) {
 // Returns true for the pages. mods/lasso-data writes the shared data that every copy reads.
 export function initWork(cx, view) {
   keepConfFresh(cx);
+  carryKinds();
   const isPage = Boolean(props()?.board || props()?.nav || props()?.boardBar);
   // The Inbox takes the keyboard while it shows (inbox.js).
   if (props()?.board) view.keys = cx.focus_handle();
@@ -455,10 +457,10 @@ export function labels(view, state, list, tabCounts, allTerminals, into) {
   const tabLabels = new Map(
     tabs.map((tab) => [tab.id, shortTitle(tab, leads.get(tab.id), state.info.get(tab.id))]),
   );
-  publish("task.short", Object.fromEntries([...tabLabels].filter(([id]) => leads.has(id))));
+  publish("sidebar.short", Object.fromEntries([...tabLabels].filter(([id]) => leads.has(id))));
   const liveKids = allTerminals.filter((k) => k.parent && k.state === "live");
   publish(
-    "task.child",
+    "sidebar.child",
     Object.fromEntries(
       liveKids.map((k) => [
         k.address,
@@ -485,7 +487,7 @@ export function labels(view, state, list, tabCounts, allTerminals, into) {
   }
   // The Work page names a thread as its row here does. A tab number says nothing: it keeps its own.
   publish(
-    "task.labels",
+    "sidebar.labels",
     Object.fromEntries([...into].filter(([, label]) => label && !/^\d+$/.test(label))),
   );
 }

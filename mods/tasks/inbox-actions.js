@@ -2,19 +2,24 @@
 // agent, peek, dismiss, and the page's keyboard. inbox.js draws; this file acts.
 
 import { InputState } from "gpui-base";
-import { run, shared, setShared, hc, notify } from "herdr";
+import { run, shared, setShared, hc, notify, terminals } from "herdr";
 import { screenEnd } from "./lib/shared.js";
 import { showBoard } from "./board.js";
 import { DISMISSED, ANSWERED, target } from "./inbox-rows.js";
 
 const ENTER_GRACE = 400; // ms a new card ignores Enter: a held key repeats about this fast
 
+// What you did with each thread, without the threads that are gone. Pruned when it is written,
+// so it never grows past the agents alive.
+function keep(state, changed) {
+  const alive = new Set(terminals().map((terminal) => terminal.address));
+  const kept = Object.entries({ ...shared(state), ...changed });
+  setShared(state, Object.fromEntries(kept.filter(([key, value]) => alive.has(key) && value)));
+}
+
 // You answered a thread: it leaves "Needs you" now and comes back when its agent is done
 // (agentsTurn in lib/threads.js). `sent` false: the answer did not go out after all.
-function answer(key, sent = true) {
-  const { [key]: _old, ...rest } = shared(ANSWERED) ?? {};
-  setShared(ANSWERED, sent ? { ...rest, [key]: Date.now() } : rest);
-}
+const answer = (key, sent = true) => keep(ANSWERED, { [key]: sent ? Date.now() : null });
 
 export function jump(member) {
   if (member.depth === 0 && member.pane) run("pane.focus", { pane: member.pane.pane });
@@ -88,7 +93,7 @@ export function press(cx, view, row, member, shown, keys) {
   });
 }
 
-export const dismiss = (row) => setShared(DISMISSED, { ...shared(DISMISSED), [row.key]: row.mark });
+export const dismiss = (row) => keep(DISMISSED, { [row.key]: row.mark });
 // Peek shows the agent over the page, to look at. Herdr hands a peek the keyboard, and the
 // page takes it back: P or Esc closes the peek, and every other key still does its thing.
 // shortcut: a peek closed with its own ✕ is noticed only at the next press on the page; until

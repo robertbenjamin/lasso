@@ -7,7 +7,7 @@
 // recaps.js and briefs.js list:
 //   task.runs  { [tabId]: [workingSince, ...] }  when each tab's agents started working
 // It reads:
-//   task.refreshPrs  a time: fetch the PRs now (the board's refresh button)
+//   inbox.refreshPrs  a time: fetch the PRs now (the Inbox's refresh button)
 
 import { View, div } from "gpui-kit";
 import {
@@ -76,7 +76,7 @@ export default class LassoData extends View {
     this.ready = !checking();
     // `herdr-app check` runs init for real: no gh, claude or worktree cleanup from a check.
     if (!this.ready) return;
-    this.asked = shared("task.refreshPrs") ?? 0;
+    this.asked = shared("inbox.refreshPrs") ?? 0;
     this.working = new Set();
 
     // Each job is a loop that awaits its run before it sleeps, so a slow run never overlaps
@@ -162,7 +162,7 @@ export default class LassoData extends View {
     if (badge !== this.badge) wake.briefs?.();
     this.badge = badge;
 
-    const asked = shared("task.refreshPrs") ?? 0;
+    const asked = shared("inbox.refreshPrs") ?? 0;
     if (asked !== this.asked) {
       this.asked = asked;
       wake.prs?.();

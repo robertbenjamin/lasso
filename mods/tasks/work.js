@@ -1,5 +1,8 @@
-// Shared state this file writes (mods/lasso-data writes the rest):
-//   task.kind  { [tabId]: "ship" | "review" | "loop" | "side" }  kinds you set (they win over auto)
+// Shared state the sidebar writes (mods/lasso-data writes task.*):
+//   sidebar.kind    { [tabId]: "ship" | "review" | "loop" | "side" }  kinds you set (they win over auto)
+//   sidebar.short   { [tabId]: short title }  for the tab bar and pane headers (lasso.js)
+//   sidebar.child   { [address]: label }  each child agent's name, for its pane header (lasso.js)
+//   sidebar.labels  { [address]: label }  each row's name, so the Inbox names a thread the same (lasso.js)
 
 import { panes, spaces, terminals, shared, setShared, openOverlay } from "herdr";
 import {
@@ -31,13 +34,20 @@ const MINUTE = 60000,
 // branch make a tab recurring.
 const SESSION_GAP = 45 * MINUTE;
 
+// Kinds you set were task.kind until lasso moved its UI state out of task.*: kept once.
+// shortcut: carries them over on the first start, drop it a release later.
+export function carryKinds() {
+  const old = shared("task.kind");
+  if (old && !shared("sidebar.kind")) setShared("sidebar.kind", old);
+}
+
 // Known limit: closed tabs' kinds and runs stay in shared.json. Prune them if they get big.
 export function setKind(tab, kind) {
   if (!tab) return;
-  const all = { ...shared("task.kind") };
+  const all = { ...shared("sidebar.kind") };
   if (KINDS.some((k) => k.id === kind)) all[tab] = kind;
   else delete all[tab];
-  setShared("task.kind", all);
+  setShared("sidebar.kind", all);
 }
 
 export const kindOf = (tab, info) => info.get(tab) ?? { kind: SIDE, manual: false };
@@ -125,7 +135,7 @@ export function context(allPanes = panes()) {
   }
   const { list: prs = [], reviews = [] } = shared("task.prs") ?? {};
   const prOfPane = (pane) => prForBranch(prs, pane?.branch, worktreeRepo(pane?.cwd));
-  const manual = shared("task.kind") ?? {};
+  const manual = shared("sidebar.kind") ?? {};
   const runs = shared("task.runs") ?? {};
   const titles = shared("task.titles") ?? {};
   const now = Date.now();

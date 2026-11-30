@@ -4,7 +4,7 @@ import { div, svg } from "gpui-kit";
 import { shared, openOverlay, run } from "herdr";
 export { breathing, tintOf, tourVeil } from "./lib/shared.js";
 
-export const tabName = (tab, name) => (shared("task.short") ?? {})[tab.id] ?? name;
+export const tabName = (tab, name) => (shared("sidebar.short") ?? {})[tab.id] ?? name;
 
 // A popup needs its height up front: 236 is menuHeight() in mods/tasks/work.js for these 7
 // entries.

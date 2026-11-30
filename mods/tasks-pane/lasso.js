@@ -6,10 +6,10 @@ export { tintOf, tourVeil } from "./lib/shared.js";
 // A child agent shows its own label, never its parent tab's title.
 export function taskLabel(pane) {
   if (!pane.program?.agent) return null;
-  const kids = shared("task.child") ?? {};
+  const kids = shared("sidebar.child") ?? {};
   return pane.terminal in kids
     ? kids[pane.terminal] || null
-    : (shared("task.short") ?? {})[pane.tab];
+    : (shared("sidebar.short") ?? {})[pane.tab];
 }
 
 export const taskChip = (task, t) =>

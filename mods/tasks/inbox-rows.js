@@ -1,10 +1,13 @@
 // The Inbox's rows: every thread (a top-level agent and every agent under it) as the page
 // shows it, with why it needs you and what you can answer. No drawing here: inbox.js draws.
 //
-// Shared state this file's page writes (mods/lasso-data writes the rest):
-//   task.dismissed  { [root address]: print and reason }  the cards you dismissed
-//   task.answered   { [root address]: time }  when you last answered a thread from the page
-//   task.inboxShown root address  the thread the card shows, so the sidebar selects its row
+// Shared state the Inbox writes (mods/lasso-data writes task.*):
+//   inbox.dismissed   { [root address]: print and reason }  the cards you dismissed
+//   inbox.answered    { [root address]: time }  when you last answered a thread from the page
+//   inbox.shown       root address  the thread the card shows, so the sidebar selects its row
+//   inbox.opened      { at, pane, terminal }  when the page opened, and from where (board.js)
+//   inbox.from        tab id  the tab the page opened from (board.js)
+//   inbox.refreshPrs  a time: mods/lasso-data fetches the PRs now (the refresh button)
 
 import { spaces, panes, terminals, shared } from "herdr";
 import {
@@ -42,10 +45,10 @@ const REASON = {
 // { [root address]: print and reason }: a dismissed thread stays out of "Needs you" until it
 // changes, or needs you for another reason (a brief that came later may find a question).
 // Shared, so the sidebar's Work row counts the same threads as the page.
-export const DISMISSED = "task.dismissed";
+export const DISMISSED = "inbox.dismissed";
 // When you last answered each thread from the page, so it leaves "Needs you" at once.
-export const ANSWERED = "task.answered";
-export const SHOWN = "task.inboxShown";
+export const ANSWERED = "inbox.answered";
+export const SHOWN = "inbox.shown";
 
 // Your open PRs that no tab and no thread works on.
 const waitingPrs = (prs, infos) => {
@@ -157,7 +160,7 @@ export function inboxRows() {
   const dismissed = shared(DISMISSED) ?? {},
     answered = shared(ANSWERED) ?? {},
     slackMarks = shared("task.threadSlack") ?? {},
-    sidebarLabels = shared("task.labels") ?? {};
+    sidebarLabels = shared("sidebar.labels") ?? {};
   const now = Date.now();
 
   const rows = threadsOf(agents).map((thread) => {

@@ -14,15 +14,15 @@ export const showBoard = (on, { back = false } = {}) => {
     // Saved now, because a hidden board doesn't see tab changes. `opened` tells the page to
     // take the keyboard and which agent you came from (inbox.js).
     const from = focused();
-    setShared("task.boardFrom", from?.tab ?? null);
-    setShared("task.boardOpened", {
+    setShared("inbox.from", from?.tab ?? null);
+    setShared("inbox.opened", {
       at: Date.now(),
       pane: from?.pane ?? null,
       terminal: from?.terminal ?? null,
     });
   }
   run("layout.select", { stack: "work-stack", child: on ? "board-page" : "work" });
-  const pane = shared("task.boardOpened")?.pane;
+  const pane = shared("inbox.opened")?.pane;
   if (!on && back && pane) run("pane.focus", { pane });
 };
 export const toggleBoard = () => showBoard(!boardShown(), { back: true });

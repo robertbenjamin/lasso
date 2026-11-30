@@ -36,16 +36,7 @@ import {
 } from "./lib/shared.js";
 import { duration, repoOf, openKindMenu } from "./work.js";
 import { showBoard, prChip } from "./board.js";
-import {
-  SHOWN,
-  DISMISSED,
-  ANSWERED,
-  prName,
-  inboxRows,
-  target,
-  reasonOf,
-  summary,
-} from "./inbox-rows.js";
+import { SHOWN, prName, inboxRows, target, reasonOf, summary } from "./inbox-rows.js";
 import { jump, send, startReply, press, dismiss, togglePeek, keyDown } from "./inbox-actions.js";
 export { summary };
 
@@ -511,10 +502,10 @@ function oneView(ui, view, needs, rest, now) {
 export function inbox(view, t) {
   // With the terminals covered there may be no focused tab: that is not a move.
   const focusedTab = focused()?.tab,
-    openedFrom = shared("task.boardFrom");
+    openedFrom = shared("inbox.from");
   if (focusedTab && openedFrom && focusedTab !== openedFrom && boardShown()) showBoard(false);
   // Each time the page opens it takes the keyboard.
-  const opened = shared("task.boardOpened");
+  const opened = shared("inbox.opened");
   const justOpened = boardShown() && opened?.at !== view.openedSeen;
   if (view.keys && justOpened) {
     view.openedSeen = opened?.at;
@@ -525,14 +516,6 @@ export function inbox(view, t) {
   const now = Date.now();
   const { rows, allSpaces } = inboxRows();
   for (const row of rows) row.allSpaces = allSpaces;
-
-  // Threads that are gone: forget what you did with them.
-  const alive = new Set(rows.map((row) => row.key));
-  for (const state of [DISMISSED, ANSWERED]) {
-    const kept = shared(state) ?? {};
-    if (Object.keys(kept).some((key) => !alive.has(key)))
-      setShared(state, Object.fromEntries(Object.entries(kept).filter(([key]) => alive.has(key))));
-  }
 
   const needs = rows.filter((row) => row.section === "needs");
   // Opened from an agent: the page shows that agent's thread when it needs you, else the most
@@ -647,7 +630,7 @@ export function bar(t) {
         .hover((s) => s.bg(t.hover))
         .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
         .tooltip("Refresh PRs")
-        .on_click(() => setShared("task.refreshPrs", Date.now()))
+        .on_click(() => setShared("inbox.refreshPrs", Date.now()))
         .child(svg("mods/workspace-chrome/git-branch.svg").size(14))
         .child(fetched.at ? `PRs ${duration(Date.now() - fetched.at)} ago` : "PRs…"),
     );
