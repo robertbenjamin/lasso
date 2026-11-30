@@ -45,6 +45,14 @@ async function linksIn(members, paths) {
   return links;
 }
 
+// Forgets the threads that are gone (`roots`: the root addresses alive now) and their links.
+export function forgetGone(roots) {
+  for (const root of linksOf.keys()) if (!roots.has(root)) linksOf.delete(root);
+  const kept = new Set([...linksOf.values()].flatMap(({ links }) => links.map((link) => link.url)));
+  for (const cache of [read, connectorOff])
+    for (const url of cache.keys()) if (!kept.has(url)) cache.delete(url);
+}
+
 // One "name: text" line per message. Haiku copies the thread, and two copies can differ by a
 // space: the count of messages is what tells a new reply.
 export const connectorThread = (stdout) => {

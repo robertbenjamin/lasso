@@ -1,5 +1,5 @@
 // No Herdr imports here (shared.js is stubbed in tests), so node can test it.
-import { isFeatureBranch, STEPS, slackTs } from "./lib/shared.js";
+import { isFeatureBranch, STEPS } from "./lib/shared.js";
 
 export const URL_RE = String.raw`https://(linear\.app/[a-z0-9-]+/(issue|project|document)/[A-Za-z0-9-]+|github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+|[a-z0-9-]+\.slack\.com/archives/[A-Z0-9]+/p[0-9]+)`;
 export function parse(url) {
@@ -36,8 +36,6 @@ export function startLinks(prompt) {
     if (!links.has(id)) links.set(id, { kind: "issue", key: id, url: null });
   return [...links.values()];
 }
-
-export { slackTs };
 
 const plainSlack = (text) =>
   (text ?? "")
@@ -76,7 +74,7 @@ const plural = (count, word, many = `${word}s`) => `${count} ${count === 1 ? wor
 const conflictsUrl = (pr) => (pr?.url ? `${pr.url}/conflicts` : null);
 
 // An open thread whose last comment is from the PR's author is "answered": it only waits for Resolve.
-export function reviewFacts(pr) {
+function reviewFacts(pr) {
   const author = pr?.author?.login;
   const open = (pr?.reviewThreads?.nodes ?? []).filter((thread) => !thread.isResolved);
   const lastComment = (thread) => thread.comments?.nodes?.[0];

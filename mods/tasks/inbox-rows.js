@@ -23,7 +23,7 @@ import { context, statusOf, childLabel } from "./work.js";
 import { title } from "./titles.js";
 
 // Calm, like the Context panel: a dot and a word say why, and only a blocked agent is loud.
-export const REASON = {
+const REASON = {
   blocked: { label: "Waits for you", color: "blocked" },
   ci: { label: "CI failed", color: "working" },
   conflict: { label: "Merge conflict", color: "working" },
@@ -153,8 +153,7 @@ export function inboxRows() {
   const prs = withDetails(listed, shared("task.prDetails") ?? {});
   const sessionPrs = shared("task.sessionPrs") ?? {},
     briefs = shared("task.briefs") ?? {},
-    screens = shared("task.screens") ?? {},
-    recaps = shared("task.recaps") ?? {};
+    screens = shared("task.screens") ?? {};
   const dismissed = shared(DISMISSED) ?? {},
     answered = shared(ANSWERED) ?? {},
     slackMarks = shared("task.threadSlack") ?? {},
@@ -203,11 +202,6 @@ export function inboxRows() {
           now,
         });
     const reason = turn || (found !== "blocked" && dismissed[root.address] === mark) ? null : found;
-    // Closing a tab ends every agent in it: only offered when they all belong to this thread.
-    const inThread = new Set(thread.map(({ agent }) => agent.address));
-    const ownsTab =
-      Boolean(tab) &&
-      allPanes.every((p) => p.tab !== tab.id || !p.program?.agent || inThread.has(p.terminal));
     const row = {
       key: root.address,
       root,
@@ -218,18 +212,15 @@ export function inboxRows() {
       prs: ofThread,
       print,
       mark,
-      ownsTab,
       brief,
       briefFailed: Boolean(current?.failed),
       reason,
       canDismiss: Boolean(reason) && found !== "blocked",
       section: turn ? "working" : sectionOf({ statuses, prs: ofThread, reason, brief }),
-      turn,
       // The thread's dot. Working comes before done, so a thread under "Working" shows as
       // working even when one of its agents has finished.
       status: ["blocked", "working", "done"].find((s) => statuses.includes(s)) ?? "idle",
       changed: tab?.changed_at ?? root.created_ms ?? 0,
-      recap: recaps[root.address]?.summary ?? null,
       screens,
     };
     // A rule's own reply fits its reason exactly; a brief's replies are for what it found.

@@ -282,8 +282,6 @@ const DEMOS = {
   }),
 };
 
-export const demoNames = Object.keys(DEMOS);
-
 export function demoView(name) {
   const fixture = (DEMOS[name] ?? DEMOS.review)();
   const mine = fixture.mine ?? [];

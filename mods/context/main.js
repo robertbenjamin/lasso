@@ -2,8 +2,8 @@
 // to read; sources.js reads; view.js draws; links.js has the pure rules.
 import { View } from "gpui-kit";
 import { terminals, focused, theme, shared, layout, props } from "herdr";
-import { parse, deployFinal, slackTs, parseThread } from "./links.js";
-import { readStart, readThread, summarize, readBranch, fetchIssues, fetchPrs } from "./sources.js";
+import { parse, deployFinal, parseThread } from "./links.js";
+import { readStart, summarize, readBranch, fetchPrs } from "./sources.js";
 import { panel } from "./view.js";
 import { demoView, sampleFor } from "./demo.js";
 import {
@@ -13,6 +13,9 @@ import {
   prsOnBranch,
   worktreeRepo,
   focusedTerminal,
+  fetchIssues,
+  readThread,
+  slackTs,
 } from "./lib/shared.js";
 
 const MINUTE = 60000,

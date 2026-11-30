@@ -25,7 +25,7 @@ export function jump(member) {
 const firstLine = (text) => (text ?? "").trim().split("\n")[0];
 
 // A reply goes out once: its thread leaves "Needs you" at once.
-export function send(cx, view, row, choice) {
+export function send(cx, row, choice) {
   answer(row.key);
   cx.spawn(async (cx) => {
     const result = await hc(["send", choice.target, choice.text]).catch(() => null);
@@ -52,7 +52,7 @@ export function startReply(cx, view, row, member) {
       view.replyTo = null;
       field.set_value("");
       view.keys?.focus();
-      send(cx, view, to, { target: to.target, text });
+      send(cx, to, { target: to.target, text });
     });
     field.on("blur", (_e, cx) => {
       if (field.value().trim()) return;
@@ -96,7 +96,7 @@ export const dismiss = (row) => setShared(DISMISSED, { ...shared(DISMISSED), [ro
 // Herdr moves the keyboard when a peek opens and again when it closes: both times the page
 // takes it back a moment later.
 const keepKeys = (cx, view) => cx.timer?.after(80, () => view.keys?.focus());
-export function closePeek(cx, view) {
+function closePeek(cx, view) {
   if (!view.peeking) return false;
   view.peeking = null;
   run("overlay.close");

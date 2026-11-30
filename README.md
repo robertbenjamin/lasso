@@ -220,6 +220,7 @@ The repo is `~/.config/herdr-app` itself. Its `.gitignore` lets in only lasso's 
 | `lib/`               | Helpers the mods share. `herdr-mods-sync share` copies them into each mod.                                                 |
 | `bin/lib.zsh`        | What the zsh scripts share: the PATH, `--help` and helpers such as `repo_dir`.                                             |
 | `herdr-agents.md`    | The agent rules: how to start child agents and worktrees.                                                                  |
+| `agent-status.md`    | The status block every agent lasso starts ends its turn with. The Work inbox reads it.                                     |
 | `layouts/lasso.json` | The layout.                                                                                                                |
 
 ---
@@ -252,7 +253,7 @@ Node is needed only for these (`npm install` first).
 | Command                                           | What it checks                                                                                    |
 | ------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | `herdr-app check ~/.config/herdr-app/mods/<name>` | Herdr loads and renders one mod.                                                                  |
-| `npm test`                                        | The Context panel rules and the title rules (every `*.test.mjs`).                                 |
+| `npm test`                                        | The rules of `lib/` and the mods, without Herdr (every `*.test.mjs`).                             |
 | `npm run lint`                                    | oxlint, with its default rules.                                                                   |
 | `npm run fmt:check`                               | oxfmt formatting. `npm run fmt` fixes it. The stock `main.js` files are left as Herdr wrote them. |
 | `herdr-new-work-test`                             | The New work flow, end to end. Herdr must be running.                                             |

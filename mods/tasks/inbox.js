@@ -215,7 +215,7 @@ function actionsOf(view, row, screens) {
       label: choice.label,
       // The agent's own option is its own words already: no need to say them twice.
       detail: row.brief?.own ? null : `says “${choice.text}”${whomOf(to)}`,
-      run: (cx) => send(cx, view, row, choice),
+      run: (cx) => send(cx, row, choice),
     };
   });
   // A blocked agent takes no message, only an answer to its dialog.

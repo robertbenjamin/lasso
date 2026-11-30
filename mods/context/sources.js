@@ -1,7 +1,6 @@
 import { exec, shared } from "herdr";
 import { startLinks, branchState, branchName } from "./links.js";
-import { bin, fetchIssues, readThread } from "./lib/shared.js";
-export { fetchIssues, readThread };
+import { bin } from "./lib/shared.js";
 
 const USER_MESSAGE = '"message":{"role":"user","content":"';
 

@@ -25,7 +25,7 @@ import {
 } from "./lib/shared.js";
 import { readSession, oneLine } from "./titles.js";
 import { refreshPrDetails } from "./prdetails.js";
-import { threadSlack } from "./slack.js";
+import { threadSlack, forgetGone } from "./slack.js";
 
 const RETRY = 5 * 60000; // a failed brief waits this long
 // Bump when the brief's fields or bin/lasso-brief change: every brief is made again once.
@@ -259,6 +259,7 @@ export async function refreshBriefs() {
 
   const saved = shared("task.briefs") ?? {};
   const roots = new Set(threads.map((members) => members[0].agent.address));
+  forgetGone(roots);
   const briefs = Object.fromEntries(Object.entries(saved).filter(([root]) => roots.has(root)));
   if (Object.keys(briefs).length !== Object.keys(saved).length) setShared("task.briefs", briefs);
 

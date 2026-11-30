@@ -3,7 +3,8 @@
 // block of the layout. Herdr calls render() on every change in the app, so render() reacts at
 // once; the loops' timers are only the fallback for what changes outside the app (GitHub).
 //
-// Shared state this mod writes, besides prs.js, sessions.js and titles.js:
+// Shared state this mod writes, besides what prs.js, prdetails.js, sessions.js, titles.js,
+// recaps.js and briefs.js list:
 //   task.runs  { [tabId]: [workingSince, ...] }  when each tab's agents started working
 // It reads:
 //   task.refreshPrs  a time: fetch the PRs now (the board's refresh button)
