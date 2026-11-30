@@ -1,14 +1,13 @@
 // Shared state this file writes:
 //   task.briefs   { [root address]: { created, print, v, at, failed, status, ball, needsYou, sure, why, facts, choices, said, own } }
 //     own: the agent wrote it itself, as the status block that ends its answer (lib/handoff.js)
-//   task.screens  { [address]: { text, at } }  what each blocked agent's screen shows
 //   task.threadSlack  { [root address]: mark }  the newest reply of each Slack thread a
 //     thread links, for the print (slack.js)
 // A brief of each thread (a top-level agent and the agents under it) for the Inbox: where it
 // stands, whether it waits for you, and the replies you would most likely give. `print` is
 // what the brief was made from: the Inbox hides a brief whose thread has another print now.
 
-import { terminals, panes, shared, setShared, exec, hc } from "herdr";
+import { terminals, panes, shared, setShared, exec } from "herdr";
 import {
   bin,
   focusedTerminal,
@@ -16,7 +15,6 @@ import {
   threadPrs,
   threadPrint,
   settled,
-  screenEnd,
   withDetails,
   threadTickets,
   fetchIssues,
@@ -28,6 +26,7 @@ import { refreshPrDetails } from "./prdetails.js";
 import { threadSlack, forgetGone } from "./slack.js";
 
 const RETRY = 5 * 60000; // a failed brief waits this long
+const BRIEF_TIMEOUT = 90000; // a Haiku call takes 5 to 20 s: past this it hangs
 // Bump when the brief's fields or bin/lasso-brief change: every brief is made again once.
 export const BRIEF_VERSION = 13;
 // Who has the next step.
@@ -223,26 +222,11 @@ export function briefInput(members, sessions, screens, prs, old = null, tickets 
     .join("\n");
 }
 
-// Each blocked agent's screen: the Inbox shows what it asks, and checks it before a key press.
-async function refreshScreens(agents) {
-  const old = shared("task.screens") ?? {};
-  const next = {};
-  for (const agent of agents.filter((agent) => settled(agent.status) === "blocked")) {
-    const result = await hc(["read", agent.address]).catch(() => null);
-    const text = result?.code === 0 ? screenEnd(result.stdout) : null;
-    const prev = old[agent.address];
-    if (text) next[agent.address] = prev?.text === text ? prev : { text, at: Date.now() };
-    else if (prev) next[agent.address] = prev;
-  }
-  if (JSON.stringify(next) !== JSON.stringify(old)) setShared("task.screens", next);
-  return next;
-}
-
 // At most 4 calls per run, the thread you look at first. A thread that did not change costs
 // nothing.
 export async function refreshBriefs() {
   const agents = liveAgents();
-  const screens = await refreshScreens(agents);
+  const screens = shared("task.screens") ?? {};
   const paths = shared("task.transcripts") ?? {};
   const { list = [] } = shared("task.prs") ?? {};
   const sessionPrs = shared("task.sessionPrs") ?? {};
@@ -327,7 +311,9 @@ export async function refreshBriefs() {
     );
     if (!input) continue;
     budget--;
-    const result = await exec(bin("lasso-brief"), [input]).catch(() => null);
+    const result = await exec(bin("lasso-brief"), [input], { timeout: BRIEF_TIMEOUT }).catch(
+      () => null,
+    );
     const brief =
       result?.code === 0
         ? parseBrief(result.stdout, {

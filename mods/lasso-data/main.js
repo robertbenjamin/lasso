@@ -4,7 +4,7 @@
 // once; the loops' timers are only the fallback for what changes outside the app (GitHub).
 //
 // Shared state this mod writes, besides what prs.js, prdetails.js, sessions.js, titles.js,
-// recaps.js and briefs.js list:
+// recaps.js, briefs.js and screens.js list:
 //   task.runs  { [tabId]: [workingSince, ...] }  when each tab's agents started working
 // It reads:
 //   inbox.refreshPrs  a time: fetch the PRs now (the Inbox's refresh button)
@@ -28,11 +28,12 @@ import { refreshSessionPrs } from "./sessions.js";
 import { refreshTitles } from "./titles.js";
 import { refreshRecaps, refreshLatest } from "./recaps.js";
 import { refreshBriefs } from "./briefs.js";
+import { refreshScreens } from "./screens.js";
 import { runJobs } from "./jobs.js";
 
 const MINUTE = 60000;
 const LATEST_EVERY = 5000; // a transcript read only filters lines: a few ms
-const BLOCKED_EVERY = 10000; // one `hc read` per blocked agent
+const SCREENS_EVERY = 10000; // one `hc read` per blocked agent
 
 // No gh or claude calls while the window is hidden; the next tick catches up.
 const shown = () => window()?.visible !== false;
@@ -103,9 +104,15 @@ export default class LassoData extends View {
     cx.spawn(async (cx) => {
       for (;;) {
         if (shown()) await refreshBriefs().catch(() => null);
-        // A blocked agent's dialog can change while it stays blocked: the Inbox shows its screen.
-        const blocked = terminals().some((terminal) => terminal.status === "blocked");
-        await nap(cx, "briefs", blocked ? BLOCKED_EVERY : MINUTE);
+        await nap(cx, "briefs", MINUTE);
+      }
+    });
+
+    // A blocked agent's dialog can change while it stays blocked: the Inbox shows its screen.
+    cx.spawn(async (cx) => {
+      for (;;) {
+        if (shown() && (await refreshScreens().catch(() => false))) wake.briefs?.();
+        await nap(cx, "screens", SCREENS_EVERY);
       }
     });
 
@@ -157,9 +164,10 @@ export default class LassoData extends View {
     if (!this.ready) return div();
     trackRuns();
     nameWorktreeSpaces();
-    // An agent that got blocked, or that you unblocked: its thread's brief is stale.
+    // An agent that got blocked, or that you unblocked: its screen is stale, and then its
+    // thread's brief (the screens loop wakes the briefs).
     const badge = updateBadge(this.badge);
-    if (badge !== this.badge) wake.briefs?.();
+    if (badge !== this.badge) wake.screens?.();
     this.badge = badge;
 
     const asked = shared("inbox.refreshPrs") ?? 0;
