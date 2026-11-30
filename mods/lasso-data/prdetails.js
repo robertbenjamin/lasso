@@ -1,15 +1,13 @@
 // Shared state this file writes:
-//   task.prDetails  { [url]: { key, failing, unresolved, by, conflict } }
+//   task.prDetails  { [url]: { key, failing, unresolved, by } }
 // What task.prs does not say about an open PR, for the Inbox's rules and briefs: the names of
-// its failed checks, its open review threads that wait for an answer and who wrote them, and
-// whether it has a merge conflict. Fetched only for the PRs asked for, and again only when a
-// PR changed.
+// its failed checks, and its open review threads that wait for an answer and who wrote them.
+// Fetched only for the PRs asked for, and again only when a PR changed.
 
 import { shared, setShared, exec } from "herdr";
 
 const PR_URL = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)$/;
-const FIELDS = `mergeable
-  reviewThreads(first: 100) { nodes { isResolved comments(last: 1) { nodes { author { login } } } } }
+const FIELDS = `reviewThreads(first: 100) { nodes { isResolved comments(last: 1) { nodes { author { login } } } } }
   commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { nodes { __typename
     ... on CheckRun { name conclusion } ... on StatusContext { context state } } } } } } }`;
 const FAILED = new Set(["FAILURE", "ERROR", "TIMED_OUT", "STARTUP_FAILURE", "ACTION_REQUIRED"]);
@@ -30,7 +28,6 @@ export function prDetail(node, viewer) {
     failing: [...new Set(failing)],
     unresolved: open.length,
     by: [...new Set(open.filter(Boolean))],
-    conflict: node?.mergeable === "CONFLICTING",
   };
 }
 

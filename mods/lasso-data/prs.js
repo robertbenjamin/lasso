@@ -4,7 +4,7 @@
 import { shared, setShared, exec } from "herdr";
 
 const PR_QUERY = `query { viewer { pullRequests(states: [OPEN, MERGED], first: 50, orderBy: {field: UPDATED_AT, direction: DESC}) { nodes {
-  number title url headRefName isDraft reviewDecision updatedAt state repository { name }
+  number title url headRefName isDraft reviewDecision mergeable updatedAt state repository { name }
   commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } } } }
   requested: search(query: "is:pr is:open review-requested:@me", type: ISSUE, first: 100) { ...head }
   reviewed: search(query: "is:pr is:open reviewed-by:@me -author:@me", type: ISSUE, first: 100) { ...head } }
@@ -25,6 +25,8 @@ export async function refreshPrs() {
       draft: node.isDraft,
       merged: node.state === "MERGED",
       review: node.reviewDecision,
+      // Read with every fetch: a base branch that moves on changes no other field of the PR.
+      conflict: node.mergeable === "CONFLICTING",
       ci: node.commits.nodes[0]?.commit.statusCheckRollup?.state ?? null,
       updated: Date.parse(node.updatedAt),
     }));

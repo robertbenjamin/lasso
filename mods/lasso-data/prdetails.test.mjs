@@ -8,7 +8,6 @@ test("prDetail", () => {
     comments: { nodes: login === undefined ? [] : [{ author: login && { login } }] },
   });
   const node = {
-    mergeable: "CONFLICTING",
     reviewThreads: {
       nodes: [
         thread(false, "reviewer"),
@@ -44,10 +43,9 @@ test("prDetail", () => {
     failing: ["lint", "deploy"],
     unresolved: 5,
     by: ["reviewer", "bot"],
-    conflict: true,
   });
-  // A PR with no checks, no reviews and no answer from GitHub about merging yet.
-  const empty = { failing: [], unresolved: 0, by: [], conflict: false };
-  assert.deepEqual(prDetail({ mergeable: "UNKNOWN", commits: { nodes: [] } }, "me"), empty);
+  // A PR with no checks and no reviews.
+  const empty = { failing: [], unresolved: 0, by: [] };
+  assert.deepEqual(prDetail({ commits: { nodes: [] } }, "me"), empty);
   assert.deepEqual(prDetail(null, "me"), empty);
 });
