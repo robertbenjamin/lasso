@@ -1,6 +1,6 @@
 ---
 name: lasso-release
-description: Cut a lasso release. Rewrites release-please's open release PR into readable notes (a few highlights, then every change, most important first, with an emoji per area), then merges it so the tag, CHANGELOG.md and GitHub Release go out. Use when the user says "release lasso", "cut a release", "/lasso-release" or asks for lasso's release notes.
+description: Cut a lasso release. Rewrites release-please's open release PR into short readable notes (a few headed sections, most important first, then a short list of smaller things, with an emoji per area), then merges it so the tag, CHANGELOG.md and GitHub Release go out. Use when the user says "release lasso", "cut a release", "/lasso-release" or asks for lasso's release notes.
 ---
 
 # Cut a lasso release
@@ -26,33 +26,45 @@ rewrites them into something a person reads, then merges.
 
 ## Notes format
 
+Short and read top to bottom: a few headed sections, then one list, then the commits folded.
+No Features / Fixes split: a change shows once, where its importance puts it.
+
 ```markdown
-### 🚀 Highlights
+### <emoji> <Short headline in plain words>
+One or two plain sentences: what changed for the person, and how to use or turn it off.
 
-- <emoji> **<Bold short claim.>** One or two plain sentences: what changed for the person and why it matters.
+### <emoji> <Next headline>
+...
 
-### ✨ Features
-
-- <emoji> **<Area>:** <what it does now>
-
-### 🐛 Fixes
-
-- <emoji> **<Area>:** <what is fixed>
+### Smaller things
+- <emoji> <one line each, no period>
 
 <details><summary>📜 All commits</summary>
 
-- <sha> <subject>
+- [<sha>](<commit url>) <subject>
 
 </details>
 ```
 
-- **Highlights:** 3 to 5, picked by impact on the person, not by commit count. A highlight
-  still gets its line under Features or Fixes.
-- **Order, in every section:** most important first. Importance is how much it changes a
-  person's day (a new flow or a changed default beats a polish), then how many people hit it,
-  then the size of the change (lines changed: `git show --shortstat`). Never sort by area or date.
-- **Emojis:** one per line, the area's emoji below, so the same area always looks the same.
-  A highlight may use a more fitting one.
+Example (0.2.0):
+
+```markdown
+### 🗂️ Work is now an Inbox
+The Work page (⌘K) shows the one agent that needs you most, with a short summary of what it asks. Answer, reply or peek right from the card.
+
+### Smaller things
+- 🆕 New work sends your text as typed, and works with Spaces hidden
+```
+
+- **Headed sections:** 2 to 4, picked by impact on the person, not by commit count. Each is a
+  `###` heading (a bold line runs into the next one in CHANGELOG.md) and at most two sentences.
+- **Smaller things:** at most about 5 lines. Leave out fixes a person would never notice; the
+  folded commit list has them.
+- **Order:** most important first. Importance is how much it changes a person's day (a new flow
+  or a changed default beats a polish), then how many people hit it, then the size of the
+  change (`git show --shortstat`). Never sort by area or date.
+- **Emojis:** one per heading or line, the area's emoji below, so the same area always looks
+  the same. A headline may use a more fitting one.
 
 | Area          | Emoji | Area         | Emoji |
 | ------------- | ----- | ------------ | ----- |
