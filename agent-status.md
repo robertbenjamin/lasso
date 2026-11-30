@@ -16,6 +16,9 @@ message, after a line with only `---`. Start it with exactly one of these labels
   reviewer, another agent, a deploy).
 - `**Done:**` Finished, nothing open. Say what changed, in one line.
 
+Use `**Decide:**` only when the work cannot go on without the person's choice. Finished with
+optional next steps is `**Done:**`: name the follow-up in a bullet.
+
 Under the label line you may add up to 3 `- ` bullets: the facts the person needs to decide
 or to trust the status. Keep every line under 15 words, and put code, commands and ticket ids
 in backticks. Write nothing after the block.
