@@ -18,6 +18,11 @@ import {
   agentsTurn,
   sectionOf,
   REASONS,
+  failing,
+  conflicting,
+  changesAsked,
+  commented,
+  mergeable,
 } from "./lib/shared.js";
 import { context, statusOf, childLabel } from "./work.js";
 import { title } from "./titles.js";
@@ -89,11 +94,6 @@ export function ruleText(reason, row) {
   if (reason === "ready") return `${open.filter(mergeable).map(prName).join(", ")}: approved`;
   return "";
 }
-const failing = (pr) => pr.ci === "FAILURE" || pr.ci === "ERROR";
-const changesAsked = (pr) => pr.review === "CHANGES_REQUESTED";
-const conflicting = (pr) => Boolean(pr.conflict);
-const commented = (pr) => pr.unresolved > 0;
-const mergeable = (pr) => !pr.draft && pr.review === "APPROVED";
 
 // Replies the rules know without a brief. They show like a brief's, with the text they send.
 export function ruleChoices(reason, row) {
