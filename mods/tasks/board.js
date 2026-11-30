@@ -6,9 +6,9 @@ import { h_flex } from "gpui-base";
 import { run, shared, setShared, focused } from "herdr";
 import { prLook, boardShown, openUrl } from "./lib/shared.js";
 
-// `back`: closing gives the keyboard back to the pane the page was opened from. Not when a
-// row opened an agent: then that agent has it.
-export const showBoard = (on, { back = true } = {}) => {
+// `back`: closing gives the keyboard back to the pane the page was opened from. Only for a
+// plain close (Esc, Close, the toggle): any other close already focused where you went.
+export const showBoard = (on, { back = false } = {}) => {
   if (on === boardShown()) return;
   if (on) {
     // Saved now, because a hidden board doesn't see tab changes. `opened` tells the page to
@@ -25,7 +25,7 @@ export const showBoard = (on, { back = true } = {}) => {
   const pane = shared("task.boardOpened")?.pane;
   if (!on && back && pane) run("pane.focus", { pane });
 };
-export const toggleBoard = () => showBoard(!boardShown());
+export const toggleBoard = () => showBoard(!boardShown(), { back: true });
 
 export function prChip(t, pr) {
   const { label, fill } = prLook(t, pr);

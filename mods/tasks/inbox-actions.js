@@ -19,7 +19,7 @@ function answer(key, sent = true) {
 export function jump(member) {
   if (member.depth === 0 && member.pane) run("pane.focus", { pane: member.pane.pane });
   else run(member.pane ? "agent.focus" : "terminal.peek", { terminal: member.agent.address });
-  showBoard(false, { back: false });
+  showBoard(false);
 }
 
 const firstLine = (text) => (text ?? "").trim().split("\n")[0];
@@ -128,7 +128,7 @@ export function keyDown(view, e, cx) {
     view.keys?.focus();
   } else if (key === "escape") {
     // Esc leaves the page, to the agent you came from.
-    showBoard(false);
+    showBoard(false, { back: true });
   } else {
     const action = /^[1-9]$/.test(key) ? nav.actions?.[Number(key) - 1] : null;
     if (action) action.run(cx);

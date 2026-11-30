@@ -503,7 +503,7 @@ function oneView(ui, view, needs, rest, now) {
         run: () => dismiss(row),
         tip: "Hide it until something in this thread changes",
       },
-      { id: "back", keys: ["Esc"], does: "close", run: () => showBoard(false) },
+      { id: "back", keys: ["Esc"], does: "close", run: () => showBoard(false, { back: true }) },
     ]),
   ];
 }
