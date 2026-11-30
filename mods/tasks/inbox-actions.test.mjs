@@ -112,3 +112,32 @@ test("one at a time: the first answer is picked, arrows move, Enter sends the pi
   assert.equal(press(bare, "down"), false);
   assert.equal(press(bare, "enter"), false);
 });
+
+test("a dialog: nothing is picked, Enter does nothing until an arrow picks", () => {
+  const sent = [];
+  const view = {};
+  // As inbox.js draws a dialog card: no pick until the arrows move.
+  const draw = () => {
+    view.nav = {
+      row: thread("a", "needs"),
+      actions: [
+        { dialog: true, run: () => sent.push(1) },
+        { dialog: true, run: () => sent.push(2) },
+      ],
+      step() {},
+      pick: view.pick?.key === "a" ? view.pick.at : -1,
+      shownAt: 0,
+    };
+  };
+  draw();
+  assert.equal(press(view, "enter"), false);
+  assert.deepEqual(sent, []);
+  press(view, "down"); // picks the first option
+  draw();
+  assert.equal(view.nav.pick, 0);
+  press(view, "enter");
+  assert.deepEqual(sent, [1]);
+  // A number is explicit: it still answers at once.
+  press(view, "2");
+  assert.deepEqual(sent, [1, 2]);
+});

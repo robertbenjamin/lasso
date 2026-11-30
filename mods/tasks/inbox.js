@@ -192,6 +192,7 @@ function actionsOf(view, row, screens) {
       detail: option.note,
       tip: "Picks this in the agent, if its screen still shows the same",
       run: (cx) => press(cx, view, row, shown.member, shown.text, option.keys),
+      dialog: true,
     })),
   );
   const whomOf = (member) =>
@@ -457,13 +458,15 @@ function oneView(ui, view, needs, rest, now) {
     view.oneAt = (at + by + needs.length) % needs.length;
     view.oneKey = needs[view.oneAt].key;
   };
-  // The answer Enter sends: the first one (the likely reply, or the dialog's own first
-  // option) until the arrows move. One look says both "likely" and "picked".
+  // The answer Enter sends: the likely reply until the arrows move. A dialog starts with
+  // nothing picked: its first option is often "Yes", and a stray Enter must not approve it.
   const pick = !actions.length
     ? -1
     : view.pick?.key === row.key
       ? Math.min(view.pick.at, actions.length - 1)
-      : 0;
+      : actions[0].dialog
+        ? -1
+        : 0;
   // A card that just appeared ignores Enter for a moment (keyDown): the Enter that opened it,
   // held a little long, must not also send its first answer.
   if (view.shown?.key !== row.key) view.shown = { key: row.key, at: Date.now() };
