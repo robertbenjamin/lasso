@@ -262,19 +262,31 @@ export async function refreshBriefs() {
   const briefs = Object.fromEntries(Object.entries(saved).filter(([root]) => roots.has(root)));
   if (Object.keys(briefs).length !== Object.keys(saved).length) setShared("task.briefs", briefs);
 
+  // Saved with each brief: the Inbox hides a brief whose print does not match these marks.
+  const marks = { ...shared("task.threadSlack") };
+  const saveMarks = () => {
+    const next = Object.fromEntries(Object.entries(marks).filter(([root]) => roots.has(root)));
+    if (JSON.stringify(next) !== JSON.stringify(shared("task.threadSlack") ?? {}))
+      setShared("task.threadSlack", next);
+  };
+  const keepMark = (root, mark) => {
+    if (mark) marks[root] = mark;
+    else delete marks[root];
+  };
+
   let budget = 4;
-  const marks = {};
   for (const members of threads) {
     if (budget <= 0) break;
     const root = members[0].agent;
     const ofThread = threadPrs(members, paneOf, prs, sessionPrs);
     const statuses = members.map(({ agent }) => settled(agent.status));
-    // A working thread gets no brief, so its Slack threads are not asked for either.
-    const slack = statuses.includes("working")
-      ? { threads: [], mark: (shared("task.threadSlack") ?? {})[root.address] ?? "" }
+    // A working thread gets no brief, so its Slack threads are not read either. The others get
+    // only free reads here: the connector waits for a brief Haiku makes (below).
+    let slack = statuses.includes("working")
+      ? { threads: [], mark: marks[root.address] ?? "" }
       : await threadSlack(members, paths).catch(() => ({ threads: [], mark: "" }));
-    if (slack.mark) marks[root.address] = slack.mark;
-    const print = threadPrint(members, ofThread, slack.mark);
+    keepMark(root.address, slack.mark);
+    let print = threadPrint(members, ofThread, slack.mark);
     if (!briefDue(briefs[root.address], root, print, statuses, Date.now())) continue;
     const sessions = await Promise.all(
       members.map(({ agent }) =>
@@ -297,8 +309,12 @@ export async function refreshBriefs() {
         at: Date.now(),
       };
       setShared("task.briefs", { ...briefs });
+      saveMarks();
       continue;
     }
+    slack = await threadSlack(members, paths, { connector: true }).catch(() => slack);
+    keepMark(root.address, slack.mark);
+    print = threadPrint(members, ofThread, slack.mark);
     const input = briefInput(
       members,
       sessions,
@@ -329,11 +345,7 @@ export async function refreshBriefs() {
       at: Date.now(),
     };
     setShared("task.briefs", { ...briefs });
+    saveMarks();
   }
-  // Threads this run did not reach (the budget ran out) keep their mark.
-  const old = shared("task.threadSlack") ?? {};
-  const next = Object.fromEntries(
-    [...roots].map((root) => [root, marks[root] ?? old[root]]).filter(([, mark]) => mark),
-  );
-  if (JSON.stringify(next) !== JSON.stringify(old)) setShared("task.threadSlack", next);
+  saveMarks();
 }

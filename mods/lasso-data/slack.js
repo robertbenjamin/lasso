@@ -9,16 +9,19 @@ import { readSession } from "./titles.js";
 
 const THREADS = 2; // Slack threads read for one brief
 // A Slack thread is asked for again after this long. The connector is a Haiku call (about
-// 6 s), so it is asked less often than Slack's own API.
+// 6 s): it is asked only for a brief Haiku makes, at most this often, and after a failure
+// twice as seldom each time, up to CONNECTOR_MAX.
 const EVERY = 2 * 60000,
-  CONNECTOR_EVERY = 10 * 60000;
+  CONNECTOR_EVERY = 10 * 60000,
+  CONNECTOR_MAX = 4 * 60 * 60000;
 const HEAD = 500, // of a long thread, its start (the ask)
   TAIL = 1000; // and its end (where it stands)
 
 // Kept between runs, so a quiet thread costs nothing: its links until an agent takes a new
 // turn, and each Slack thread's text for EVERY.
 const linksOf = new Map(); // root address → { key, links }
-const read = new Map(); // url → { at, every, text, latest }
+const read = new Map(); // url → { at, via, text, latest }
+const connectorOff = new Map(); // url → { until, wait } after a failed connector read
 
 // A long thread as its start and its end.
 export const clipThread = (text) =>
@@ -46,39 +49,57 @@ async function linksIn(members, paths) {
 // space: the count of messages is what tells a new reply.
 export const connectorThread = (stdout) => {
   const text = stdout.trim();
-  return {
-    text,
-    latest: `messages${text.split("\n").filter(Boolean).length}`,
-    every: CONNECTOR_EVERY,
-  };
+  return { text, latest: `messages${text.split("\n").filter(Boolean).length}`, via: "connector" };
 };
 
-async function readNow(link, members, paths) {
-  const now = await fetchSlackThread(link);
-  if (now) return now;
+async function viaConnector(link, now) {
+  const off = connectorOff.get(link.url);
+  if (off && now < off.until) return null;
   const copied = await exec(bin("lasso-slack-thread"), [link.channel, link.ts], {
     timeout: 45000,
   }).catch(() => null);
-  if (copied?.code === 0 && copied.stdout.trim()) return connectorThread(copied.stdout);
-  // No token: what an agent of the thread last read of it. Its length stands in for "latest",
-  // so a longer read makes the brief fresh again.
+  if (copied?.code === 0 && copied.stdout.trim()) {
+    connectorOff.delete(link.url);
+    return connectorThread(copied.stdout);
+  }
+  const wait = Math.min((off?.wait ?? CONNECTOR_EVERY / 2) * 2, CONNECTOR_MAX);
+  connectorOff.set(link.url, { until: now + wait, wait });
+  return null;
+}
+
+async function readNow(link, members, paths, connector, now) {
+  const fetched = await fetchSlackThread(link);
+  if (fetched) return { ...fetched, via: "api" };
+  const copied = connector && (await viaConnector(link, now));
+  if (copied) return copied;
+  // No token: what an agent of the thread last read of it, free. Its length stands in for
+  // "latest", so a longer read makes the brief fresh again.
   for (const { agent } of members) {
     const text = paths[agent.address] && (await readThread(paths[agent.address], link.ts));
-    if (text) return { text, latest: `read${text.length}` };
+    if (text) return { text, latest: `read${text.length}`, via: "transcript" };
   }
   return null;
 }
 
+// A connector read stands until the next brief Haiku makes: a free read of the same thread
+// marks it another way, and that alone would make a new brief.
+export function upToDate(kept, connector, now) {
+  if (!kept) return false;
+  if (kept.via === "connector") return !connector || now - kept.at < CONNECTOR_EVERY;
+  return !connector && now - kept.at < EVERY;
+}
+
 // The thread's Slack threads as { threads: [{ url, text }], mark }. `mark` goes into the
-// brief's print: it changes when a Slack thread gets a new reply.
-export async function threadSlack(members, paths, now = Date.now()) {
+// brief's print: it changes when a Slack thread gets a new reply. `connector`: Haiku makes a
+// brief now, so the connector may be asked.
+export async function threadSlack(members, paths, { connector = false, now = Date.now() } = {}) {
   const threads = [];
   for (const link of await linksIn(members, paths)) {
     let kept = read.get(link.url);
-    if (!kept || now - kept.at >= (kept.every ?? EVERY)) {
-      const fresh = await readNow(link, members, paths).catch(() => null);
+    if (!upToDate(kept, connector, now)) {
+      const fresh = await readNow(link, members, paths, connector, now).catch(() => null);
       // A failed read keeps what was read before, and is tried again later.
-      kept = { every: CONNECTOR_EVERY, ...kept, ...fresh, at: now };
+      kept = { ...kept, ...fresh, at: now };
       read.set(link.url, kept);
     }
     if (kept.text)
