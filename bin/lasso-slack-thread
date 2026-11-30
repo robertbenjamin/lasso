@@ -12,8 +12,13 @@ tool=${tool:-mcp__claude_ai_Slack__slack_read_thread}
 prompt="You read one Slack thread and print it. The tool is deferred: first call ToolSearch with the query \"select:$tool\", then call that tool once with the channel and the message ts you are given. Then reply with the messages only, oldest first, one line each as \"name: text\", with line breaks inside a message turned into spaces. No preamble, no summary, no markdown. If a tool is missing or fails, reply with exactly: FAILED"
 # Deferred tools: without this, every connector's tool list loads into the call (about 40
 # times the tokens). With stdin open, claude waits 3 s for piped input.
+# The thread's text is untrusted and the connector needs your settings, so the call never takes
+# your permission mode, and the connector's tools that write are denied even if you allow them.
+server=${tool%__*}
+writes=(${server}__slack_{send_message,send_message_draft,schedule_message,create_canvas,update_canvas,add_reaction})
 out=$(ENABLE_TOOL_SEARCH=true claude -p --model haiku --no-session-persistence --disable-slash-commands \
-  --tools ToolSearch --allowedTools "$tool,ToolSearch" --system-prompt $prompt \
+  --permission-mode default --tools ToolSearch --allowedTools "$tool,ToolSearch" \
+  --disallowedTools ${(j:,:)writes} --system-prompt $prompt \
   "channel_id: $1, message_ts: $2" </dev/null) || { print FAILED; exit 1 }
 [[ -n $out && $out != *FAILED* ]] || { print FAILED; exit 1 }
 print -r -- $out
