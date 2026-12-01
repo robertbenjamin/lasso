@@ -6,11 +6,14 @@ are doing at each step, and keep the person's work safe.
 
 **Rules:**
 
-- **The person signs in and clicks Connect themselves.** Open the page and say exactly what to
-  click. Never sign in, approve access or create a key for them, even with browser or computer use.
-- **Never see a key.** Have them copy the key, then run `pbpaste | herdr-connect <name>`. It
-  checks the key, saves it and never prints it. Never ask them to paste a key into the chat,
-  and never `cat` a key file.
+- **The person signs in and clicks Connect themselves.** Say exactly what to click. Never sign
+  in, approve access or create a key for them, even with browser or computer use.
+- **Open a page only when they say so.** Ask first, and wait for their yes. Then `open <url>`.
+- **One thing at a time.** Finish one service, check it, then start the next.
+- **Never see a key, and never make them copy a command.** They copy only the key and tell you
+  it is copied ("done" is enough). Then **you** run `pbpaste | herdr-connect <name>` yourself:
+  it reads their clipboard, checks the key, saves it and never prints it. Never ask them to
+  paste a key into the chat, and never `cat` a key file.
 - **Ask before you install anything** with Homebrew or a download.
 
 ## 1. The basics
@@ -44,17 +47,23 @@ are doing at each step, and keep the person's work safe.
 ## 3. Connect Linear and Slack
 
 lasso expects both. Run `herdr-connect`: it says what is connected, and which features don't work
-while one is not. Set up both. When they don't use one, or can't connect it, tell them in one
-line which features won't work, then move on.
+while one is not. For each one that is not connected, in this order:
+
+1. First, in one message, list the pages you will open and what they will do on each (Linear's
+   API key page, then claude.ai's Slack connector page). Open nothing yet.
+2. Then go through them one at a time, as below. Ask before you open each page.
+
+When they don't use one, or can't connect it, tell them in one line which features won't work,
+then move on.
 
 ### Linear
 
 Tickets in the Context panel, ticket state in Inbox briefs, and a faster repo pick in New work.
 
-1. Open `https://linear.app/settings/account/security` in their browser.
+1. Ask: "Open Linear's API key page now?" On yes, `open https://linear.app/settings/account/security`.
 2. Tell them: "Under **Personal API keys**, click **New API key**, give it a name such as
-   `lasso`, create it and copy it. Tell me when it is copied."
-3. Run `pbpaste | herdr-connect linear`.
+   `lasso`, create it and copy it. Then just tell me **done**."
+3. On "done", run `pbpaste | herdr-connect linear` yourself.
 
 **Check:** `herdr-connect` shows `✓ Linear`.
 
@@ -66,7 +75,8 @@ never searches Slack or reads a channel.
 **Best: Claude's Slack connector.** A connector links an app to their Claude account, once, like
 "Sign in with Slack". Claude Code then uses it too. It is on claude.ai Team and Enterprise plans.
 
-1. Open `https://claude.ai/new#customize/connectors?q=slack` in their browser.
+1. Ask: "Open claude.ai's Slack connector page now?" On yes,
+   `open 'https://claude.ai/new#customize/connectors?q=slack'`.
 2. Tell them: "Find **Slack** and click **Connect**, then allow access in the Slack window.
    When the button says **Disconnect**, it worked."
 3. No Slack in the list: their plan has no Slack connector, or their admin has not turned it on.
@@ -77,7 +87,8 @@ never searches Slack or reads a channel.
 
 **Or: a Slack token.** Only when the connector is not possible. It needs a Slack app with a user
 token that has `channels:history` (and `groups:history` for private channels), which many company
-workspaces don't allow. They copy the token, then run `pbpaste | herdr-connect slack`.
+workspaces don't allow. They copy the token and say **done**, then you run
+`pbpaste | herdr-connect slack`.
 
 ## 4. Finish
 

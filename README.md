@@ -46,7 +46,7 @@ them, `herdr-connect` checks them, and [`SETUP.md`](SETUP.md#3-connect-linear-an
 
 | Service   | What needs it                                       | How                                                                                                                            |
 | --------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| 🎫 Linear | Tickets in the Context panel and the Inbox          | Create a personal API key in Linear, copy it, run `pbpaste \| herdr-connect linear`                                            |
+| 🎫 Linear | Tickets in the Context panel and the Inbox          | Create a personal API key in Linear, run `herdr-connect linear` and paste it                                                   |
 | 💬 Slack  | Linked Slack threads in the Inbox and Context panel | [Connect Slack](https://claude.ai/new#customize/connectors?q=slack) in claude.ai. No connector? A token: `herdr-connect slack` |
 
 ---

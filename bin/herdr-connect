@@ -41,7 +41,7 @@ status() {
     print "✗ Linear: not connected. Without it: no tickets in the Context panel, no ticket state in"
     print "  Inbox briefs, and New work picks the repo slower."
     print "  Get a key: Linear → Settings → Account → Security & access → New API key."
-    print "  Copy it, then: pbpaste | herdr-connect linear"
+    print "  Then run herdr-connect linear and paste it (it stays hidden)."
   fi
   key=${SLACK_TOKEN:-$(cat $APP/slack-token 2>/dev/null)}
   if [[ -n $key ]] && slack_ok <<<$key; then print "✓ Slack: token works"
