@@ -36,11 +36,15 @@ are doing at each step, and keep the person's work safe.
    gh repo clone robertbenjamin/lasso /tmp/lasso && /tmp/lasso/install.sh --yes --work-root <folder>
    ```
 
-   It backs up their Herdr setup first and is safe to run again. When it lists files of theirs
+   On a first install it backs up their whole Herdr setup first, and it is safe to run again. When it lists files of theirs
    it would replace, it stops: tell them which, and ask whether to rename them or to run
-   `install.sh` in a terminal, which asks to replace them (into the backup). To undo lasso
-   later: quit Herdr, then `~/.config/herdr-app/bin/lasso-uninstall`. Pass on every line under
-   **To do:** at its end.
+   `install.sh` in a terminal, which asks to replace them (into the backup). Pass on every line
+   under **To do:** at its end.
+
+3. Tell them the safety net in two lines, from the installer's **Undo any time** lines: where
+   the backup is, and that `~/.config/herdr-app/bin/lasso-uninstall` (with Herdr quit) puts
+   their setup from before lasso back. No such lines: lasso was installed before backups
+   existed, so say there is no backup to go back to.
 
 **Check:** `herdr-conf workRoot` prints the folder, and `command -v herdr-child` finds it.
 
@@ -97,3 +101,6 @@ and switched it to the lasso layout.) Then: press **⌘⇧N**,
 paste a ticket, a PR link or a note, and an agent starts on it.
 
 **Check:** `herdr-app status` shows `"errors": []`.
+
+End with a short summary: what is connected (and which features are off without the rest), and
+the safety net line again.

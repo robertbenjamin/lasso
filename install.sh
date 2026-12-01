@@ -134,7 +134,6 @@ if [[ $SRC != ${APP:A} ]]; then
 else
   ok "already running from $APP"
 fi
-notes+=("undo lasso: quit Herdr, then ${B}$(home $APP)/bin/lasso-uninstall${N}")
 
 step "Your settings (lasso.json)"
 if [[ -f $APP/lasso.json ]]; then
@@ -247,6 +246,11 @@ else
 fi
 
 print "\n${G}${B}✓ lasso is installed.${N}"
+# The safety net, every run: where the backup is and how to go back.
+if [[ -f $APP/.lasso-backup ]]; then
+  print "\n${B}Undo any time:${N} quit Herdr, then run ${B}$(home $APP)/bin/lasso-uninstall${N}"
+  print "  It puts back your Herdr setup from before lasso, from ${B}$(home $(<$APP/.lasso-backup))${N}"
+fi
 (( $#notes )) && { print "\n${Y}${B}To do:${N}"; for n in $notes; print "  • $n"; }
 print "\n${B}Next:${N}"
 print "  1. Switch to Herdr: the two-minute tour opens ${D}(again later: herdr-app do mod.open --name tour)${N}"
