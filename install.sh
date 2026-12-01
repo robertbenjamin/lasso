@@ -9,7 +9,7 @@
 #   - links herdr-agents.md into ~/.claude/rules/, so Claude Code loads it in every session
 #   - adds lasso's shortcuts to your keys.json (lasso-keys); a key you already use stays yours
 #   - installs the lasso-jump Claude Code plugin
-#   - shows the optional extras (herdr-extras) and asks for a Linear key or Slack token
+#   - connects Linear and Slack (herdr-connect): asks for a Linear key, opens the Slack connector
 # --yes: ask nothing, take the defaults.
 emulate -L zsh
 setopt err_exit
@@ -198,14 +198,22 @@ else
   warn "trust worktrees once: ${B}cd $(home $wt) && claude${N}, choose Yes, quit"
 fi
 
-step "Optional extras"
-extras=$($APP/bin/herdr-extras)
-print -r -- $extras | sed 's/^/  /'
-if [[ -n $ask && $extras == *'✗ Linear'* ]]; then $APP/bin/herdr-extras linear || true; fi
-if [[ -n $ask && $extras == *'✗ Slack'* ]] && read -q "?  No Slack connector: save a Slack token instead? [y/N] "; then
-  print; $APP/bin/herdr-extras slack || true
+step "Connecting Linear and Slack"
+connect=$($APP/bin/herdr-connect) || true
+print -r -- $connect | sed 's/^/  /'
+if [[ -n $ask && $connect == *'✗ Linear'* ]]; then $APP/bin/herdr-connect linear || true; fi
+if [[ -n $ask && $connect == *'✗ Slack'* ]]; then
+  if read -q "?  Open claude.ai to connect Slack now? [y/N] "; then
+    print; open "$($APP/bin/herdr-connect slack-url)"
+    read -r "?  Click Connect there, then press Enter. "
+  elif print && read -q "?  Save a Slack token instead? [y/N] "; then
+    print; $APP/bin/herdr-connect slack || true
+  else print; fi
 fi
-[[ $extras != *✗* ]] || notes+=("optional extras: run ${B}herdr-extras${N} to see what is off and how to turn it on")
+# Asked: check again, they may have connected one.
+if [[ $connect == *✗* ]] && { [[ -z $ask ]] || ! $APP/bin/herdr-connect >/dev/null; }; then
+  warn "Linear or Slack is not connected, so some features won't work: run ${B}herdr-connect${N} to see which"
+fi
 
 $APP/bin/herdr-mods-sync status --quiet >/dev/null 2>&1 \
   || warn "some lasso mods are based on an older Herdr: run ${B}herdr-mods-sync merge${N}"

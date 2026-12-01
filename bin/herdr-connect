@@ -1,7 +1,8 @@
 #!/bin/zsh
-# herdr-extras: shows which optional extras are on: Linear tickets and Slack threads.
-# herdr-extras linear|slack: saves a Linear API key or a Slack token, once it works. It reads the
-# key from stdin (`pbpaste | herdr-extras linear`), or asks for it hidden in a terminal. It never
+# herdr-connect: checks that Linear and Slack are connected, and says which features don't work
+# while one is not. Exits 1 then.
+# herdr-connect linear|slack: saves a Linear API key or a Slack token, once it works. It reads the
+# key from stdin (`pbpaste | herdr-connect linear`), or asks for it hidden in a terminal. It never
 # prints the key, so an agent can save one without it landing in a transcript.
 emulate -L zsh
 setopt pipe_fail
@@ -16,6 +17,7 @@ linear_ok() {
 slack_ok() {
   curl -s -m 10 https://slack.com/api/auth.test -H @- <<<"Authorization: Bearer $(<&0)" | jq -e '.ok' >/dev/null
 }
+SLACK_URL='https://claude.ai/new#customize/connectors?q=slack'
 # shortcut: only the claude.ai Slack connector is checked, not a custom `slackTool`.
 connector_ok() { claude mcp list 2>/dev/null | grep -qE '^claude\.ai Slack:.*Connected'; }
 
@@ -31,26 +33,33 @@ save() {
 }
 
 status() {
-  local key
+  local key off=0
   key=${LINEAR_API_KEY:-$(cat $APP/linear-key 2>/dev/null)}
   if [[ -n $key ]] && linear_ok <<<$key; then print "✓ Linear: API key works"
   else
-    print "✗ Linear: no working API key, so tickets don't show in the Context panel."
-    print "  Get one: Linear → Settings → Account → Security & access → New API key. Then: herdr-extras linear"
+    off=1
+    print "✗ Linear: not connected. Without it: no tickets in the Context panel, no ticket state in"
+    print "  Inbox briefs, and New work picks the repo slower."
+    print "  Get a key: Linear → Settings → Account → Security & access → New API key."
+    print "  Copy it, then: pbpaste | herdr-connect linear"
   fi
   key=${SLACK_TOKEN:-$(cat $APP/slack-token 2>/dev/null)}
   if [[ -n $key ]] && slack_ok <<<$key; then print "✓ Slack: token works"
   elif connector_ok; then print "✓ Slack: Claude's Slack connector is connected"
   else
-    print "✗ Slack: not connected, so the Inbox and Context panel can't read linked Slack threads."
-    print "  Connect: open https://claude.ai/new#customize/connectors?q=slack, click Connect (Team and Enterprise plans;"
-    print "  your admin may need to allow it first). Or save a Slack token instead: herdr-extras slack"
+    off=1
+    print "✗ Slack: not connected. Without it: Inbox briefs and the Context panel can't read the"
+    print "  Slack threads your prompts link."
+    print "  Connect: open $SLACK_URL and click Connect (Team and Enterprise"
+    print "  plans; your admin may need to allow it first). Or save a Slack token: herdr-connect slack"
   fi
+  return $off
 }
 
 case $1 in
   '') status ;;
+  slack-url) print $SLACK_URL ;;
   linear) save "Linear API key" linear-key linear ;;
   slack) save "Slack token" slack-token slack ;;
-  *) usage_error "unknown extra: $1" ;;
+  *) usage_error "connect linear or slack, not $1" ;;
 esac

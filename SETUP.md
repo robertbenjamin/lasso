@@ -8,7 +8,7 @@ are doing at each step, and keep the person's work safe.
 
 - **The person signs in and clicks Connect themselves.** Open the page and say exactly what to
   click. Never sign in, approve access or create a key for them, even with browser or computer use.
-- **Never see a key.** Have them copy the key, then run `pbpaste | herdr-extras <name>`. It
+- **Never see a key.** Have them copy the key, then run `pbpaste | herdr-connect <name>`. It
   checks the key, saves it and never prints it. Never ask them to paste a key into the chat,
   and never `cat` a key file.
 - **Ask before you install anything** with Homebrew or a download.
@@ -38,24 +38,26 @@ are doing at each step, and keep the person's work safe.
 
 **Check:** `herdr-conf workRoot` prints the folder, and `command -v herdr-child` finds it.
 
-## 3. Optional extras
+## 3. Connect Linear and Slack
 
-Run `herdr-extras`. It says what is on and what is off.
+lasso expects both. Run `herdr-connect`: it says what is connected, and which features don't work
+while one is not. Set up both. When they don't use one, or can't connect it, tell them in one
+line which features won't work, then move on.
 
-### Linear (tickets in the Context panel)
+### Linear
 
-Only when they use Linear. Ask first.
+Tickets in the Context panel, ticket state in Inbox briefs, and a faster repo pick in New work.
 
 1. Open `https://linear.app/settings/account/security` in their browser.
 2. Tell them: "Under **Personal API keys**, click **New API key**, give it a name such as
    `lasso`, create it and copy it. Tell me when it is copied."
-3. Run `pbpaste | herdr-extras linear`.
+3. Run `pbpaste | herdr-connect linear`.
 
-**Check:** `herdr-extras` shows `✓ Linear`.
+**Check:** `herdr-connect` shows `✓ Linear`.
 
-### Slack (linked threads in the Inbox and the Context panel)
+### Slack
 
-Only when they use Slack. Ask first. lasso reads a Slack thread only when a prompt links it. It
+The Slack threads a prompt links, in Inbox briefs and the Context panel. lasso reads a Slack thread only when a prompt links it. It
 never searches Slack or reads a channel.
 
 **Best: Claude's Slack connector.** A connector links an app to their Claude account, once, like
@@ -68,11 +70,11 @@ never searches Slack or reads a channel.
    An admin turns it on in **Organization settings → Connectors**, and a Slack admin may need to
    add the Claude app in Slack first. Offer the token below instead.
 
-**Check:** `herdr-extras` shows `✓ Slack`. It reads `claude mcp list`, which takes a few seconds.
+**Check:** `herdr-connect` shows `✓ Slack`. It reads `claude mcp list`, which takes a few seconds.
 
 **Or: a Slack token.** Only when the connector is not possible. It needs a Slack app with a user
 token that has `channels:history` (and `groups:history` for private channels), which many company
-workspaces don't allow. They copy the token, then run `pbpaste | herdr-extras slack`.
+workspaces don't allow. They copy the token, then run `pbpaste | herdr-connect slack`.
 
 ## 4. Finish
 
