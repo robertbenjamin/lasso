@@ -83,23 +83,27 @@ fi
 if gh auth status >/dev/null 2>&1; then ok "gh is logged in"
 else warn "gh is not logged in: PRs stay empty until you run ${B}gh auth login${N}"; fi
 
-# Your own mods, layout or scripts with a lasso name: listed, and replaced only when you say so.
-# A config folder lasso already lives in (its .git) holds lasso's own, so only its scripts count.
+# What lasso would replace of yours, listed and replaced only when you say so: any file lasso
+# ships that differs from yours (a config folder lasso already lives in holds lasso's own), and
+# the links it makes in your home. `outside` keeps the ones in your home for the backup.
+outside=()
 check_clashes() {
-  local clashes=() name link
+  local clashes=() f parts link links=(~/.claude/rules/herdr-agents.md)
   if [[ ! -e $APP/.git ]]; then
-    for name in ${(u)${(f)"$(git -C $SRC ls-files mods | cut -d/ -f2)"}}; do
-      [[ -e $APP/mods/$name ]] && clashes+=("mods/$name")
+    for f in ${(f)"$(git -C $SRC ls-files)"}; do
+      [[ -e $APP/$f ]] && ! cmp -s $SRC/$f $APP/$f || continue
+      parts=(${(s:/:)f})
+      clashes+=(${(j:/:)parts[1,2]})  # mods/inbox, not each of its files
     done
-    [[ -e $APP/layouts/lasso.json ]] && clashes+=(layouts/lasso.json)
+    clashes=(${(u)clashes})
   fi
-  for name in $SRC/bin/herdr-*(:t); do
-    link=~/.local/bin/$name
-    [[ -e $link && ${link:A} != ${APP:A}/bin/$name ]] && clashes+=("~/.local/bin/$name")
+  for f in $SRC/bin/herdr-*(N:t); do links+=(~/.local/bin/$f); done
+  for link in $links; do
+    [[ -e $link && ${link:A} != ${APP:A}/* ]] && { clashes+=("$(home $link)"); outside+=(${link#$HOME/}); }
   done
   (( $#clashes )) || return 0
-  fail "lasso would replace these of yours: ${B}$clashes${N}"
-  if [[ -n $ask ]] && read -q "?  Replace them? Your Herdr setup is backed up first [y/N] "; then print; return 0; fi
+  fail "lasso would replace these of yours: ${B}${(j:, :)clashes}${N}"
+  if [[ -n $ask ]] && read -q "?  Replace them? They go into a backup first [y/N] "; then print; return 0; fi
   print "\n${R}Rename or move them, then run install.sh again${N}${R} (in a terminal, it asks to replace them).${N}"
   exit 1
 }
@@ -111,10 +115,12 @@ if [[ $SRC != ${APP:A} ]]; then
     fail "$(home $APP) is its own git repo, not lasso's. Move its .git away, then run install.sh again"; exit 1
   fi
   check_clashes
+  # Paths from your home, so one restore puts back the config folder and what lasso replaced
+  # outside it. bin/lasso-uninstall restores the first one: your setup from before lasso.
   backup=${APP}.pre-lasso-$(date +%Y%m%d-%H%M%S).tgz
-  tar -czf $backup --exclude herdr-app.sock -C ${APP:h} ${APP:t}
+  tar -czf $backup --exclude herdr-app.sock -C ~ ${APP#$HOME/} $outside
+  [[ -e $APP/.lasso-backup ]] || print -r -- $backup > $APP/.lasso-backup
   ok "backed up your Herdr setup to $(home $backup)"
-  notes+=("undo lasso: ${B}rm -rf $(home $APP) && tar -xzf $(home $backup) -C $(home ${APP:h})${N}")
   git -C $SRC ls-files | while read -r f; do
     mkdir -p $APP/${f:h} && cp -p $SRC/$f $APP/$f
   done
@@ -126,6 +132,7 @@ if [[ $SRC != ${APP:A} ]]; then
 else
   ok "already running from $APP"
 fi
+notes+=("undo lasso: quit Herdr, then ${B}$(home $APP)/bin/lasso-uninstall${N}")
 
 step "Your settings (lasso.json)"
 if [[ -f $APP/lasso.json ]]; then

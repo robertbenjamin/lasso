@@ -33,7 +33,10 @@ are doing at each step, and keep the person's work safe.
    gh repo clone robertbenjamin/lasso /tmp/lasso && /tmp/lasso/install.sh --yes --work-root <folder>
    ```
 
-   It backs up their Herdr setup first and is safe to run again. Pass on every line under
+   It backs up their Herdr setup first and is safe to run again. When it lists files of theirs
+   it would replace, it stops: tell them which, and ask whether to rename them or to run
+   `install.sh` in a terminal, which asks to replace them (into the backup). To undo lasso
+   later: quit Herdr, then `~/.config/herdr-app/bin/lasso-uninstall`. Pass on every line under
    **To do:** at its end.
 
 **Check:** `herdr-conf workRoot` prints the folder, and `command -v herdr-child` finds it.

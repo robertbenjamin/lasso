@@ -4,12 +4,13 @@
 #   herdr-mods-sync status [--quiet]   each clone: the version it's based on, Herdr's version,
 #                                      and how many lines of its stock files are lasso's edits.
 #                                      --quiet: print only stale clones; exit 1 when any is stale.
-#   herdr-mods-sync share              copy lib/ into every mod that imports from it (mods/<mod>/lib/).
+#   herdr-mods-sync share              copy lib/ into each lasso mod that imports from it (mods/<mod>/lib/).
 #   herdr-mods-sync merge [--to V]     three-way merge the stock changes from the clone's
 #                                      cloned_from version to V (default: the running Herdr)
 #                                      into each stale clone, then bump its cloned_from.
 #
-# A clone is a mods/<name>/ whose mod.json has cloned_from {name, version}. The stock sources
+# It only ever touches lasso's own mods (the ones its git tracks), never yours or Herdr's.
+# A clone is a lasso mod whose mod.json has cloned_from {name, version}. The stock sources
 # come from github.com/herdrdev/herdr-app (defaults/mods/<name>/ at tag v<version>), cached in
 # ~/.cache/lasso/herdr-app. Before merging, the stock files get the renames Herdr's mod.clone
 # makes (mods/<stock>/ asset paths, mod: "<stock>" overlay names), so those don't count as
@@ -37,10 +38,17 @@ herdr_version() {
 
 older() { local v=($1 $2); [[ $1 != $2 && ${${(n)v}[1]} == $1 ]]; }
 
+# lasso's mod folders: the ones its .gitignore lets in. Your own mods are ignored, so they never
+# show here, even when they import ./lib/ or are clones themselves.
+lasso_mods() {
+  git -C $APP ls-files --cached --others --exclude-standard mods | cut -d/ -f2 | sort -u \
+    | while read -r name; do print -r -- $APP/mods/$name; done
+}
+
 # Each clone as "<clone> <stock> <version>", one per line.
 clones() {
   local dir
-  for dir in $APP/mods/*(/N); do
+  for dir in ${(f)"$(lasso_mods)"}; do
     [[ -f $dir/mod.json ]] || continue
     jq -r --arg clone ${dir:t} '.cloned_from | select(.name and .version) | "\($clone) \(.name) \(.version)"' $dir/mod.json 2>/dev/null || true
   done
@@ -91,7 +99,7 @@ edited_lines() {
 # The mods that use lib/: one of their files imports from "./lib/".
 lib_users() {
   local dir files
-  for dir in $APP/mods/*(/N); do
+  for dir in ${(f)"$(lasso_mods)"}; do
     files=($dir/*.js(N))
     (( $#files )) && grep -qF 'from "./lib/' $files && print -r -- $dir
   done
