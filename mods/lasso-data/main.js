@@ -21,6 +21,8 @@ import {
   setBadge,
   run,
   window,
+  notify,
+  appHome,
 } from "herdr";
 import { bin, worktreeRepo, focusedTerminal } from "./lib/shared.js";
 import { refreshPrs } from "./prs.js";
@@ -70,6 +72,21 @@ function updateBadge(last) {
   const text = blocked ? String(blocked) : null;
   if (text !== last) setBadge(text);
   return text;
+}
+
+function notifyStuck(reason) {
+  notify({
+    title: "lasso can't update",
+    body: `${reason[0].toUpperCase()}${reason.slice(1)}. Click to see your changes.`,
+    level: "warning",
+    action: {
+      name: "terminal.open",
+      args: {
+        argv: ["sh", "-c", `git -C "${appHome()}" status; exec "\${SHELL:-zsh}"`],
+        place: "tab",
+      },
+    },
+  });
 }
 
 export default class LassoData extends View {
@@ -151,10 +168,15 @@ export default class LassoData extends View {
       }
     });
 
-    // Auto update (bin/lasso-pull): when Herdr starts, then every hour.
+    // Auto update (bin/lasso-pull): when Herdr starts, then every hour. Exit 3: your edits
+    // stop it, said once per reason, so lasso doesn't go stale without anyone knowing.
     cx.spawn(async (cx) => {
+      let said = null;
       for (;;) {
-        await exec(bin("lasso-pull")).catch(() => null);
+        const result = await exec(bin("lasso-pull")).catch(() => null);
+        const stuck = result?.code === 3 ? result.stdout.trim() : null;
+        if (stuck && stuck !== said) notifyStuck(stuck);
+        said = stuck;
         await cx.sleep(60 * MINUTE);
       }
     });

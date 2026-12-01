@@ -69,3 +69,42 @@ test("lasso-keys adds lasso's free keys and keeps yours", () => {
   assert.match(said, /kept your cmd-k/);
   assert.equal(run("lasso-keys", app).includes("added"), false, "a second run adds nothing");
 });
+
+test("lasso-layout-merge carries the panels you added into lasso's new layout", () => {
+  const dir = mkdtempSync(join(tmpdir(), "lasso-"));
+  const block = (id) => ({ id, type: "block", content: { mod: id } });
+  const base = {
+    id: "root",
+    children: [{ id: "side", children: [block("a"), block("b")] }],
+    floating: [],
+  };
+  const yours = structuredClone(base);
+  yours.children[0].children.splice(1, 0, block("mine"));
+  yours.floating.push(block("float"));
+  const next = structuredClone(base);
+  next.children[0].children.unshift(block("new"));
+  for (const [name, layout] of Object.entries({ base, yours, next }))
+    write(join(dir, `${name}.json`), JSON.stringify(layout));
+  const merge = (theirs) =>
+    execFileSync(
+      join(BIN, "lasso-layout-merge"),
+      [join(dir, "base.json"), join(dir, theirs), join(dir, "next.json")],
+      {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      },
+    );
+
+  const merged = JSON.parse(merge("yours.json"));
+  assert.deepEqual(
+    merged.children[0].children.map((node) => node.id),
+    ["new", "a", "mine", "b"],
+  );
+  assert.deepEqual(
+    merged.floating.map((node) => node.id),
+    ["float"],
+  );
+
+  write(join(dir, "edited.json"), JSON.stringify({ ...yours, background: "mine" }));
+  assert.throws(() => merge("edited.json"), "an edit beyond added panels is for a person");
+});

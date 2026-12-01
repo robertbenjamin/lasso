@@ -1,0 +1,33 @@
+#!/bin/zsh
+# lasso-layout-merge <base> <yours> <new>: lasso's new layout with the panels you added on top.
+# Herdr writes a mod you add into the layout that shows, so lasso's layout file gets your
+# panels. <base> is lasso's version you had, <yours> the file now, <new> lasso's update. Each
+# panel (a node with an id) in yours but not in base goes into new, under the same parent and
+# right after the panel it followed. Prints the merged layout. Exits 1, saying why on stderr, when you changed
+# more than added panels, or a panel's parent is gone in the update: then a person decides.
+emulate -L zsh
+setopt err_exit pipe_fail
+source ${0:A:h}/lib.zsh
+(( $# == 3 )) || usage_error "give the base, your and the new layout"
+jq -n --slurpfile base $1 --slurpfile yours $2 --slurpfile new $3 '
+  $base[0] as $base | $yours[0] as $yours
+  | def nodes: [paths(objects and has("id")) as $p | {id: getpath($p).id, path: $p}];
+    ($base | nodes | map(.id)) as $known
+  | [$yours | nodes[] | select(.id as $id | $known | index($id) | not)] as $added
+  # Only the outermost added panels: a panel inside one you added comes along with it.
+  | [$added[] | .path as $p
+      | select(any($added[]; .path as $q | ($q | length) < ($p | length) and $p[:($q | length)] == $q) | not)] as $mine
+  | if ($yours | delpaths([$mine[].path])) != $base then error("you changed more than added panels") else . end
+  | reduce $mine[] as $panel ($new[0];
+      . as $layout
+      | ($yours | getpath($panel.path[:-2]).id) as $parent
+      | ([$layout | ([], paths(objects and has("id"))) as $p | select($layout | getpath($p).id == $parent) | $p] | first) as $at
+      | if $at == null then error("the parent of \($panel.id) is gone") else . end
+      | ($at + [$panel.path[-2]]) as $list
+      | (getpath($list) // []) as $now
+      # Right after the panel it followed in yours; first when it was first.
+      | $panel.path[-1] as $was
+      | (if $was == 0 then 0
+         else (($now | map(.id) | index($yours | getpath($panel.path[:-1])[$was - 1].id)) // ($was - 1)) + 1
+         end) as $i
+      | setpath($list; $now[:$i] + [$yours | getpath($panel.path)] + $now[$i:]))' || exit 1

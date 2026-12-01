@@ -1,7 +1,10 @@
 #!/bin/zsh
-# lasso-pull: updates lasso (`git pull --ff-only`, then lasso-update). The lasso-data mod runs
-# it when Herdr starts and every hour; Herdr picks up the changes live. A pull that can't
-# fast-forward changes nothing. "autoUpdate": false in lasso.json turns it off.
+# lasso-pull: updates lasso (a fast-forward to its upstream, then lasso-update). The lasso-data
+# mod runs it when Herdr starts and every hour; Herdr picks up the changes live.
+# Your edits to lasso's files stay yours. Panels Herdr wrote into a lasso layout (a mod you
+# added) are carried into lasso's new layout (lasso-layout-merge). Any other edit to a file the
+# update changes stops the update with nothing changed: then it prints why and exits 3, and
+# lasso-data shows it. "autoUpdate": false in lasso.json turns it off.
 # Logs to ~/.herdr/lasso-pull.log.
 emulate -L zsh
 source ${0:A:h}/lib.zsh
@@ -14,7 +17,42 @@ LOCK=$APP/.lasso-pull.lock
 : >> $LOCK
 zsystem flock -t 0 $LOCK 2>/dev/null || exit 0
 
+git_() { git -C $APP "$@"; }
+
+# Returns 3, with the reason in $stuck, when your edits stop the update. Else git's status.
+stuck=
+update() {
+  git_ fetch -q || return
+  [[ $(git_ rev-parse HEAD) == $(git_ rev-parse @{u}) ]] && return 0
+  local f blocked=() changed=(${(f)"$(git_ diff --name-only HEAD @{u})"}) yours=(${(f)"$(git_ diff --name-only)"})
+  typeset -A merged kept
+  for f in ${yours:*changed}; do
+    if [[ $f == layouts/*.json ]] &&
+      merged[$f]=$(lasso-layout-merge =(git_ show HEAD:$f) $APP/$f =(git_ show @{u}:$f)); then
+      continue
+    fi
+    blocked+=($f)
+  done
+  if (( $#blocked )); then
+    stuck="you changed ${(j:, :)blocked}, which the update changes too"
+    return 3
+  fi
+  for f in ${(k)merged}; do kept[$f]=$(<$APP/$f); git_ checkout -q -- $f; done
+  if ! git_ merge -q --ff-only @{u}; then
+    for f in ${(k)kept}; do print -r -- $kept[$f] > $APP/$f; done
+    return 1
+  fi
+  for f in ${(k)merged}; do print -r -- $merged[$f] > $APP/$f; done
+}
+
+log=$(mktemp)
+update >>$log 2>&1
+code=$?
+[[ -z $stuck ]] || print -r -- "lasso can't update: $stuck" >> $log
 # lasso-update here too, not only from the hook: a migration that failed (Herdr was busy)
 # retries every hour, not only on the next pull that brings changes.
-out=$(git -C $APP pull -q --ff-only 2>&1; lasso-update 2>&1)
-[[ -z $out ]] || print -r -- "$(date '+%F %T') $out" >> ~/.herdr/lasso-pull.log
+lasso-update >>$log 2>&1
+[[ -s $log ]] && print -r -- "$(date '+%F %T') $(<$log)" >> ~/.herdr/lasso-pull.log
+rm -f $log
+[[ -z $stuck ]] || { print -r -- $stuck; exit 3; }
+exit $code

@@ -36,7 +36,8 @@ again. It never replaces your own mods, scripts, shortcuts or settings without a
 quit Herdr, then run `~/.config/herdr-app/bin/lasso-uninstall`.
 Then switch to Herdr: a two-minute tour opens by itself.
 
-**Updates** are automatic: Herdr pulls lasso when it starts and every hour.
+**Updates** are automatic: Herdr pulls lasso when it starts and every hour. Panels you add to
+lasso's layout stay. When your own edit to a lasso file blocks an update, Herdr tells you.
 
 ### 🔌 Connect Linear and Slack
 
