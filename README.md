@@ -40,10 +40,10 @@ Then **restart Herdr**: a two-minute tour opens by itself.
 
 Run `herdr-extras` to see what is on. [`SETUP.md`](SETUP.md#3-optional-extras) has the steps.
 
-| Extra     | What it adds                                        | How                                                                                               |
-| --------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| 🎫 Linear | Tickets in the Context panel and the Inbox          | Create a personal API key in Linear, copy it, run `pbpaste \| herdr-extras linear`                |
-| 💬 Slack  | Linked Slack threads in the Inbox and Context panel | claude.ai → Customize → Connectors → Slack → Connect. No connector? A token: `herdr-extras slack` |
+| Extra     | What it adds                                        | How                                                                                                                           |
+| --------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| 🎫 Linear | Tickets in the Context panel and the Inbox          | Create a personal API key in Linear, copy it, run `pbpaste \| herdr-extras linear`                                            |
+| 💬 Slack  | Linked Slack threads in the Inbox and Context panel | [Connect Slack](https://claude.ai/new#customize/connectors?q=slack) in claude.ai. No connector? A token: `herdr-extras slack` |
 
 ---
 

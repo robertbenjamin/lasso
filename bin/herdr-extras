@@ -43,7 +43,7 @@ status() {
   elif connector_ok; then print "✓ Slack: Claude's Slack connector is connected"
   else
     print "✗ Slack: not connected, so the Inbox and Context panel can't read linked Slack threads."
-    print "  Connect: claude.ai → Customize → Connectors → Slack → Connect (Team and Enterprise plans;"
+    print "  Connect: open https://claude.ai/new#customize/connectors?q=slack, click Connect (Team and Enterprise plans;"
     print "  your admin may need to allow it first). Or save a Slack token instead: herdr-extras slack"
   fi
 }

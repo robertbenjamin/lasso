@@ -61,7 +61,7 @@ never searches Slack or reads a channel.
 **Best: Claude's Slack connector.** A connector links an app to their Claude account, once, like
 "Sign in with Slack". Claude Code then uses it too. It is on claude.ai Team and Enterprise plans.
 
-1. Open `https://claude.ai/settings/connectors` in their browser (in the app: **Customize → Connectors**).
+1. Open `https://claude.ai/new#customize/connectors?q=slack` in their browser.
 2. Tell them: "Find **Slack** and click **Connect**, then allow access in the Slack window.
    When the button says **Disconnect**, it worked."
 3. No Slack in the list: their plan has no Slack connector, or their admin has not turned it on.
