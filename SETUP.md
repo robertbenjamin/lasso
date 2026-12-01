@@ -1,0 +1,82 @@
+# Set up lasso (for an AI agent)
+
+You are an AI agent setting up lasso for the person you work with. Go through the steps in
+order. Each step has a check: run it, and move on only when it passes. Say in one line what you
+are doing at each step, and keep the person's work safe.
+
+**Rules:**
+
+- **The person signs in and clicks Connect themselves.** Open the page and say exactly what to
+  click. Never sign in, approve access or create a key for them, even with browser or computer use.
+- **Never see a key.** Have them copy the key, then run `pbpaste | herdr-extras <name>`. It
+  checks the key, saves it and never prints it. Never ask them to paste a key into the chat,
+  and never `cat` a key file.
+- **Ask before you install anything** with Homebrew or a download.
+
+## 1. The basics
+
+| Need                         | Check                                                  | When it fails                                                                                              |
+| ---------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| macOS with Homebrew          | `brew --version`                                       | Send them to [brew.sh](https://brew.sh). It needs their password, so they run it themselves.               |
+| Herdr 0.1.18 or later        | `herdr-app --version`                                  | Install it from [herdr-app](https://github.com/herdrdev/herdr-app) by its README.                          |
+| Herdr was started once       | `test -d ~/.config/herdr-app`                          | Ask them to open Herdr once, then check again.                                                             |
+| GitHub CLI, logged in        | `gh auth status`                                       | `brew install gh`, then they run `gh auth login` in a terminal (it opens the browser).                     |
+| Claude Code, claude.ai login | `claude auth status` shows `"authMethod": "claude.ai"` | They run `claude` and log in with claude.ai. An API key works, but then the Slack connector does not load. |
+
+## 2. Install
+
+1. Ask which folder holds their repos. Suggest one that exists: `~/code`, `~/src`, `~/dev`,
+   `~/Developer` or `~/Projects`.
+2. Run:
+
+   ```sh
+   gh repo clone robertbenjamin/lasso /tmp/lasso && /tmp/lasso/install.sh --yes --work-root <folder>
+   ```
+
+   It backs up their Herdr setup first and is safe to run again. Pass on every line under
+   **To do:** at its end.
+
+**Check:** `herdr-conf workRoot` prints the folder, and `command -v herdr-child` finds it.
+
+## 3. Optional extras
+
+Run `herdr-extras`. It says what is on and what is off.
+
+### Linear (tickets in the Context panel)
+
+Only when they use Linear. Ask first.
+
+1. Open `https://linear.app/settings/account/security` in their browser.
+2. Tell them: "Under **Personal API keys**, click **New API key**, give it a name such as
+   `lasso`, create it and copy it. Tell me when it is copied."
+3. Run `pbpaste | herdr-extras linear`.
+
+**Check:** `herdr-extras` shows `✓ Linear`.
+
+### Slack (linked threads in the Inbox and the Context panel)
+
+Only when they use Slack. Ask first. lasso reads a Slack thread only when a prompt links it. It
+never searches Slack or reads a channel.
+
+**Best: Claude's Slack connector.** A connector links an app to their Claude account, once, like
+"Sign in with Slack". Claude Code then uses it too. It is on claude.ai Team and Enterprise plans.
+
+1. Open `https://claude.ai/settings/connectors` in their browser (in the app: **Customize → Connectors**).
+2. Tell them: "Find **Slack** and click **Connect**, then allow access in the Slack window.
+   When the button says **Disconnect**, it worked."
+3. No Slack in the list: their plan has no Slack connector, or their admin has not turned it on.
+   An admin turns it on in **Organization settings → Connectors**, and a Slack admin may need to
+   add the Claude app in Slack first. Offer the token below instead.
+
+**Check:** `herdr-extras` shows `✓ Slack`. It reads `claude mcp list`, which takes a few seconds.
+
+**Or: a Slack token.** Only when the connector is not possible. It needs a Slack app with a user
+token that has `channels:history` (and `groups:history` for private channels), which many company
+workspaces don't allow. They copy the token, then run `pbpaste | herdr-extras slack`.
+
+## 4. Finish
+
+Tell them to quit and reopen Herdr. A two-minute tour opens by itself. Then: press **⌘⇧N**,
+paste a ticket, a PR link or a note, and an agent starts on it.
+
+**Check:** `herdr-app status` shows `"errors": []`.

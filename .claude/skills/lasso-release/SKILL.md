@@ -81,6 +81,6 @@ The Work page (⌘K) shows the one agent that needs you most, with a short summa
 
 - Merge commits that tweak the same thing into one line (ten commits on a pill's color: one line).
 - Drop commits that only undo or redo something inside this release, and commits that change
-  only README.md or CLAUDE.md (docs for contributors, not for users).
+  only README.md, CONTRIBUTING.md or CLAUDE.md (docs for contributors, not for users).
 - Short, plain English, no em-dashes, no internal names a user never sees (`lasso-data`, `herdr-conf`), no ticket IDs.
 - Never name people, companies or private repos: the repo is public.

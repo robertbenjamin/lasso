@@ -38,9 +38,9 @@ lasso sits on top of Herdr. Keep it separate from Herdr's own code:
   Herdr's own names and stay.
 
 **Breaking changes:** a change that breaks an existing install (a rename, a moved setting)
-ships a migration in `migrations/` in the same commit. See README.md, "Changing lasso".
+ships a migration in `migrations/` in the same commit. See CONTRIBUTING.md.
 
-After a change, run the checks in README.md, "Test".
+After a change, run the checks in CONTRIBUTING.md, "Test".
 
 **Committing:**
 
