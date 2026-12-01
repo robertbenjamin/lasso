@@ -3,7 +3,8 @@
 # mod runs it when Herdr starts and every hour; Herdr picks up the changes live.
 # Your edits to lasso's files stay yours. Panels Herdr wrote into a lasso layout (a mod you
 # added) are carried into lasso's new layout (lasso-layout-merge). Any other edit to a file the
-# update changes stops the update with nothing changed: then it prints why and exits 3, and
+# update changes, or a file of yours where the update adds one (your own mods/notes when lasso
+# ships a notes mod), stops the update with nothing changed: then it prints why and exits 3, and
 # lasso-data shows it. "autoUpdate": false in lasso.json turns it off.
 # Logs to ~/.herdr/lasso-pull.log.
 emulate -L zsh
@@ -25,6 +26,7 @@ update() {
   git_ fetch -q || return
   [[ $(git_ rev-parse HEAD) == $(git_ rev-parse @{u}) ]] && return 0
   local f blocked=() changed=(${(f)"$(git_ diff --name-only HEAD @{u})"}) yours=(${(f)"$(git_ diff --name-only)"})
+  local added=(${(f)"$(git_ diff --name-only --diff-filter=A HEAD @{u})"})
   typeset -A merged kept
   for f in ${yours:*changed}; do
     if [[ $f == layouts/*.json ]] &&
@@ -33,12 +35,15 @@ update() {
     fi
     blocked+=($f)
   done
+  # git ignores your own files (lasso's .gitignore lets in only its own), and a merge
+  # overwrites ignored files without asking.
+  for f in $added; do [[ -e $APP/$f ]] && blocked+=($f); done
   if (( $#blocked )); then
-    stuck="you changed ${(j:, :)blocked}, which the update changes too"
+    stuck="your own ${(j:, :)blocked} clash with the update"
     return 3
   fi
   for f in ${(k)merged}; do kept[$f]=$(<$APP/$f); git_ checkout -q -- $f; done
-  if ! git_ merge -q --ff-only @{u}; then
+  if ! git_ merge -q --ff-only --no-overwrite-ignore @{u}; then
     for f in ${(k)kept}; do print -r -- $kept[$f] > $APP/$f; done
     return 1
   fi

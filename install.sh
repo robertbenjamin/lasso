@@ -84,19 +84,16 @@ if gh auth status >/dev/null 2>&1; then ok "gh is logged in"
 else warn "gh is not logged in: PRs stay empty until you run ${B}gh auth login${N}"; fi
 
 # What lasso would replace of yours, listed and replaced only when you say so: any file lasso
-# ships that differs from yours (a config folder lasso already lives in holds lasso's own), and
-# the links it makes in your home. `outside` keeps the ones in your home for the backup.
+# ships that differs from yours, and the links it makes in your home. `outside` keeps the ones in your home for the backup.
 outside=()
 check_clashes() {
   local clashes=() f parts link links=(~/.claude/rules/herdr-agents.md)
-  if [[ ! -e $APP/.git ]]; then
-    for f in ${(f)"$(git -C $SRC ls-files)"}; do
-      [[ -e $APP/$f ]] && ! cmp -s $SRC/$f $APP/$f || continue
-      parts=(${(s:/:)f})
-      clashes+=(${(j:/:)parts[1,2]})  # mods/inbox, not each of its files
-    done
-    clashes=(${(u)clashes})
-  fi
+  for f in ${(f)"$(git -C $SRC ls-files)"}; do
+    [[ -e $APP/$f ]] && ! cmp -s $SRC/$f $APP/$f || continue
+    parts=(${(s:/:)f})
+    clashes+=(${(j:/:)parts[1,2]})  # mods/inbox, not each of its files
+  done
+  clashes=(${(u)clashes})
   for f in $SRC/bin/herdr-*(N:t); do links+=(~/.local/bin/$f); done
   for link in $links; do
     [[ -e $link && ${link:A} != ${APP:A}/* ]] && { clashes+=("$(home $link)"); outside+=(${link#$HOME/}); }
@@ -114,18 +111,23 @@ if [[ $SRC != ${APP:A} ]]; then
   if [[ -e $APP/.git && $(git -C $APP remote get-url origin 2>/dev/null) != $(git -C $SRC remote get-url origin) ]]; then
     fail "$(home $APP) is its own git repo, not lasso's. Move its .git away, then run install.sh again"; exit 1
   fi
-  check_clashes
-  # Paths from your home, so one restore puts back the config folder and what lasso replaced
-  # outside it. bin/lasso-uninstall restores the first one: your setup from before lasso.
-  backup=${APP}.pre-lasso-$(date +%Y%m%d-%H%M%S).tgz
-  tar -czf $backup --exclude herdr-app.sock -C ~ ${APP#$HOME/} $outside
-  [[ -e $APP/.lasso-backup ]] || print -r -- $backup > $APP/.lasso-backup
-  ok "backed up your Herdr setup to $(home $backup)"
-  git -C $SRC ls-files | while read -r f; do
-    mkdir -p $APP/${f:h} && cp -p $SRC/$f $APP/$f
-  done
-  ok "mods, layout and scripts"
-  if [[ ! -e $APP/.git ]]; then
+  if [[ -e $APP/.git ]]; then
+    # Installed already (setup run again from a new clone): update it, never copy over your
+    # edits or your backup from before lasso.
+    if $APP/bin/lasso-pull; then ok "lasso was installed already: updated it"
+    else warn "lasso was installed already, and did not update: see ~/.herdr/lasso-pull.log"; fi
+  else
+    check_clashes
+    # Paths from your home, so one restore puts back the config folder and what lasso replaced
+    # outside it. -H: a config folder that links into your dotfiles is backed up, not the link.
+    backup=${APP}.pre-lasso-$(date +%Y%m%d-%H%M%S).tgz
+    tar -czHf $backup --exclude herdr-app.sock -C ~ ${APP#$HOME/} $outside
+    print -r -- $backup > $APP/.lasso-backup
+    ok "backed up your Herdr setup to $(home $backup)"
+    git -C $SRC ls-files | while read -r f; do
+      mkdir -p $APP/${f:h} && cp -p $SRC/$f $APP/$f
+    done
+    ok "mods, layout and scripts"
     mv $SRC/.git $APP/.git
     ok "moved .git here: ${B}git -C $(home $APP) pull${N} updates lasso"
   fi
