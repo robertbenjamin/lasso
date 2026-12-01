@@ -22,6 +22,7 @@ The repo is `~/.config/herdr-app` itself. Its `.gitignore` lets in only lasso's 
 | `bin/lib.zsh`        | What the zsh scripts share: the PATH, `--help` and helpers such as `repo_dir`.                                             |
 | `herdr-agents.md`    | The agent rules: how to start child agents and worktrees.                                                                  |
 | `agent-status.md`    | The status block every agent lasso starts ends its turn with. The Work inbox reads it.                                     |
+| `lasso-keys.json`    | lasso's shortcuts. `bin/lasso-keys` adds them to your `keys.json`, and a key you use stays yours.                          |
 | `layouts/lasso.json` | The layout.                                                                                                                |
 
 ## Changing lasso

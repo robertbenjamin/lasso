@@ -15,13 +15,13 @@ are doing at each step, and keep the person's work safe.
 
 ## 1. The basics
 
-| Need                         | Check                                                  | When it fails                                                                                              |
-| ---------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| macOS with Homebrew          | `brew --version`                                       | Send them to [brew.sh](https://brew.sh). It needs their password, so they run it themselves.               |
-| Herdr 0.1.18 or later        | `herdr-app --version`                                  | Install it from [herdr-app](https://github.com/herdrdev/herdr-app) by its README.                          |
-| Herdr was started once       | `test -d ~/.config/herdr-app`                          | Ask them to open Herdr once, then check again.                                                             |
-| GitHub CLI, logged in        | `gh auth status`                                       | `brew install gh`, then they run `gh auth login` in a terminal (it opens the browser).                     |
-| Claude Code, claude.ai login | `claude auth status` shows `"authMethod": "claude.ai"` | They run `claude` and log in with claude.ai. An API key works, but then the Slack connector does not load. |
+| Need                         | Check                                                  | When it fails                                                                                                                             |
+| ---------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| macOS with Homebrew          | `brew --version`                                       | Send them to [brew.sh](https://brew.sh). It needs their password, so they run it themselves.                                              |
+| Herdr 0.1.18 or later        | `herdr-app --version`                                  | Apple Silicon: `brew install --cask herdr-app`. Otherwise the installer in the [herdr-app README](https://github.com/herdrdev/herdr-app). |
+| Herdr was started once       | `test -d ~/.config/herdr-app`                          | Ask them to open Herdr once, then check again.                                                                                            |
+| GitHub CLI, logged in        | `gh auth status`                                       | `brew install gh`, then they run `gh auth login` in a terminal (it opens the browser).                                                    |
+| Claude Code, claude.ai login | `claude auth status` shows `"authMethod": "claude.ai"` | They run `claude` and log in with claude.ai. An API key works, but then the Slack connector does not load.                                |
 
 ## 2. Install
 

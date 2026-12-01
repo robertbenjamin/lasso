@@ -2,7 +2,8 @@
 # lasso-update: runs each migrations/<name>.zsh not run here yet and records it in .migrated
 # (not committed). The git hooks, lasso-pull and install.sh run it. A migration exits 0 when
 # done, anything else to retry next time. It also points lasso's hooks at .githooks, and
-# copies lib/ as the hooks would have, when they point anywhere else.
+# copies lib/ as the hooks would have, when they point anywhere else, and adds new lasso
+# shortcuts to your keys.json (lasso-keys).
 emulate -L zsh
 setopt null_glob
 source ${0:A:h}/lib.zsh
@@ -20,3 +21,5 @@ for m in $APP/migrations/*.zsh; do
   if zsh $m; then print -r -- ${m:t} >> $done_file
   else print -u2 "lasso-update: ${m:t} did not finish, it runs again on the next pull"; fi
 done
+# New lasso shortcuts into your keys.json. Quiet: install.sh shows what it did.
+lasso-keys >/dev/null || print -u2 "lasso-update: lasso-keys failed, it runs again on the next pull"

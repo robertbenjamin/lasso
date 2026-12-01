@@ -31,7 +31,8 @@ once), Claude Code logged in with claude.ai, and the GitHub CLI logged in (`gh a
 gh repo clone robertbenjamin/lasso /tmp/lasso && /tmp/lasso/install.sh
 ```
 
-It asks for the folder that holds your repos, backs up your Herdr setup and is safe to run again.
+It asks for the folder that holds your repos, backs up your Herdr setup first and is safe to run
+again. It never replaces your own mods, scripts, shortcuts or settings without asking.
 Then **restart Herdr**: a two-minute tour opens by itself.
 
 **Updates** are automatic: Herdr pulls lasso when it starts and every hour.

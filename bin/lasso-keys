@@ -1,0 +1,31 @@
+#!/bin/zsh
+# lasso-keys: adds lasso's shortcuts (lasso-keys.json) to your keys.json, the way Herdr adds a
+# mod's keys: new sections and keys go in, and a key you already use for something else stays
+# yours. Prints each key it added and each one it left to you. lasso-update runs it after every
+# pull, so new lasso shortcuts arrive by themselves.
+# shortcut: a lasso key you delete comes back on the next run; bind it to "" to keep it unused.
+emulate -L zsh
+setopt err_exit pipe_fail
+source ${0:A:h}/lib.zsh
+APP=${HERDR_APP_HOME:-${LASSO_BIN:h}}
+keys=$APP/keys.json
+[[ -f $keys ]] || { print "no keys.json yet: start Herdr once"; exit 0; }
+# Each lasso key with the action you give it now, if any. A layout's keys win over global ones
+# there, so a global key of yours counts as yours.
+def='def lasso: . as $mine | $lasso[0] | to_entries[] | .key as $section | .value | to_entries[]
+  | {$section, key, action: .value, theirs: ($mine[$section][.key]
+      // (if $section | startswith("layout:") then $mine.global[.key] else null end))};'
+report=$(jq -r --slurpfile lasso $APP/lasso-keys.json "$def"'
+  lasso | if .theirs == null then "added\t\(.key)\t\(.action)\t"
+    elif .theirs != .action then "taken\t\(.key)\t\(.action)\t\(.theirs)"
+    else empty end' $keys)
+[[ -n $report ]] || exit 0
+if [[ $report == *added* ]]; then
+  merged=$(jq --slurpfile lasso $APP/lasso-keys.json "$def"'
+    reduce (lasso | select(.theirs == null)) as $k (.; setpath([$k.section, $k.key]; $k.action))' $keys)
+  print -r -- $merged > $keys
+fi
+print -r -- $report | while IFS=$'\t' read -r kind key action theirs; do
+  if [[ $kind == added ]]; then print "added $key: $action"
+  else print "kept your $key ($theirs): give $action another key in keys.json"; fi
+done

@@ -1,12 +1,13 @@
 #!/bin/zsh
 # install.sh [--work-root DIR] [--yes]: puts lasso into Herdr's config folder (~/.config/herdr-app)
 # and links the helper scripts into ~/.local/bin. Run it from a clone of this repo, after you
-# start Herdr once. Safe to run again. Your own keys.json and settings.json are kept as
-# <name>.bak when they differ. It also:
+# start Herdr once. Safe to run again. It backs up your Herdr setup first, and never replaces
+# your own mods, scripts, keys or settings without asking. It also:
 #   - moves the clone's .git into the config folder (when it has none), so `git pull` updates lasso
 #   - writes lasso.json with workRoot DIR (when there is no lasso.json yet). Without
 #     --work-root it asks, and suggests a folder it finds (~/code, ~/src, ...)
 #   - links herdr-agents.md into ~/.claude/rules/, so Claude Code loads it in every session
+#   - adds lasso's shortcuts to your keys.json (lasso-keys); a key you already use stays yours
 #   - installs the lasso-jump Claude Code plugin
 #   - shows the optional extras (herdr-extras) and asks for a Linear key or Slack token
 # --yes: ask nothing, take the defaults.
@@ -42,7 +43,7 @@ print "${N}${D}  many Claude Code agents, one Herdr window${N}"
 step "Checking what lasso needs"
 # tool, what it is for, how to get it. herdr-app and hc come with Herdr.
 need=(
-  herdr-app 'the Herdr app'                  'download Herdr, then start it once'
+  herdr-app 'the Herdr app'                  'brew install --cask herdr-app, or https://github.com/herdrdev/herdr-app'
   hc        'Herdr terminals'                'comes with Herdr'
   claude    'Claude Code'                    'curl -fsSL https://claude.ai/install.sh | bash'
   gh        'GitHub CLI (PRs)'               'brew install gh'
@@ -55,11 +56,17 @@ for c what fix in $need; do
   if command -v $c >/dev/null; then ok "${(r:10:)c}${D}$what${N}"
   else fail "${(r:10:)c}${D}$what. Get it: ${N}$fix"; missing+=($c); fi
 done
-brew_tools=(gh jq)
-brewable=(${missing:*brew_tools})
+# What Homebrew can install for you.
+typeset -A brew_args=(herdr-app '--cask herdr-app' gh gh jq jq)
+brew_names=(${(k)brew_args})
+brewable=(${missing:*brew_names})
 if (( $#brewable )) && command -v brew >/dev/null && [[ -n $ask ]] \
     && read -q "?  Install $brewable with Homebrew now? [y/N] "; then
-  print; brew install $brewable && missing=(${missing:|brewable})
+  print
+  for c in $brewable; do brew install ${=brew_args[$c]} || true; done
+  still=()
+  for c in $missing; do command -v $c >/dev/null || still+=($c); done
+  missing=($still)
 fi
 if (( $#missing )); then
   print "\n${R}Install ${B}$missing${N}${R}, then run install.sh again.${N}"; exit 1
@@ -76,24 +83,42 @@ fi
 if gh auth status >/dev/null 2>&1; then ok "gh is logged in"
 else warn "gh is not logged in: PRs stay empty until you run ${B}gh auth login${N}"; fi
 
+# Your own mods, layout or scripts with a lasso name: listed, and replaced only when you say so.
+# A config folder lasso already lives in (its .git) holds lasso's own, so only its scripts count.
+check_clashes() {
+  local clashes=() name link
+  if [[ ! -e $APP/.git ]]; then
+    for name in ${(u)${(f)"$(git -C $SRC ls-files mods | cut -d/ -f2)"}}; do
+      [[ -e $APP/mods/$name ]] && clashes+=("mods/$name")
+    done
+    [[ -e $APP/layouts/lasso.json ]] && clashes+=(layouts/lasso.json)
+  fi
+  for name in $SRC/bin/herdr-*(:t); do
+    link=~/.local/bin/$name
+    [[ -e $link && ${link:A} != ${APP:A}/bin/$name ]] && clashes+=("~/.local/bin/$name")
+  done
+  (( $#clashes )) || return 0
+  fail "lasso would replace these of yours: ${B}$clashes${N}"
+  if [[ -n $ask ]] && read -q "?  Replace them? Your Herdr setup is backed up first [y/N] "; then print; return 0; fi
+  print "\n${R}Rename or move them, then run install.sh again${N}${R} (in a terminal, it asks to replace them).${N}"
+  exit 1
+}
+
 step "Copying lasso into $(home $APP)"
 if [[ $SRC != ${APP:A} ]]; then
   # A config folder that is the person's own repo (dotfiles): lasso's files and hooks would mix into it.
   if [[ -e $APP/.git && $(git -C $APP remote get-url origin 2>/dev/null) != $(git -C $SRC remote get-url origin) ]]; then
     fail "$(home $APP) is its own git repo, not lasso's. Move its .git away, then run install.sh again"; exit 1
   fi
+  check_clashes
   backup=${APP}.pre-lasso-$(date +%Y%m%d-%H%M%S).tgz
   tar -czf $backup --exclude herdr-app.sock -C ${APP:h} ${APP:t}
   ok "backed up your Herdr setup to $(home $backup)"
   notes+=("undo lasso: ${B}rm -rf $(home $APP) && tar -xzf $(home $backup) -C $(home ${APP:h})${N}")
   git -C $SRC ls-files | while read -r f; do
-    if [[ -f $APP/$f && $f == (keys|settings).json ]] && ! cmp -s $SRC/$f $APP/$f; then
-      cp $APP/$f $APP/$f.bak
-      ok "kept your $f as $f.bak"
-    fi
     mkdir -p $APP/${f:h} && cp -p $SRC/$f $APP/$f
   done
-  ok "mods, layout, keys and scripts"
+  ok "mods, layout and scripts"
   if [[ ! -e $APP/.git ]]; then
     mv $SRC/.git $APP/.git
     ok "moved .git here: ${B}git -C $(home $APP) pull${N} updates lasso"
@@ -134,6 +159,10 @@ $APP/bin/herdr-mods-sync share >/dev/null
 # .githooks re-copies lib/ after a pull or checkout.
 git -C $APP config --local core.hooksPath .githooks
 ok "shared helpers copied into each mod"
+# Before lasso-update, which adds the same keys quietly.
+$APP/bin/lasso-keys | while read -r line; do
+  [[ $line == added* ]] && ok "shortcut $line" || warn $line
+done
 $APP/bin/lasso-update || true
 mkdir -p ~/.local/bin ~/.claude/rules
 for f in $APP/bin/herdr-*; do ln -sf $f ~/.local/bin/; done

@@ -48,7 +48,7 @@ export default class Tour extends View {
     if (!role) return offer(cx);
     role.init(this, cx);
     if (!role.advance) return;
-    // `tour.next` (⌘⇧. in keys.json) does what the shown button does: Start, Next or Done.
+    // `tour.next` (⌘⇧. in lasso-keys.json) does what the shown button does: Start, Next or Done.
     cx.spawn(async (cx) => {
       for (;;) {
         const command = await nextCommand();
