@@ -2,8 +2,10 @@
 # lasso-uninstall: puts back your Herdr setup from before lasso, from the backup install.sh made
 # (the config folder, and the files lasso replaced in your home), and removes what lasso added
 # outside it: the herdr-* links, the agent rules link and the lasso-jump Claude Code plugin.
-# lasso's folder is kept as ~/.config/herdr-app.lasso-<time>, so nothing is lost. Quit Herdr
-# first: it saves its state as it quits, which would write lasso back over the restore.
+# lasso's folder is kept as ~/.config/herdr-app.lasso-<time>, so nothing is lost. Herdr saves
+# its state as it quits, which would write lasso back over the restore: so in a terminal it
+# quits Herdr first and opens it again after. Herdr's palette runs it in a tab ("Undo lasso"):
+# Herdr's terminals keep running while the app is closed.
 emulate -L zsh
 setopt err_exit pipe_fail
 source ${0:A:h}/lib.zsh
@@ -12,10 +14,19 @@ APP=${LASSO_BIN:h}
 # The first backup is your setup from before lasso. Older installs didn't record it.
 backup=$(cat $APP/.lasso-backup 2>/dev/null) || backup=(${APP}.pre-lasso-*.tgz(N[1]))
 [[ -f $backup ]] || { print -u2 "lasso-uninstall: no backup from before lasso found"; exit 1; }
-herdr-app status >/dev/null 2>&1 && { print -u2 "lasso-uninstall: quit Herdr first (⌘Q), then run this again"; exit 1; }
+running=
+herdr-app status >/dev/null 2>&1 && running=1
 if [[ -t 0 ]]; then
+  [[ -z $running ]] || print "Herdr quits now, your setup from before lasso comes back, and Herdr opens again."
   read -q "?Restore ${backup/#$HOME/~} and remove lasso? [y/N] " || { print; exit 1; }
   print
+elif [[ -n $running ]]; then
+  print -u2 "lasso-uninstall: quit Herdr first (⌘Q), then run this again"; exit 1
+fi
+if [[ -n $running ]]; then
+  herdr-app do app.quit >/dev/null 2>&1 || true
+  for _ in {1..60}; do herdr-app status >/dev/null 2>&1 || break; sleep 1; done
+  herdr-app status >/dev/null 2>&1 && { print -u2 "lasso-uninstall: Herdr did not quit: quit it (⌘Q), then run this again"; exit 1; }
 fi
 
 for link in ~/.local/bin/herdr-*(@N) ~/.claude/rules/herdr-agents.md(@N); do
@@ -31,3 +42,4 @@ first=$(tar -tzf $backup | head -1) || true
 if [[ $first == ${APP:t}/* ]]; then tar -xzf $backup -C ${APP:h}
 else tar -xzf $backup -C ~; fi
 print "✓ Your Herdr setup from before lasso is back. lasso's folder is kept in ${kept/#$HOME/~}."
+[[ -z $running ]] || open -a Herdr

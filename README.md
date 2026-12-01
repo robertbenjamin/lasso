@@ -32,8 +32,8 @@ gh repo clone robertbenjamin/lasso /tmp/lasso && /tmp/lasso/install.sh
 ```
 
 It asks for the folder that holds your repos, backs up your Herdr setup first and is safe to run
-again. It never replaces your own mods, scripts, shortcuts or settings without asking. **Undo:**
-quit Herdr, then run `~/.config/herdr-app/bin/lasso-uninstall`.
+again. It never replaces your own mods, scripts, shortcuts or settings without asking. **Undo:** in Herdr, ⌘⇧P then **Undo lasso**.
+It quits Herdr, puts back your setup from before lasso and opens Herdr again.
 Then switch to Herdr: a two-minute tour opens by itself.
 
 **Updates** are automatic: Herdr pulls lasso when it starts and every hour. Panels you add to

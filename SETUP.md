@@ -42,8 +42,8 @@ are doing at each step, and keep the person's work safe.
    under **To do:** at its end.
 
 3. Tell them the safety net in two lines, from the installer's **Undo any time** lines: where
-   the backup is, and that `~/.config/herdr-app/bin/lasso-uninstall` (with Herdr quit) puts
-   their setup from before lasso back. No such lines: lasso was installed before backups
+   the backup is, and that **⌘⇧P → Undo lasso** in Herdr puts their setup from before lasso
+   back. No such lines: lasso was installed before backups
    existed, so say there is no backup to go back to.
 
 **Check:** `herdr-conf workRoot` prints the folder, and `command -v herdr-child` finds it.

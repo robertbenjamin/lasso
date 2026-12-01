@@ -248,7 +248,7 @@ fi
 print "\n${G}${B}✓ lasso is installed.${N}"
 # The safety net, every run: where the backup is and how to go back.
 if [[ -f $APP/.lasso-backup ]]; then
-  print "\n${B}Undo any time:${N} quit Herdr, then run ${B}$(home $APP)/bin/lasso-uninstall${N}"
+  print "\n${B}Undo any time:${N} in Herdr, ${B}⌘⇧P${N} then ${B}Undo lasso${N} (or run ${B}$(home $APP)/bin/lasso-uninstall${N})"
   print "  It puts back your Herdr setup from before lasso, from ${B}$(home $(<$APP/.lasso-backup))${N}"
 fi
 (( $#notes )) && { print "\n${Y}${B}To do:${N}"; for n in $notes; print "  • $n"; }

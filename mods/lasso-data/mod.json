@@ -1,1 +1,15 @@
-{ "place": "none", "title": "lasso data" }
+{
+  "place": "none",
+  "title": "lasso data",
+  "palette": [
+    {
+      "title": "Undo lasso: restore my Herdr setup from before lasso",
+      "command": "terminal.open",
+      "args": {
+        "argv": ["sh", "-c", "~/.config/herdr-app/bin/lasso-uninstall; exec \"${SHELL:-zsh}\""],
+        "place": "tab"
+      },
+      "words": "uninstall rollback restore backup remove"
+    }
+  ]
+}
