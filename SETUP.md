@@ -78,7 +78,8 @@ workspaces don't allow. They copy the token, then run `pbpaste | herdr-connect s
 
 ## 4. Finish
 
-Tell them to quit and reopen Herdr. A two-minute tour opens by itself. Then: press **⌘⇧N**,
+Tell them to switch to Herdr: a two-minute tour opens by itself. (The installer started Herdr
+and switched it to the lasso layout.) Then: press **⌘⇧N**,
 paste a ticket, a PR link or a note, and an agent starts on it.
 
 **Check:** `herdr-app status` shows `"errors": []`.

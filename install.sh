@@ -220,16 +220,27 @@ $APP/bin/herdr-mods-sync status --quiet >/dev/null 2>&1 \
 [[ :$PATH: == *:$HOME/.local/bin:* ]] \
   || warn "put ~/.local/bin in your PATH ${D}(fish: fish_add_path ~/.local/bin, zsh: add it in ~/.zshrc)${N}"
 
-# Herdr shows one layout at a time: without this, someone on their own layout never sees lasso.
-was=$(herdr-app status 2>/dev/null | jq -r '.layout // empty')
-if [[ -n $was && $was != lasso ]] && herdr-app do layout.switch --name lasso >/dev/null 2>&1; then
+# Herdr shows one layout at a time, and remembers it: someone on their own layout never sees
+# lasso (or its tour) until it switches. Herdr must run for that, so start it when it doesn't.
+layout_now() { herdr-app status 2>/dev/null | jq -r '.layout // empty'; }
+was=$(layout_now)
+if [[ -z $was ]] && open -a Herdr 2>/dev/null; then
+  for _ in {1..30}; do was=$(layout_now); [[ -n $was ]] && break; sleep 1; done
+fi
+if [[ -z $was ]]; then
+  warn "could not reach Herdr: open it, then ${B}⌘⇧P${N} and ${B}Layout: lasso${N}"
+elif [[ $was == lasso ]]; then
+  ok "Herdr shows the lasso layout"
+elif herdr-app do layout.switch --name lasso >/dev/null 2>&1; then
   ok "Herdr shows the lasso layout now. Back to yours: ${B}⌘⇧P${N}, then ${B}Layout: $was${N}"
+else
+  warn "could not switch Herdr to lasso: ${B}⌘⇧P${N}, then ${B}Layout: lasso${N}"
 fi
 
 print "\n${G}${B}✓ lasso is installed.${N}"
 (( $#notes )) && { print "\n${Y}${B}To do:${N}"; for n in $notes; print "  • $n"; }
 print "\n${B}Next:${N}"
-print "  1. Restart Herdr. ${D}herdr-app status${N} should show ${D}\"errors\": []${N}"
-print "  2. Take the 90-second tour that opens ${D}(again later: herdr-app do mod.open --name tour)${N}"
+print "  1. Switch to Herdr: the two-minute tour opens ${D}(again later: herdr-app do mod.open --name tour)${N}"
+print "  2. ${D}herdr-app status${N} should show ${D}\"errors\": []${N}"
 print "  3. Press ${B}⌘⇧N${N}, paste a ticket, PR link or note, and watch an agent start"
 print "  4. Optional: run ${D}herdr-new-work-test${N} to check the New work flow end to end"

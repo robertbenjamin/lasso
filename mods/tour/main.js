@@ -7,7 +7,7 @@
 //                 places.js (where things are in lasso's window)
 // The layout's copy draws nothing: it offers the tour once.
 import { View, div } from "gpui-kit";
-import { props, theme, shared, setShared, run, nextCommand, checking } from "herdr";
+import { props, theme, shared, setShared, run, nextCommand, checking, window } from "herdr";
 import { down, restore } from "./demo.js";
 import { clear } from "./state.js";
 import * as welcome from "./welcome.js";
@@ -18,6 +18,7 @@ import * as note from "./note.js";
 
 // After Herdr starts, its window needs a moment before a dialog can open.
 const OFFER_AFTER = 1500;
+const WAIT_FOR_PERSON = 1000;
 
 // Each role is a module of plain functions that get this view: init, render, and advance
 // for the two with a button.
@@ -37,7 +38,17 @@ function offer(cx) {
     clear();
     cx.spawn(() => down().catch(() => null));
   }
-  if (!shared("tour.seen")) cx.timer.after(OFFER_AFTER, () => run("mod.open", { name: "tour" }));
+  cx.timer.after(OFFER_AFTER, () => offerOnce(cx));
+}
+
+// The welcome marks the tour seen as it opens, so it waits until the person is in Herdr: an
+// install that runs while Herdr sits behind the terminal would spend the offer on nobody.
+// Checked again just before: another copy (a second window) may have opened it, and a
+// second mod.open would close it.
+function offerOnce(cx) {
+  if (shared("tour.seen")) return;
+  if (!window()?.active) return cx.timer.after(WAIT_FOR_PERSON, () => offerOnce(cx));
+  run("mod.open", { name: "tour" });
 }
 
 export default class Tour extends View {
