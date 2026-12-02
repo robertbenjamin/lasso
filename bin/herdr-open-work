@@ -58,7 +58,7 @@ labels_of() {
   fi
 }
 llm_repo() {
-  local repos=$({ find $WORK -mindepth 2 -maxdepth 3 -name .git 2>/dev/null | sed -E 's#/\.git$##; s#.*/##'; known_repos | cut -f1 } | sort -u | tr '\n' ' ')
+  local repos=$({ { find $WORK -mindepth 2 -maxdepth 3 -name .git; find ${WORK:h} -mindepth 2 -maxdepth 2 -name .git } 2>/dev/null | sed -E 's#/\.git$##; s#.*/##'; known_repos | cut -f1 } | sort -u | tr '\n' ' ')
   local map=${(j:, :)${(kv)LABEL_REPO}} own=
   # lasso itself is outside workRoot (repo_dir knows the name).
   [[ -e ${LASSO_BIN:h}/.git && " $repos " != *" lasso "* ]] && { repos+="lasso "; own="
@@ -83,6 +83,11 @@ if [[ $repo == auto ]]; then
   fi
   # No repo for the ticket: a city branch in home, not the ticket's (that belongs to the real repo).
   [[ $repo == home && -n $linear ]] && branch=
+fi
+# A repo not on this machine: work from home, not a failure.
+if [[ $repo != home && ! -e $(repo_dir $repo)/.git ]]; then
+  task+=$'\n\n'"Repo '$repo'${pr:+ (PR $pr)} is not cloned on this machine. Tell the user, and clone it only if they ask."
+  repo=home branch=
 fi
 # home: a worktree of the work folder when it is a git repo, so every New work gets its own.
 # Other repos: Claude starts a child in its own worktree, when the user asks.
