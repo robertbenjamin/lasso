@@ -31,7 +31,6 @@ import {
   section,
   BREAK,
   AIR,
-  HOVER,
   SLOT,
   CONTROL,
   PAD,
@@ -444,23 +443,25 @@ function slack(view, ui, link) {
   });
 }
 
-// The conversation's motion. The first prompt stays put; the latest ones sit in a window of up
-// to STEPS - 1 rows below it. A new prompt slides the window's rows up by one, as one piece:
-// the oldest fades out through the window's top while the new one fades in at the bottom, and
-// the prompt that was latest fades from lit to muted. A window not yet full grows by a row
-// instead. A step whose text changed (Haiku's words replace yours) is wiped in from the left.
-// Each change draws once in its start pose: `view.posing` asks main.js for the end pose a frame
-// later, and `transition` animates the move; `view.moved` counts the moves, so each starts on
-// new elements. main.js drops the rows that left once the move is done.
-function stepMotion(view, steps) {
+// The conversation's motion, the way a list moves on a Mac: each step row has its place, and
+// glides to a new one when steps come or go; a step that goes fades out where it was, a new
+// one fades in where it lands, and the prompt that was the latest fades from lit to muted. The
+// card's height follows the number of rows. A step whose text changed (Haiku's words replace
+// yours) is wiped in from the left. The steps come from two places (your latest prompt at once,
+// Haiku's pick of the key steps later), so any row can come or go, not only the oldest.
+// A new or leaving row draws once in its start pose: `view.posing` asks main.js for the end pose
+// a frame later, and `transition` animates the move. main.js drops the rows that left once the
+// move is done.
+export function stepMotion(view, steps) {
   const agent = view.agent?.address,
-    was = view.stepRows?.agent === agent ? view.stepRows : null;
+    was = view.stepRows?.agent === agent ? view.stepRows : null,
+    keyOf = (step) => step.at ?? step.prompt;
   if (!was) view.leaving = view.dimming = null;
   const rows = new Map();
   let entered = false;
   view.posed ??= new Set();
   for (const step of steps) {
-    const key = step.at ?? step.prompt,
+    const key = keyOf(step),
       old = was?.rows.get(key);
     if (!was || old?.text === step.text) rows.set(key, old ?? { text: step.text, n: 0 });
     else {
@@ -471,17 +472,18 @@ function stepMotion(view, steps) {
     }
   }
   if (entered) {
-    const order = was.order.slice(1),
-      keyOf = (step) => step.at ?? step.prompt;
     view.moved = (view.moved ?? 0) + 1;
-    view.leaving = order.filter((step) => !rows.has(keyOf(step)));
-    view.windowFrom = order.length;
-    view.dimming = was.order.length > 1 ? keyOf(was.order.at(-1)) : null;
+    view.leaving = was.order
+      .map((step, i) => ({ step, i, last: i === was.order.length - 1 }))
+      .filter(({ step }) => !rows.has(keyOf(step)));
+    for (const { step } of view.leaving) view.posed.add(`leave:${keyOf(step)}`);
+    const lastKey = was.order.length ? keyOf(was.order.at(-1)) : null;
+    view.dimming = rows.has(lastKey) ? lastKey : null;
     view.posed.add("move");
   }
   view.stepRows = { agent, rows, order: steps };
   return (step) => {
-    const key = step.at ?? step.prompt;
+    const key = keyOf(step);
     return { key, ...rows.get(key), start: view.posed.has(key) };
   };
 }
@@ -605,73 +607,75 @@ function conversation(view, ui) {
     // The wipe crosses the whole card, which is a touch wider than the text.
     wipe = view.listWidth ?? 320;
   const moving = view.posed.has("move"),
-    leaving = view.leaving ?? [],
-    // A full window means earlier prompts are left out between the first and the rest.
+    // Five rows: earlier prompts are left out between the first and the rest.
     gap = steps.length >= STEPS;
-  const row = (step, i, { left = false } = {}) => {
-    const move = left ? {} : motion(step),
-      key = step.at ?? step.prompt,
-      entering = move.kind === "enter";
-    const built = stepRow(view, ui, step, {
-      id: left ? `left-${key}` : `step-${key}`,
+  // A row at its place in the timeline.
+  const placed = (id, i, row) =>
+    div()
+      .id(id)
+      .absolute()
+      .left(0)
+      .w_full()
+      .top(i * ROW)
+      .transition("top", MOVE)
+      .child(row);
+  const rows = steps.map((step, i) => {
+    const move = motion(step),
+      last = i === steps.length - 1;
+    const row = stepRow(view, ui, step, {
+      id: `step-${move.key}`,
       first: i === 0,
-      last: !left && i === steps.length - 1,
+      last,
       gap: i === 0 && gap,
       wipe,
       motion: move,
-      dim: !left && view.dimming === key && i !== steps.length - 1 ? { start: moving } : null,
+      dim: view.dimming === move.key && !last ? { start: moving } : null,
     });
-    if (!left && !entering) return built;
-    // A row that leaves fades out; a new one fades in and rises into place.
-    const shown = left ? moving : !move.start;
-    return div()
-      .id(`${left ? "out" : "in"}-${key}-${view.moved}`)
-      .relative()
-      .top(left || shown ? 0 : RISE)
-      .opacity(shown ? 1 : 0)
-      .transition("opacity", MOVE)
-      .transition("top", MOVE)
-      .child(built);
-  };
-  const [first, ...rest] = steps;
-  const inWindow = [
-    ...leaving.map((step) => row(step, 1, { left: true })),
-    ...rest.map((step, i) => row(step, i + 1)),
-  ];
-  // The window: as tall as its rows. Its list starts where it was and slides up by the rows
-  // that leave; a window not yet full grows to its new height instead.
-  const rowsShown = moving ? (view.windowFrom ?? rest.length) : rest.length;
-  const window = rest.length
-    ? div()
-        .id(`window-${view.moved}`)
-        .flex_none()
-        .mx(-HOVER)
-        .px(HOVER)
-        .overflow_hidden()
+    const shown = move.kind !== "enter" || !move.start;
+    return placed(
+      `at-${move.key}`,
+      i,
+      div()
+        .id(`in-${move.key}-${move.n}`)
         .relative()
-        .h(rowsShown * ROW)
+        .top(shown ? 0 : RISE)
+        .opacity(shown ? 1 : 0)
+        .transition("top", MOVE)
+        .transition("opacity", MOVE)
+        .child(row),
+    );
+  });
+  // The steps that went, fading out where they were.
+  for (const { step, i, last } of view.leaving ?? []) {
+    const key = step.at ?? step.prompt;
+    rows.unshift(
+      placed(
+        `left-${key}`,
+        i,
+        div()
+          .id(`out-${key}-${view.moved}`)
+          .opacity(view.posed.has(`leave:${key}`) ? 1 : 0)
+          .transition("opacity", MOVE)
+          .child(stepRow(view, ui, step, { id: `gone-${key}`, first: i === 0, last, wipe })),
+      ),
+    );
+  }
+  const timeline = steps.length
+    ? div()
+        .id("timeline")
+        .relative()
+        .flex_none()
+        .h(steps.length * ROW)
         .transition("height", MOVE)
-        .child(
-          v_flex()
-            .id(`window-list-${view.moved}-${leaving.length}`)
-            .relative()
-            .top(moving || !leaving.length ? 0 : -leaving.length * ROW)
-            .transition("top", MOVE)
-            .children(inWindow),
-        )
-        // The window's top half-line stays dotted while its rows slide under it.
-        .when(gap, (el) => el.child(dotted(t, 0, HOVER)))
+        .children(rows)
+        // The half-line under the first row's dotted one, dotted too, over whatever row is there.
+        .when(gap, (el) => el.child(dotted(t, ROW)))
     : null;
   return section(ui, "chat", {
     icon: ui.logo("chat", t.dim),
     name: "Conversation",
     cards: [
-      [
-        ui.row("chat-summary").child(ui.fill(recap.summary)),
-        steps.length ? BREAK : null,
-        first ? row(first, 0) : null,
-        window,
-      ],
+      [ui.row("chat-summary").child(ui.fill(recap.summary)), steps.length ? BREAK : null, timeline],
     ],
   });
 }
