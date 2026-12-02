@@ -4,7 +4,7 @@
 // once; the loops' timers are only the fallback for what changes outside the app (GitHub).
 //
 // Shared state this mod writes, besides what prs.js, prdetails.js, sessions.js, titles.js,
-// recaps.js, briefs.js, screens.js, links.js and slack.js list:
+// recaps.js, briefs.js, screens.js, links.js, channels.js and slack.js list:
 //   task.runs  { [tabId]: [workingSince, ...] }  when each tab's agents started working
 // It reads:
 //   inbox.refreshPrs  a time: fetch the PRs now (the Inbox's refresh button)
@@ -28,6 +28,7 @@ import { bin, worktreeRepo, focusedTerminal } from "./lib/shared.js";
 import { refreshPrs } from "./prs.js";
 import { refreshSessionPrs } from "./sessions.js";
 import { refreshLinks } from "./links.js";
+import { refreshChannels, linkedChannels } from "./channels.js";
 import { refreshTitles } from "./titles.js";
 import { refreshRecaps, refreshLatest } from "./recaps.js";
 import { refreshBriefs } from "./briefs.js";
@@ -165,6 +166,14 @@ export default class LassoData extends View {
       }
     });
 
+    // A Slack channel's name: once per channel, soon after it is linked.
+    cx.spawn(async (cx) => {
+      for (;;) {
+        if (shown()) await refreshChannels().catch(() => null);
+        await nap(cx, "channels", 10 * MINUTE);
+      }
+    });
+
     // New work: ⌘⇧N queues a job, this starts it within a quarter second.
     const running = new Set();
     cx.timer.every(250, (cx) => runJobs(running, cx));
@@ -227,6 +236,10 @@ export default class LassoData extends View {
       wake.sessionPrs?.();
     }
     this.working = working;
+
+    const channels = linkedChannels();
+    if (channels !== this.channels) wake.channels?.();
+    this.channels = channels;
 
     // A newly focused agent may have a stale recap: it gets a new one now.
     const focus = focusedTerminal()?.address;

@@ -1,5 +1,5 @@
 import { div, svg } from "gpui-kit";
-import { notify } from "herdr";
+import { notify, shared } from "herdr";
 import { v_flex, h_flex } from "gpui-base";
 import {
   readiness,
@@ -355,8 +355,11 @@ function github(view, ui, pr) {
   });
 }
 
-// A DM's link says it is one (its channel id starts with D); a channel's name needs Slack's API.
-const slackName = (link) => (/\/archives\/D/.test(link.url) ? "Slack DM" : "Slack thread");
+// The channel's name once mods/lasso-data has it (task.slackChannels), else what the link says:
+// a DM's channel id starts with D.
+const slackName = (link) =>
+  (shared("task.slackChannels") ?? {})[/\/archives\/([A-Z0-9]+)\//.exec(link.url)?.[1]]?.name ??
+  (/\/archives\/D/.test(link.url) ? "Slack DM" : "Slack thread");
 
 // The Slack link: one row, and a click opens it in Slack (lasso-open).
 function slack(view, ui, link) {
