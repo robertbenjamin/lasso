@@ -2,8 +2,8 @@
 // to read; sources.js reads; view.js draws; links.js has the pure rules.
 import { View } from "gpui-kit";
 import { terminals, focused, theme, shared, layout, props } from "herdr";
-import { parse, deployFinal, parseThread } from "./links.js";
-import { readStart, summarize, readBranch, fetchPrs } from "./sources.js";
+import { parse, deployFinal, parseThread, withLinked } from "./links.js";
+import { readStart, summarize, readBranch, fetchPrs, askToLink } from "./sources.js";
 import { panel } from "./view.js";
 import { demoView, sampleFor } from "./demo.js";
 import {
@@ -98,11 +98,24 @@ export default class Context extends View {
     localStorage.setItem("starts", JSON.stringify(this.starts));
   }
 
+  // The Slack link the agent connected (mods/lasso-data, task.slack).
+  linkedOf(agent) {
+    const saved = shared("task.slack")?.[agent.address];
+    const link = saved?.created === agent.created_ms ? parse(saved.url) : null;
+    return link && { ...link, message: saved.message };
+  }
+
+  linkSlack(cx) {
+    const address = this.agent?.address;
+    if (address) cx.spawn(() => askToLink(address));
+  }
+
   // The card's Slack threads that the agent read: their first line now, Haiku's summary after.
   // shortcut: a thread is read once, so later replies don't show; read it again if that matters.
   async slack(agent, path, cx) {
     const todo = this.model(agent).card.filter(
-      (link) => link.kind === "slack" && this.threads[link.url]?.summary === undefined,
+      (link) =>
+        link.kind === "slack" && !link.message && this.threads[link.url]?.summary === undefined,
     );
     for (const link of todo) {
       const text = await readThread(path, slackTs(link.url));
@@ -173,8 +186,9 @@ export default class Context extends View {
     const add = (link, start = false) => {
       if (link && !card.has(link.key) && !unknown(link)) card.set(link.key, { ...link, start });
     };
-    const saved = this.starts[agent.address];
-    const starts = saved?.created === agent.created_ms ? saved.links : [];
+    const saved = this.starts[agent.address],
+      linked = this.linkedOf(agent);
+    const starts = withLinked(saved?.created === agent.created_ms ? saved.links : [], linked);
     add(
       starts.find((link) => !unknown(link)),
       true,
@@ -185,6 +199,7 @@ export default class Context extends View {
       (TICKET.test(branch) ? TICKET.exec(branch)[1].toUpperCase() : null);
     if (ticket) add({ kind: "issue", key: ticket, url: null });
     for (const pr of prsOnBranch(yourPrs(), branch, worktreeRepo(agent.cwd))) add(parse(pr.url));
+    add(linked);
     const more = starts.filter((link) => !card.has(link.key) && !unknown(link));
     return { ticket, card: [...card.values()], more };
   }
@@ -219,7 +234,8 @@ export default class Context extends View {
     };
     const recap = ofAgent("task.recaps"),
       latest = ofAgent("task.latest");
-    const vmKey = `${this.ver}|${shared("task.prs")?.at}|${this.agent?.address}|${recap?.at}|${latest?.at}`;
+    const linked = ofAgent("task.slack");
+    const vmKey = `${this.ver}|${shared("task.prs")?.at}|${this.agent?.address}|${recap?.at}|${latest?.at}|${linked?.url}`;
     if (vmKey !== this.vmKey) {
       this.vmKey = vmKey;
       const mine = new Map(yourPrs().map((pr) => [pr.url.toLowerCase(), pr]));
@@ -228,6 +244,7 @@ export default class Context extends View {
         mine,
         recap,
         latest,
+        canLink: Boolean(this.agent && transcriptOf(this.agent)),
       };
     }
     const view = panel(this, theme());

@@ -25,6 +25,7 @@ import {
   TEXT,
   SMALL,
   tourVeil,
+  button,
   cardKit,
   card,
   section,
@@ -111,7 +112,7 @@ function linkRow(view, ui, link) {
     [logo, label] = ["github-logo", ui.idTitle(`#${link.number}`, pr?.title ?? link.repo)];
     meta = pr && prLook(ui.t, pr).label;
   } else if (link.kind === "slack")
-    [logo, label, meta] = ["slack-logo", ui.fill("Slack thread"), day(link.at)];
+    [logo, label, meta] = ["slack-logo", ui.fill(slackName(link)), day(link.at)];
   else [logo, label, meta] = ["linear-logo", ui.fill(link.title), "doc"];
   const url = link.kind === "issue" ? issueUrl(view, link) : link.url;
   return ui
@@ -356,6 +357,8 @@ function github(view, ui, prs) {
   });
 }
 
+const slackName = (link) => (link.message ? "Slack message" : "Slack thread");
+
 // Each thread a card: its author, then Haiku's summary (the first line until it answers).
 function slack(view, ui, links) {
   if (!links.length) return null;
@@ -365,7 +368,7 @@ function slack(view, ui, links) {
     return [
       ui
         .row(`slack-${link.key}`)
-        .child(ui.fill(thread?.author ?? "Slack thread", ui.t.muted))
+        .child(ui.fill(thread?.author ?? slackName(link), ui.t.muted))
         .child(
           ui.small(
             [thread?.replies ? plural(thread.replies, "reply", "replies") : null, day(link.at)]
@@ -595,9 +598,12 @@ export function panel(view, t) {
         .items_center()
         .border_b(1)
         .border_color(t.border)
-        .child(div().font_semibold().child("Context"))
+        .child(div().flex_1().font_semibold().child("Context"))
         .when(Boolean(view.demo), (el) =>
-          el.child(div().flex_1().text_right().text_size(SMALL).text_color(t.dim).child(view.demo)),
+          el.child(div().text_size(SMALL).text_color(t.dim).child(view.demo)),
+        )
+        .when(Boolean(view.vm.canLink), (el) =>
+          el.child(button(t, "link-slack", "Link Slack").on_click((_e, cx) => view.linkSlack(cx))),
         ),
     )
     .child(

@@ -1,6 +1,6 @@
-import { exec, shared } from "herdr";
+import { exec, hc, notify, shared } from "herdr";
 import { startLinks, branchState, branchName } from "./links.js";
-import { bin } from "./lib/shared.js";
+import { bin, SLACK_URL, linkAsk } from "./lib/shared.js";
 
 const USER_MESSAGE = '"message":{"role":"user","content":"';
 
@@ -77,4 +77,20 @@ export async function scrollToPrompt(address, step) {
     if (jumped?.code === 0) return;
   }
   await run("lasso-jump", [address, step.prompt, (step.place ?? 1) < 0.5 ? "top" : "end"]);
+}
+
+// Link Slack: the agent connects the Slack link you copied. It finds the thread and runs
+// herdr-slack-link, which the panel then reads, so the panel needs no Slack read of its own.
+export async function askToLink(address) {
+  const copied = (await exec("pbpaste", []).catch(() => null))?.stdout ?? "";
+  const url = SLACK_URL.exec(copied)?.[0];
+  if (!url)
+    return notify({ title: "Copy a Slack link first", body: "Then press Link Slack again." });
+  const sent = await hc(["send", address, linkAsk(url)]).catch(() => null);
+  if (sent?.code !== 0)
+    notify({
+      title: "The Slack link was not sent",
+      body: sent?.stderr?.trim() || `to ${address}`,
+      level: "error",
+    });
 }

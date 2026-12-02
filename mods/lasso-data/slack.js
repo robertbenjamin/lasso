@@ -3,8 +3,8 @@
 // connector (bin/lasso-slack-thread). When it doesn't answer, the brief gets what an agent last
 // read of it.
 
-import { exec } from "herdr";
-import { bin, slackTs, readThread } from "./lib/shared.js";
+import { exec, shared, setShared, terminals } from "herdr";
+import { bin, slackTs, readThread, linkedSlack } from "./lib/shared.js";
 import { readSession } from "./titles.js";
 
 const THREADS = 2; // Slack threads read for one brief
@@ -16,6 +16,28 @@ const EVERY = 2 * 60000,
   CONNECTOR_MAX = 4 * 60 * 60000;
 const HEAD = 500, // of a long thread, its start (the ask)
   TAIL = 1000; // and its end (where it stands)
+
+// Shared state this file writes:
+//   task.slack  { [address]: { created, url, message } }  the Slack link each agent connected
+//               (herdr-slack-link). Kept across /clear, which starts a transcript without it.
+
+const checked = new Set(); // addresses read since Herdr started, so an idle agent is read once
+
+// Only an agent at work runs herdr-slack-link, so only those are read again.
+export async function refreshLinked() {
+  const paths = shared("task.transcripts") ?? {},
+    old = shared("task.slack") ?? {},
+    next = {};
+  for (const agent of terminals()) {
+    const kept = old[agent.address]?.created === agent.created_ms ? old[agent.address] : null;
+    const path = paths[agent.address];
+    const read = path && (agent.status === "working" || !checked.has(agent.address));
+    const found = read ? await linkedSlack(path).catch(() => null) : null;
+    if (read) checked.add(agent.address);
+    if (found || kept) next[agent.address] = found ? { created: agent.created_ms, ...found } : kept;
+  }
+  if (JSON.stringify(next) !== JSON.stringify(old)) setShared("task.slack", next);
+}
 
 // Kept between runs, so a quiet thread costs nothing: its links until an agent takes a new
 // turn, and each Slack thread's text for EVERY.
@@ -29,9 +51,12 @@ export const clipThread = (text) =>
 
 async function linksIn(members, paths) {
   const root = members[0].agent;
-  const key = members
-    .map(({ agent }) => `${agent.address}:${agent.created_ms}:${agent.turn}`)
-    .join("|");
+  // The thread the lead agent connected is the one: a message has none.
+  const linked = shared("task.slack")?.[root.address];
+  const key = [
+    linked?.url,
+    ...members.map(({ agent }) => `${agent.address}:${agent.created_ms}:${agent.turn}`),
+  ].join("|");
   const kept = linksOf.get(root.address);
   if (kept?.key === key) return kept.links;
   const sessions = await Promise.all(
@@ -40,7 +65,12 @@ async function linksIn(members, paths) {
     ),
   );
   const typed = sessions.flatMap((session) => [session?.opening, ...(session?.prompts ?? [])]);
-  const links = slackLinks(typed.filter(Boolean).join("\n")).slice(0, THREADS);
+  const links =
+    linked?.created === root.created_ms
+      ? linked.message
+        ? []
+        : slackLinks(linked.url)
+      : slackLinks(typed.filter(Boolean).join("\n")).slice(0, THREADS);
   linksOf.set(root.address, { key, links });
   return links;
 }

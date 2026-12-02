@@ -25,6 +25,15 @@ export function parse(url) {
   return null;
 }
 
+// One Slack link at a time: the one the agent connected (herdr-slack-link) takes the place of
+// the task's own Slack links, where the first of them was.
+export function withLinked(links, linked) {
+  if (!linked) return links;
+  const at = links.findIndex((link) => link.kind === "slack");
+  const rest = links.filter((link) => link.kind !== "slack");
+  return at < 0 ? rest : [...rest.slice(0, at), linked, ...rest.slice(at)];
+}
+
 // Bare ticket IDs count in uppercase only: "ABC-4601", not "utf-8".
 export function startLinks(prompt) {
   const links = new Map();

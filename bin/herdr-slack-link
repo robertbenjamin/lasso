@@ -1,0 +1,28 @@
+#!/bin/zsh
+# herdr-slack-link <slack link> [--parent <thread ts>] [--message]: connects one Slack thread, or
+# one message in no thread, to the agent that runs it. It saves nothing: the line it prints
+# stays in the agent's transcript, and the Context panel and the Inbox read the latest one
+# (lib/slack.js). A reply's link names its thread (thread_ts), and that thread is linked.
+#   --parent TS   the thread of a reply whose link does not name it (the agent read it)
+#   --message     a message in no thread: linked as itself, with no summary
+emulate -L zsh
+source ${0:A:h}/lib.zsh
+url= parent= kind=thread
+while (( $# )); do
+  case $1 in
+    --parent) (( $# >= 2 )) || usage_error "--parent takes a thread ts"; parent=$2; shift 2 ;;
+    --message) kind=message; shift ;;
+    -*) usage_error "no option $1" ;;
+    *) url=$1; shift ;;
+  esac
+done
+[[ $url =~ '^(https://[a-z0-9-]+\.slack\.com/archives/[A-Z0-9]+)/p([0-9]{16})' ]] \
+  || usage_error "give a Slack message link"
+base=$match[1] ts=$match[2]
+[[ $url =~ 'thread_ts=([0-9]{10}\.[0-9]{6})' ]] && parent=$match[1]
+if [[ -n $parent ]]; then
+  [[ $parent =~ '^[0-9]{10}\.[0-9]{6}$' ]] || usage_error "--parent takes a ts like 1793274803.396029"
+  print "Linked Slack thread: $base/p${parent/./}"
+else
+  print "Linked Slack ${kind}: $base/p$ts"
+fi

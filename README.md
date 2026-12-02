@@ -38,9 +38,9 @@ gh repo clone robertbenjamin/lasso /tmp/lasso && /tmp/lasso/install.sh
 Linear and Slack are optional. Without them, the features below are off. `herdr-connect`
 checks both, any time.
 
-| Service   | What needs it                                       | How                                                                                                                            |
-| --------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| 🎫 Linear | Tickets in the Context panel and the Inbox          | Create a personal API key in Linear, run `herdr-connect linear` and paste it                                                   |
+| Service   | What needs it                                       | How                                                                              |
+| --------- | --------------------------------------------------- | -------------------------------------------------------------------------------- |
+| 🎫 Linear | Tickets in the Context panel and the Inbox          | Create a personal API key in Linear, run `herdr-connect linear` and paste it     |
 | 💬 Slack  | Linked Slack threads in the Inbox and Context panel | [Connect Slack](https://claude.ai/new#customize/connectors?q=slack) in claude.ai |
 
 </details>

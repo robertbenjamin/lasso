@@ -15,6 +15,7 @@ import {
   nextStep,
   parseThread,
   withLatest,
+  withLinked,
 } from "./links.js";
 import { slackTs } from "./lib/shared.js";
 
@@ -505,4 +506,14 @@ test("withLatest", () => {
     withLatest(five, { at: 9 }).map((step) => step.at),
     [1, 3, 4, 5, 9],
   );
+});
+
+test("withLinked puts the connected Slack link where the task's first Slack link was", () => {
+  const issue = { kind: "issue", key: "ABC-1" },
+    slack = (key) => ({ kind: "slack", key }),
+    linked = slack("linked");
+  assert.deepEqual(withLinked([issue, slack("a"), slack("b")], linked), [issue, linked]);
+  assert.deepEqual(withLinked([slack("a"), issue], linked), [linked, issue]);
+  assert.deepEqual(withLinked([issue], linked), [issue]);
+  assert.deepEqual(withLinked([issue, slack("a")], null), [issue, slack("a")]);
 });

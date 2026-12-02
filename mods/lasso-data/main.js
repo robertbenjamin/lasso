@@ -4,7 +4,7 @@
 // once; the loops' timers are only the fallback for what changes outside the app (GitHub).
 //
 // Shared state this mod writes, besides what prs.js, prdetails.js, sessions.js, titles.js,
-// recaps.js, briefs.js and screens.js list:
+// recaps.js, briefs.js, screens.js and slack.js list:
 //   task.runs  { [tabId]: [workingSince, ...] }  when each tab's agents started working
 // It reads:
 //   inbox.refreshPrs  a time: fetch the PRs now (the Inbox's refresh button)
@@ -32,6 +32,7 @@ import { refreshRecaps, refreshLatest } from "./recaps.js";
 import { refreshBriefs } from "./briefs.js";
 import { refreshScreens } from "./screens.js";
 import { runJobs } from "./jobs.js";
+import { refreshLinked } from "./slack.js";
 
 const MINUTE = 60000;
 const LATEST_EVERY = 5000; // a transcript read only filters lines: a few ms
@@ -136,7 +137,10 @@ export default class LassoData extends View {
     // A prompt sent mid-turn starts nothing, so while an agent works this looks every few seconds.
     cx.spawn(async (cx) => {
       for (;;) {
-        if (shown()) await refreshLatest().catch(() => null);
+        if (shown()) {
+          await refreshLatest().catch(() => null);
+          await refreshLinked().catch(() => null);
+        }
         const working = terminals().some((terminal) => terminal.status === "working");
         await nap(cx, "latest", working ? LATEST_EVERY : MINUTE);
       }

@@ -17,6 +17,8 @@ import {
   tourNote,
   button as baseButton,
   keyChip,
+  SLACK_URL,
+  linkAsk,
 } from "./lib/shared.js";
 import { MODELS, detectModel, withoutModel } from "./models.js";
 import { keys } from "./typing.js";
@@ -59,6 +61,12 @@ export function plan(text, chosen) {
     };
   return { what: "Explore", repo: chosen, task: text };
 }
+
+// A Slack link in the task: the agent connects the first one before it starts (herdr-agents.md).
+const withSlackAsk = (task) => {
+  const url = SLACK_URL.exec(task)?.[0];
+  return url ? `${task}\n\n${linkAsk(url)}` : task;
+};
 
 export default class NewWork extends View {
   init(_props, cx) {
@@ -199,7 +207,7 @@ export default class NewWork extends View {
       ...(chosen ? ["--model", model] : []),
       ...(this.draft?.agent && this.repo === this.draft.repo ? ["--agent", this.draft.agent] : []),
       "--",
-      planned.task,
+      withSlackAsk(planned.task),
     ];
     this.busy = true;
     const label =
