@@ -32,6 +32,16 @@ const zoom = () => settings().zoom ?? 1;
 export const real = ({ x, y }) => ({ x: Math.round(x * zoom()), y: Math.round(y * zoom()) });
 export const same = (a, b) => a?.x === b?.x && a?.y === b?.y;
 
+// The Spaces section's height: its own px when folded, the rest when Agents is folded, else
+// its share of the lists by weight.
+function spacesHeight(node, weight, lists) {
+  const spaces = node("spaces")?.size?.px,
+    agents = node("agents")?.size?.px;
+  if (spaces != null) return spaces;
+  if (agents != null) return lists - agents;
+  return (lists * weight("spaces")) / (weight("spaces") + weight("agents"));
+}
+
 function frame() {
   const root = layout(),
     size = globalThis.window.viewport_size(),
@@ -52,7 +62,8 @@ function frame() {
     inset: px("panel") ? [padding].flat().at(-1) : 0,
     tabs: px("tabs"),
     status: px("status"),
-    agents: top + (lists * weight("spaces")) / (weight("spaces") + weight("agents")),
+    // A folded section is its header's px (lib/section.js); the open ones share the rest.
+    agents: top + spacesHeight(node, weight, lists),
   };
 }
 

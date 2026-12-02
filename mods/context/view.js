@@ -626,7 +626,7 @@ function summaryMotion(view, text) {
   const agent = view.agent?.address,
     was = view.summary;
   view.posed ??= new Set();
-  if (was?.agent !== agent) view.summary = { agent, text, n: 0, old: null };
+  if (!was || was.agent !== agent) view.summary = { agent, text, n: 0, old: null };
   else if (was.text !== text) {
     view.summary = { agent, text, n: was.n + 1, old: was.text };
     view.posed.add("summary");
