@@ -116,6 +116,7 @@ All keys are optional. See [`lasso.example.json`](lasso.example.json).
 | Key           | What it does                                                                                                                                     |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `workRoot`    | The folder that holds your repos (at depth 1 or 2). `--repo home` means this folder. New work also knows `lasso` and every repo Herdr worked in. |
+| `repoRoots`   | Folders that hold your repos, when they are not all in `workRoot`: `["~/code", "~/work"]`. Replaces `workRoot` for finding repos, not for home. |
 | `repoAliases` | Short names for long repo names in the sidebar: `{ "my-long-service": "svc" }`.                                                                  |
 | `labelRepo`   | Linear label → repo. A ticket with one of these labels opens in that repo at once. Other tickets: Claude picks the repo.                         |
 | `repoModel`   | Repo folder name → Claude model for New work in that repo (default Opus): `{ "api": "opus" }`.                                                   |

@@ -29,13 +29,15 @@ LASSO_CLAUDE=(${LASSO_AGENT:-claude} --permission-mode auto)
 
 usage_error() { print -u2 -r -- "${ZSH_ARGZERO:t}: $* (see --help)"; exit 2; }
 
-# A folder, or a repo name: in workRoot (lasso.json) at depth 1 or 2, next to it, "lasso" (this app
+# The folders that hold repos: repoRoots (lasso.json), else workRoot.
+repo_roots() { local r=${"$(herdr-conf repoRoots)":-$(herdr-conf workRoot)}; [[ -n $r ]] && print -r -- $r; }
+
+# A folder, or a repo name: in a repo root (repo_roots) at depth 1 or 2, "lasso" (this app
 # folder), or a repo Herdr has worked in (known_repos). Nothing when there is none.
 repo_dir() {
   [[ -d $1 ]] && { print -r -- ${1:A}; return 0; }
-  local work=$(herdr-conf workRoot) m
-  [[ -n $work ]] || return 0
-  m=($work/$1/.git(N) $work/*/$1/.git(N) ${work:h}/$1/.git(N))
+  local root m=()
+  for root in ${(f)"$(repo_roots)"}; do m+=($root/$1/.git(N) $root/*/$1/.git(N)); done
   if (( $#m )); then print -r -- ${m[1]:h}
   elif [[ $1 == lasso && -e ${LASSO_BIN:h}/.git ]]; then print -r -- ${LASSO_BIN:h}
   else known_repos | awk -F'\t' -v r=$1 '$1 == r { print $2; exit }'; fi

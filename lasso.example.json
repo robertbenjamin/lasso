@@ -1,5 +1,6 @@
 {
   "workRoot": "~/code",
+  "repoRoots": ["~/code", "~/work"],
   "repoAliases": {
     "my-very-long-service-name": "svc"
   },
