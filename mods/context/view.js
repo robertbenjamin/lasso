@@ -25,7 +25,7 @@ import {
   TEXT,
   SMALL,
   tourVeil,
-  button,
+  sectionAction,
   cardKit,
   card,
   section,
@@ -603,7 +603,14 @@ export function panel(view, t) {
           el.child(div().text_size(SMALL).text_color(t.dim).child(view.demo)),
         )
         .when(Boolean(view.vm.canLink), (el) =>
-          el.child(button(t, "link-slack", "Link Slack").on_click((_e, cx) => view.linkSlack(cx))),
+          el.child(
+            // Not ui.logo: an svg's own color would stop the hover from lighting it.
+            sectionAction(t, "link-slack")
+              .text_color(t.dim)
+              .tooltip("Link the Slack link you copied")
+              .on_click((_e, cx) => view.linkSlack(cx))
+              .child(svg("mods/context/slack-logo.svg").size(SLOT)),
+          ),
         ),
     )
     .child(
