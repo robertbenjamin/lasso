@@ -516,7 +516,9 @@ const dotted = (t, top, left = 0) =>
     .gap(2)
     .bg(t.surface)
     .children([0, 1].map(() => div().w(1).h(2).bg(t.border)));
-function timelineDot(ui, color, { first, last, gap }) {
+// `pulse`: the agent works on this step's prompt, so its dot breathes, slow and shallow. A
+// stable id keeps the breath going through redraws.
+function timelineDot(ui, color, { first, last, gap, pulse }) {
   return div()
     .w(SLOT)
     .h(ROW)
@@ -527,17 +529,25 @@ function timelineDot(ui, color, { first, last, gap }) {
     .justify_center()
     .when(!first, (el) => el.child(hairline(ui.t, 0)))
     .when(!last, (el) => el.child((gap ? dotted : hairline)(ui.t, ROW - HALF)))
-    .child(ui.dot(color, DOT));
+    .child(
+      ui
+        .dot(color, DOT)
+        .when(Boolean(pulse), (el) =>
+          el
+            .id(`pulse-${pulse}`)
+            .loop("opacity", { from: 0.55, to: 1, period: 3000, easing: "ease-in-out" }),
+        ),
+    );
 }
 
 // One step row: its dot, its text and its time. A click on a prompt scrolls the agent's chat
-// to it and the reply below. `dim`: it was the latest, and fades from lit to muted. `working`:
-// the agent works on its prompt, so its dot has the sidebar's working color.
+// to it and the reply below. `dim`: it was the latest, and fades from lit to muted. `pulse`:
+// the agent works on its prompt (its key, for the breath's id).
 function stepRow(
   view,
   ui,
   step,
-  { id, first = false, last = false, gap, wipe, motion, dim, working },
+  { id, first = false, last = false, gap, wipe, motion, dim, pulse },
 ) {
   const { t } = ui,
     today = new Date().toDateString();
@@ -594,9 +604,7 @@ function stepRow(
       div()
         .relative()
         .flex_none()
-        .child(
-          timelineDot(ui, working ? t.working : last ? t.foreground : t.dim, { first, last, gap }),
-        )
+        .child(timelineDot(ui, last ? t.foreground : t.dim, { first, last, gap, pulse }))
         .when(Boolean(dim), (el) =>
           el.child(lit(timelineDot(ui, t.foreground, { first, last, gap }))),
         ),
@@ -674,7 +682,7 @@ function conversation(view, ui) {
       wipe,
       motion: move,
       dim: view.dimming === move.key && !last ? { start: moving } : null,
-      working: last && view.agent?.status === "working",
+      pulse: last && view.agent?.status === "working" && move.key,
     });
     const shown = move.kind !== "enter" || !move.start;
     return placed(
