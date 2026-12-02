@@ -150,22 +150,12 @@ const DEMOS = {
       ],
     },
   }),
-  // A Slack thread is the task: it comes first, with its first message and latest reply.
+  // A Slack thread is the task: it comes first.
   slack: () => ({
     vm: {
       ticket: "API-130",
       card: [slackLink("1793274803396029"), issueLink("API-130"), prLink(590)],
       more: [slackLink("1793000000000000")],
-    },
-    threads: {
-      "https://acme.slack.com/archives/C1/p1793274803396029": {
-        author: "Ana Lee",
-        where: "#api",
-        replies: 14,
-        latest: { author: "Bo", text: "Async job is in review, merging after lunch" },
-        first:
-          "Drafts take 6 s again since the categorization change. Can we move them to an async job?",
-      },
     },
     issues: { "API-130": { data: issue("API-130", "Create drafts in an async job", S.review) } },
     prs: {
@@ -256,16 +246,6 @@ const DEMOS = {
       card: [issueLink("SHOP-42"), slackLink("1793274803396029"), prLink(128)],
       more: [],
     },
-    threads: {
-      "https://acme.slack.com/archives/C1/p1793274803396029": {
-        author: "Ana Lee",
-        where: "#checkout",
-        replies: 6,
-        latest: { author: "Ben", text: "A short wait between retries fixes it here" },
-        first:
-          "Checkout fails about one run in ten since the payment retry change. Anyone seen this?",
-      },
-    },
     issues: {
       "SHOP-42": {
         data: issue("SHOP-42", "Checkout test fails one run in ten", S.progress, {
@@ -309,7 +289,6 @@ export function demoView(name) {
     othersOpen: new Set(),
     issues: {},
     prs: {},
-    threads: {},
     git: {},
     ...fixture,
     vm: {

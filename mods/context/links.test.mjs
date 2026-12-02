@@ -13,7 +13,6 @@ import {
   deployFinal,
   stackLine,
   nextStep,
-  parseThread,
   withLatest,
   withLinked,
   mainLinks,
@@ -106,91 +105,6 @@ test("slack", () => {
   assert.equal(
     slackTs("https://acme.slack.com/archives/C1/p1793274803396029"),
     "1793274803.396029",
-  );
-  const thread = [
-    "=== THREAD PARENT MESSAGE ===",
-    "From: Ana Lee <ana@acme.com> (U1)",
-    "Time: 2026-10-29 12:53:23 CET",
-    "Message TS: 1793274803.396029",
-    "",
-    "<@U2|Bo> can you check <https://x.dev/a|the deploy> for <!subteam^S1>?",
-    "second line",
-    "Reactions: eyes (1)",
-    "",
-    "=== THREAD REPLIES (3 total) ===",
-    "--- Reply 1 of 3 ---",
-  ].join("\n");
-  assert.deepEqual(parseThread(thread), {
-    author: "Ana Lee",
-    first: "Bo can you check the deploy for @team?\nsecond line",
-    replies: 3,
-    latest: null,
-  });
-  const replied = [
-    thread,
-    "From: Bo <bo@acme.com> (U2)",
-    "Message TS: 1793274803.396030",
-    "",
-    "on it",
-    "--- Reply 2 of 2 ---",
-    "From: Cy <cy@acme.com> (U3)",
-    "Message TS: 1793274803.396031",
-    "",
-    "<https://x.dev/b|fixed>, ship it",
-  ];
-  assert.deepEqual(parseThread(replied.join("\n")).latest, {
-    author: "Cy",
-    text: "fixed, ship it",
-  });
-  assert.deepEqual(
-    parseThread(
-      "THREAD: `CreateDraft` is slow [Ana Lee <ana@acme.com>]\n\n> Ana Lee <ana@acme.com>: still\nslow\n> Bo <bo@acme.com>: ok :tada: :+1:",
-    ),
-    {
-      author: "Ana Lee",
-      first: "`CreateDraft` is slow",
-      replies: 2,
-      latest: { author: "Bo", text: "ok" },
-    },
-  );
-  // A bot's parent message has no text on its THREAD line: it is quoted below it.
-  assert.deepEqual(
-    parseThread(
-      "THREAD: [Bot <bot@acme.com>]\n> > PR #237 is ready\n> > Reviewers: <!subteam^S1>\n\n> Mo <mo@acme.com>: up",
-    ),
-    {
-      author: "Bot",
-      first: "PR #237 is ready\nReviewers: @team",
-      replies: 1,
-      latest: { author: "Mo", text: "up" },
-    },
-  );
-  assert.deepEqual(parseThread("=== THREAD PARENT MESSAGE ===\nFrom: Bot\nMessage TS: 1.2"), {
-    author: "Bot",
-    first: null,
-    replies: 0,
-    latest: null,
-  });
-  // Slack's markup goes, and so do lines that only hold a link, a divider or "Sent using".
-  assert.equal(
-    parseThread(
-      "Ana: > `drop old columns` ⏎ > *Sent using* Claude ⏎ ┈┈┈┈ ⏎ https://x.dev/a ⏎ We drop *six* columns, _today_\nBo: ok",
-    ).first,
-    "`drop old columns`\nWe drop six columns, today",
-  );
-  // fetchSlackThread's "name: text" lines, its line breaks and Slack's quote marks.
-  assert.equal(
-    parseThread("Bot: > PR #237 ⏎ > `feat: add it` ⏎ ⏎ Reviewers: Ana\nMo: up").first,
-    "PR #237\n`feat: add it`\nReviewers: Ana",
-  );
-  assert.deepEqual(
-    parseThread("Ana, PM: is it broken?\nBo: yes since the deploy\nAna, PM: fixing"),
-    {
-      author: "Ana, PM",
-      first: "is it broken?",
-      replies: 2,
-      latest: { author: "Ana, PM", text: "fixing" },
-    },
   );
 });
 

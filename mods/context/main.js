@@ -2,7 +2,7 @@
 // to read; sources.js reads; view.js draws; links.js has the pure rules.
 import { View } from "gpui-kit";
 import { terminals, focused, theme, shared, layout, props } from "herdr";
-import { parse, deployFinal, parseThread, withLinked, mainLinks } from "./links.js";
+import { parse, deployFinal, withLinked, mainLinks } from "./links.js";
 import { readStart, readBranch, fetchPrs, linkSlack } from "./sources.js";
 import { panel } from "./view.js";
 import { demoView, sampleFor } from "./demo.js";
@@ -14,9 +14,6 @@ import {
   worktreeRepo,
   focusedTerminal,
   fetchIssues,
-  readThread,
-  fetchSlackThread,
-  slackTs,
   savedSlackLinks,
   slackLinkOf,
 } from "./lib/shared.js";
@@ -53,7 +50,6 @@ export default class Context extends View {
     this.prs = {}; // url -> { data, at, sig }
     // Saved, so /clear doesn't change the card. address -> { created, links }
     this.starts = load("starts", {});
-    this.threads = load("threads", {}); // Slack url -> { at, sign, ...parseThread, where }
     this.slackLinks = {}; // slack-links.json
     this.open = load("open", false);
     this.othersOpen = new Set();
@@ -80,7 +76,6 @@ export default class Context extends View {
         cx.notify();
         await this.linear(agent);
         await this.github(agent);
-        await this.slack(agent, path, cx);
       } finally {
         this.busy = false;
         this.ver++;
@@ -107,8 +102,7 @@ export default class Context extends View {
   linkedOf(agent) {
     const saved = slackLinkOf(this.slackLinks, agent);
     if (!saved) return null;
-    const link = saved.url && parse(saved.url);
-    return link ? { ...link, message: saved.message } : false;
+    return (saved.url && parse(saved.url)) || false;
   }
 
   // Link Slack and unlink: saved at once, then shown at once.
@@ -120,32 +114,7 @@ export default class Context extends View {
       this.slackLinks = await savedSlackLinks();
       this.ver++;
       cx.notify();
-      const path = transcriptOf(agent);
-      await this.slack(agent, path, cx);
     });
-  }
-
-  // The card's Slack threads and messages, through Slack's API at most once a minute; without a
-  // token, once as the agent read them.
-  async slack(agent, path, cx) {
-    for (const link of this.model(agent).card.filter((link) => link.kind === "slack")) {
-      const kept = this.threads[link.url];
-      if (kept && Date.now() - kept.at < MINUTE) continue;
-      let read = await fetchSlackThread(link.url);
-      if (!read && !kept && path) read = { text: await readThread(path, slackTs(link.url)) };
-      // A failed read keeps what was read before.
-      const thread = read?.text
-        ? { ...parseThread(read.text), where: read.where ?? kept?.where ?? null }
-        : (kept ?? {});
-      const sign = JSON.stringify(thread);
-      this.threads[link.url] = { ...thread, sign, at: Date.now() };
-      if (kept?.sign === sign) continue;
-      this.ver++;
-      cx.notify();
-      for (const [url, saved] of Object.entries(this.threads))
-        if (Date.now() - saved.at > MONTH) delete this.threads[url];
-      localStorage.setItem("threads", JSON.stringify(this.threads));
-    }
   }
 
   async linear(agent) {

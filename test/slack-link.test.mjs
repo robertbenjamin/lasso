@@ -16,7 +16,7 @@ const link = (...args) =>
     {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
-      env: { ...process.env, LASSO_SLACK_LINKS: file, SLACK_TOKEN: "" },
+      env: { ...process.env, LASSO_SLACK_LINKS: file },
     },
   ).trim();
 const saved = () => JSON.parse(readFileSync(file, "utf8")).t1;
@@ -25,21 +25,17 @@ const THREAD = `${BASE}/p1793274803396029`;
 const REPLY = `${BASE}/p1793274899000001`;
 
 test("herdr-slack-link saves a link, a reply's thread when its link names it, and unlink", () => {
-  assert.equal(link(THREAD), `Linked Slack thread: ${THREAD}`);
-  assert.deepEqual(saved(), { created: 5, url: THREAD, message: false });
-  assert.equal(
-    link(`${REPLY}?thread_ts=1793274803.396029&cid=C1`),
-    `Linked Slack thread: ${THREAD}`,
-  );
-  // No Slack token in the test's folder: a reply whose link doesn't name its thread is itself.
-  assert.equal(link(REPLY), `Linked Slack thread: ${REPLY}`);
+  assert.equal(link(THREAD), `Linked Slack: ${THREAD}`);
+  assert.deepEqual(saved(), { created: 5, url: THREAD });
+  assert.equal(link(`${REPLY}?thread_ts=1793274803.396029&cid=C1`), `Linked Slack: ${THREAD}`);
+  assert.equal(link(REPLY), `Linked Slack: ${REPLY}`);
   assert.equal(link("--unlink"), "Unlinked Slack");
-  assert.deepEqual(saved(), { created: 5, url: null, message: false });
+  assert.deepEqual(saved(), { created: 5, url: null });
   assert.throws(() => link("https://example.com"));
 });
 
 test("slackLinkOf takes only the link of the agent that runs at that address now", () => {
-  const links = { t1: { created: 5, url: THREAD, message: false } };
+  const links = { t1: { created: 5, url: THREAD } };
   assert.equal(slackLinkOf(links, { address: "t1", created_ms: 5 }).url, THREAD);
   assert.equal(slackLinkOf(links, { address: "t1", created_ms: 9 }), null);
 });

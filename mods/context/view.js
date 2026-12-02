@@ -26,7 +26,6 @@ import {
   SMALL,
   tourVeil,
   sectionAction,
-  flow,
   cardKit,
   card,
   section,
@@ -358,51 +357,19 @@ function github(view, ui, prs) {
   });
 }
 
-// A long message to its first 140 characters, at a word. shortcut: no fade on wrapped text.
-const clip = (text) => (text.length <= 140 ? text : text.slice(0, 140).replace(/\s+\S*$/, ""));
-// A message's lines (links.js parseThread), each wrapped, with its code spans.
-const lines = (ui, text) => v_flex().children(text.split("\n").map((line) => flow(ui, clip(line))));
-const slackName = (link) => (link.message ? "Slack message" : "Slack thread");
+// A DM's link says it is one (its channel id starts with D); a channel's name needs Slack's API.
+const slackName = (link) => (/\/archives\/D/.test(link.url) ? "Slack DM" : "Slack thread");
 
-// Each thread a card: who started it and where, its first message, then the latest reply
-// under a quiet bar. Both cut at a word: the link opens the rest.
+// The Slack link: one row, and a click opens it in Slack (lasso-open).
 function slack(view, ui, links) {
   if (!links.length) return null;
   const { t } = ui;
-  const cards = links.map((link) => {
-    const thread = view.threads[link.url],
-      text = thread?.first,
-      latest = thread?.latest;
-    // A DM's link names no person: Slack's API says who, this only that it is one.
-    const where = thread?.where ?? (/\/archives\/D/.test(link.url) ? "DM" : null);
-    return [
-      ui
-        .row(`slack-${link.key}`)
-        .child(ui.fill(thread?.author ?? slackName(link), t.muted))
-        .child(ui.small([where, day(link.at)].filter(Boolean).join(" · "))),
-      text ? ui.text(lines(ui, text)) : null,
-      latest
-        ? div()
-            .mb(AIR + 2)
-            .pl(GAP + 2)
-            .border_l(2)
-            .border_color(t.border)
-            .text_size(SMALL)
-            .line_height(1.5)
-            .child(
-              h_flex()
-                .gap(GAP)
-                .child(ui.fill(latest.author, t.muted))
-                .child(ui.small(plural(thread.replies, "reply", "replies"))),
-            )
-            .child(
-              div()
-                .text_color(t.dim)
-                .child(lines(ui, latest.text ?? "")),
-            )
-        : null,
-    ];
-  });
+  const cards = links.map((link) => [
+    ui
+      .row(`slack-${link.key}`)
+      .child(ui.fill(slackName(link)))
+      .child(ui.small(day(link.at))),
+  ]);
   return section(ui, "slack", {
     icon: ui.logo("slack-logo", t.dim),
     name: "Slack",
@@ -410,7 +377,7 @@ function slack(view, ui, links) {
       ? sectionAction(t, "unlink-slack")
           .size(20)
           .text_color(t.dim)
-          .tooltip("Unlink this Slack thread")
+          .tooltip("Unlink this Slack link")
           .on_click((_e, cx) => {
             cx.stop_propagation();
             view.linkSlack(cx, true);

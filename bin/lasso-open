@@ -1,0 +1,21 @@
+#!/bin/zsh
+# lasso-open <url>: opens a link. A Slack or Linear link opens in its own app when that is
+# installed, not in a browser tab that hands it over. slack:// takes the workspace's team id,
+# which the Slack app keeps for each workspace it is signed in to. Slack documents its links to
+# a channel; the message they also name is best effort, so at worst the channel opens.
+emulate -L zsh
+source ${0:A:h}/lib.zsh
+(( $# == 1 )) || usage_error "give one link"
+url=$1 app=
+SLACK_STATE=~/Library/Application\ Support/Slack/storage/root-state.json
+if [[ $url =~ '^https://linear\.app/(.+)$' ]]; then
+  app=linear://$match[1]
+elif [[ $url =~ '^https://([a-z0-9-]+)\.slack\.com/archives/([A-Z0-9]+)/p([0-9]{10})([0-9]{6})' ]]; then
+  domain=$match[1] channel=$match[2] ts=$match[3].$match[4]
+  team=$(jq -r --arg domain $domain 'first(.workspaces[]? | select(.domain == $domain) | .id) // empty' \
+    $SLACK_STATE 2>/dev/null)
+  [[ -n $team ]] && app="slack://channel?team=$team&id=$channel&message=$ts"
+fi
+# `open` fails when no app takes the link: then the browser does.
+[[ -n $app ]] && open $app 2>/dev/null && exit 0
+exec open $url

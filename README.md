@@ -18,7 +18,7 @@ who needs you and which PR is waiting.
 ## 🚀 Setup
 
 Paste this into Claude Code. It checks what is missing, installs lasso and offers to connect
-Linear and Slack (optional):
+Linear (optional):
 
 ```
 Set up lasso by following https://github.com/robertbenjamin/lasso/blob/main/SETUP.md
@@ -35,13 +35,12 @@ Code logged in with claude.ai, and the GitHub CLI logged in (`gh auth login`). T
 gh repo clone robertbenjamin/lasso /tmp/lasso && /tmp/lasso/install.sh
 ```
 
-Linear and Slack are optional. Without them, the features below are off. `herdr-connect`
-checks both, any time.
+Linear is optional. Without it, the features below are off. `herdr-connect` checks it, any
+time.
 
-| Service   | What needs it                                       | How                                                                          |
-| --------- | --------------------------------------------------- | ---------------------------------------------------------------------------- |
-| 🎫 Linear | Tickets in the Context panel and the Inbox          | Create a personal API key in Linear, run `herdr-connect linear` and paste it |
-| 💬 Slack  | Linked Slack threads in the Inbox and Context panel | A Slack token: `herdr-connect slack`                                         |
+| Service   | What needs it                              | How                                                                          |
+| --------- | ------------------------------------------ | ---------------------------------------------------------------------------- |
+| 🎫 Linear | Tickets in the Context panel and the Inbox | Create a personal API key in Linear, run `herdr-connect linear` and paste it |
 
 </details>
 
@@ -60,7 +59,7 @@ checks both, any time.
 | 🆕  | **New work** ⌘⇧N   | Paste a Linear ticket, a PR link or a note. Claude starts in a fresh worktree of the right repo.                                                              |
 | 🧭  | **Sidebar**        | Agents grouped by kind (Recurring, Ship, Review, Side), with live status and their child agents nested.                                                       |
 | 📥  | **Work inbox** ⌘K  | The threads that need you, most urgent first: what each asks, with the answers as buttons. Agents end each turn with a status; Haiku briefs the rest.         |
-| 🔗  | **Context panel**  | The task's link (a Slack thread shows its start and latest reply), its ticket, PRs and branch. One click jumps to a prompt.                                   |
+| 🔗  | **Context panel**  | The task's link (a Slack link opens in Slack), its ticket, PRs and branch. One click jumps to a prompt.                                                       |
 | 📊  | **Usage footer**   | Your Claude usage for the 5 hour and the weekly window. It uses the undocumented endpoint behind `/usage`, so it can break.                                   |
 | 🤝  | **Agent teamwork** | Agents start child agents in split panes and talk to them. See below.                                                                                         |
 | 🎓  | **Tour**           | Scripted demo, no tokens, your repos untouched. Again any time: `herdr-app do mod.open --name tour`. ⌘⇧. presses its button, so you can present with one key. |

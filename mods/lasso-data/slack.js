@@ -1,19 +1,12 @@
-// The Slack threads a thread of agents links, for its brief. Only the link its agent connected
-// (herdr-slack-link) or links somebody typed into a prompt: no search. A thread is read as it
-// is now through Slack's API (lib/slack.js), else what an agent last read of it.
+// The Slack threads a thread of agents links, for its brief: the link its agent connected
+// (herdr-slack-link), else the links somebody typed into a prompt. Each as an agent of the
+// thread last read it: lasso itself never calls Slack.
 
-import {
-  slackTs,
-  readThread,
-  fetchSlackThread,
-  savedSlackLinks,
-  slackLinkOf,
-  SLACK_URL,
-} from "./lib/shared.js";
+import { slackTs, readThread, savedSlackLinks, slackLinkOf, SLACK_URL } from "./lib/shared.js";
 import { readSession } from "./titles.js";
 
 const THREADS = 2; // Slack threads read for one brief
-const EVERY = 60000; // a Slack thread is read again after this long
+const EVERY = 2 * 60000; // a Slack thread is read again after this long
 const HEAD = 500, // of a long thread, its start (the ask)
   TAIL = 1000; // and its end (where it stands)
 
@@ -68,11 +61,9 @@ export function slackLinks(text) {
   return [...found.values()];
 }
 
+// What an agent of the thread last read of it. Its length stands in for "latest", so a longer
+// read makes the brief fresh again.
 async function readNow(link, members, paths) {
-  const fresh = await fetchSlackThread(link.url);
-  if (fresh) return fresh;
-  // No token: what an agent of the thread last read of it. Its length stands in for "latest",
-  // so a longer read makes the brief fresh again.
   for (const { agent } of members) {
     const text = paths[agent.address] && (await readThread(paths[agent.address], link.ts));
     if (text) return { text, latest: `read${text.length}` };

@@ -9,7 +9,7 @@
 #   - links herdr-agents.md into ~/.claude/rules/, so Claude Code loads it in every session
 #   - adds lasso's shortcuts to your keys.json (lasso-keys); a key you already use stays yours
 #   - installs the lasso-jump Claude Code plugin
-#   - offers to connect Linear and Slack (optional, herdr-connect): asks for a Linear key and a Slack token
+#   - offers to connect Linear (optional, herdr-connect): asks for a Linear key
 # --yes: ask nothing, take the defaults.
 emulate -L zsh
 setopt err_exit
@@ -206,23 +206,15 @@ else
   warn "trust worktrees once: ${B}cd $(home $wt) && claude${N}, choose Yes, quit"
 fi
 
-step "Connecting Linear and Slack (optional)"
+step "Connecting Linear (optional)"
 connect=$($APP/bin/herdr-connect) || true
 print -r -- $connect | sed 's/^/  /'
-# Optional: lasso works without them, with those features off.
-if [[ -n $ask && $connect == *✗* ]] && ! read -q "?  Connect them now? You can do it later with herdr-connect. [y/N] "; then
+# Optional: lasso works without it, with those features off.
+if [[ -n $ask && $connect == *✗* ]] && ! read -q "?  Connect it now? You can do it later with herdr-connect. [y/N] "; then
   print; ask=
 fi
 if [[ -n $ask && $connect == *'✗ Linear'* ]]; then $APP/bin/herdr-connect linear || true; fi
-if [[ -n $ask && $connect == *'✗ Slack'* ]]; then
-  if read -q "?  Open Slack to make your lasso app now? [y/N] "; then
-    print; open "$($APP/bin/herdr-connect slack-url)"
-    print "  Pick your workspace, click Create, then Install to Workspace and Allow."
-    print "  Then copy the User OAuth Token (xoxp-…) under OAuth & Permissions."
-    $APP/bin/herdr-connect slack || true
-  else print; fi
-fi
-# Asked: check again, they may have connected one.
+# Asked: check again, they may have connected it.
 if [[ $connect == *✗* ]] && { [[ -z $ask ]] || ! $APP/bin/herdr-connect >/dev/null; }; then
   print "  ${D}Not connected yet, so those features are off. Connect any time: ${B}herdr-connect${N}"
 fi

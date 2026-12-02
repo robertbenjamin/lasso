@@ -1,31 +1,19 @@
 #!/bin/zsh
-# herdr-connect: checks that Linear and Slack are connected, and says which features don't work
-# while one is not. Exits 1 then.
-# herdr-connect linear|slack: saves a Linear API key or a Slack token, once it works. It reads the
-# key from stdin (`pbpaste | herdr-connect linear`), or asks for it hidden in a terminal. It never
-# prints the key, so an agent can save one without it landing in a transcript.
-# herdr-connect slack-url: the page that makes your own Slack app, with lasso's read scopes.
+# herdr-connect: checks that Linear is connected, and says which features don't work while it
+# is not. Exits 1 then.
+# herdr-connect linear: saves a Linear API key, once it works. It reads the key from stdin
+# (`pbpaste | herdr-connect linear`), or asks for it hidden in a terminal. It never prints the
+# key, so an agent can save one without it landing in a transcript.
 emulate -L zsh
 setopt pipe_fail
 source ${0:A:h}/lib.zsh
 APP=${LASSO_BIN:h}
 
-# Exit 0 when Linear (or Slack) takes the key read from stdin.
+# Exit 0 when Linear takes the key read from stdin.
 linear_ok() {
   curl -s -m 10 https://api.linear.app/graphql -H @- -H 'Content-Type: application/json' \
     -d '{"query":"{ viewer { id } }"}' <<<"Authorization: $(<&0)" | jq -e '.data.viewer.id' >/dev/null
 }
-slack_ok() {
-  curl -s -m 10 https://slack.com/api/auth.test -H @- <<<"Authorization: Bearer $(<&0)" | jq -e '.ok' >/dev/null
-}
-# A Slack app of your own, in your workspace only, that can read what you can (a user token):
-# the threads and messages you link, and the names of people and channels.
-SLACK_SCOPES=(channels:history groups:history im:history mpim:history channels:read groups:read im:read mpim:read users:read)
-slack_url() {
-  local manifest=$(jq -cn --args '{display_information: {name: "lasso"}, oauth_config: {scopes: {user: $ARGS.positional}}}' $SLACK_SCOPES)
-  print "https://api.slack.com/apps?new_app=1&manifest_json=$(jq -rn --arg m $manifest '$m | @uri')"
-}
-
 save() {
   local name=$1 file=$APP/$2 key
   if [[ -t 0 ]]; then read -rs "key?Paste the $name (hidden, Enter to skip): "; print
@@ -48,22 +36,11 @@ status() {
     print "  Get a key: Linear → Settings → Account → Security & access → New API key."
     print "  Then run herdr-connect linear and paste it (it stays hidden)."
   fi
-  key=${SLACK_TOKEN:-$(cat $APP/slack-token 2>/dev/null)}
-  if [[ -n $key ]] && slack_ok <<<$key; then print "✓ Slack: token works"
-  else
-    off=1
-    print "✗ Slack: not connected (optional). Without it: the Slack threads you link show only as"
-    print "  their agent last read them, and Inbox briefs may miss new replies."
-    print "  Connect: open the page from herdr-connect slack-url, create the app, install it, copy"
-    print "  the User OAuth Token, then run herdr-connect slack and paste it (it stays hidden)."
-  fi
   return $off
 }
 
 case $1 in
   '') status ;;
-  slack-url) slack_url ;;
   linear) save "Linear API key" linear-key linear ;;
-  slack) save "Slack token" slack-token slack ;;
-  *) usage_error "connect linear or slack, not $1" ;;
+  *) usage_error "connect linear, not $1" ;;
 esac
