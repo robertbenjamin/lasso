@@ -26,6 +26,7 @@ import {
   SMALL,
   tourVeil,
   sectionAction,
+  flow,
   cardKit,
   card,
   section,
@@ -357,12 +358,15 @@ function github(view, ui, prs) {
   });
 }
 
+// A long reply to its first 160 characters, at a word. shortcut: no fade on wrapped text.
+const clip = (text) => (text.length <= 160 ? text : text.slice(0, 160).replace(/\s+\S*$/, ""));
 const slackName = (link) => (link.message ? "Slack message" : "Slack thread");
 
-// Each thread a card: its author and where it is, then Haiku's summary (the first line until
-// it answers), then the latest reply.
+// Each thread a card: who started it and where, Haiku's summary (the first line until it
+// answers), then the latest reply under a quiet bar.
 function slack(view, ui, links) {
   if (!links.length) return null;
+  const { t } = ui;
   const cards = links.map((link) => {
     const thread = view.threads[link.url],
       text = thread?.summary ?? thread?.first,
@@ -372,29 +376,45 @@ function slack(view, ui, links) {
     return [
       ui
         .row(`slack-${link.key}`)
-        .child(ui.fill(thread?.author ?? slackName(link), ui.t.muted))
-        .child(
-          ui.small(
-            [
-              where,
-              thread?.replies ? plural(thread.replies, "reply", "replies") : null,
-              day(link.at),
-            ]
-              .filter(Boolean)
-              .join(" · "),
-          ),
-        ),
-      text ? ui.text(text) : null,
+        .child(ui.fill(thread?.author ?? slackName(link), t.muted))
+        .child(ui.small([where, day(link.at)].filter(Boolean).join(" · "))),
+      text ? ui.text(flow(ui, text)) : null,
       latest
-        ? ui
-            .row(`slack-latest-${link.key}`)
-            .child(ui.fill(`↳ ${latest.author}: ${latest.text ?? "…"}`, ui.t.dim))
+        ? div()
+            .mb(AIR + 2)
+            .pl(GAP + 2)
+            .border_l(2)
+            .border_color(t.border)
+            .text_size(SMALL)
+            .line_height(1.5)
+            .child(
+              h_flex()
+                .gap(GAP)
+                .child(ui.fill(latest.author, t.muted))
+                .child(ui.small(plural(thread.replies, "reply", "replies"))),
+            )
+            .child(
+              div()
+                .text_color(t.dim)
+                .child(flow(ui, clip(latest.text ?? ""))),
+            )
         : null,
     ];
   });
   return section(ui, "slack", {
-    icon: ui.logo("slack-logo", ui.t.dim),
+    icon: ui.logo("slack-logo", t.dim),
     name: "Slack",
+    action: view.agent
+      ? sectionAction(t, "unlink-slack")
+          .size(20)
+          .text_color(t.dim)
+          .tooltip("Unlink this Slack thread")
+          .on_click((_e, cx) => {
+            cx.stop_propagation();
+            view.unlinkSlack(cx);
+          })
+          .child(svg("mods/context/close.svg").size(12))
+      : null,
     cards,
     opens: links.map((link) => link.url),
   });

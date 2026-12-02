@@ -19,7 +19,7 @@ const HEAD = 500, // of a long thread, its start (the ask)
 
 // Shared state this file writes:
 //   task.slack  { [address]: { created, url, message } }  the Slack link each agent connected
-//               (herdr-slack-link). Kept across /clear, which starts a transcript without it.
+//               (herdr-slack-link). url null: it unlinked Slack. Kept across /clear, which starts a transcript without it.
 //   task.slackThreads  { [url]: { text, latest, where } }  each Slack thread as last read, for
 //               the Context panel. `where`: "#channel" or "DM with Ana", from the connector.
 
@@ -56,7 +56,7 @@ async function linksIn(members, paths) {
   // The thread the lead agent connected is the one: a message has none.
   const linked = shared("task.slack")?.[root.address];
   const key = [
-    linked?.url,
+    JSON.stringify(linked ?? null),
     ...members.map(({ agent }) => `${agent.address}:${agent.created_ms}:${agent.turn}`),
   ].join("|");
   const kept = linksOf.get(root.address);
@@ -68,7 +68,8 @@ async function linksIn(members, paths) {
   );
   const typed = sessions.flatMap((session) => [session?.opening, ...(session?.prompts ?? [])]);
   let links = slackLinks(typed.filter(Boolean).join("\n")).slice(0, THREADS);
-  if (linked?.created === root.created_ms) links = linked.message ? [] : slackLinks(linked.url);
+  if (linked?.created === root.created_ms)
+    links = linked.url && !linked.message ? slackLinks(linked.url) : [];
   linksOf.set(root.address, { key, links });
   return links;
 }

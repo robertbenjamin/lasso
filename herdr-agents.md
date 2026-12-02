@@ -61,3 +61,5 @@ gets its own worktree.
     own, or with no Slack tool: `herdr-slack-link <link>`. Neither: `herdr-slack-link <link>
     --message`.
   - Then say in one line what you linked, and go on with the task.
+  - "Unlink the Slack thread from this work", or asked to unlink it: `herdr-slack-link --unlink`.
+    Then no Slack link shows for this work, until you link one again.

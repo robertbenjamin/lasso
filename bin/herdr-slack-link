@@ -1,10 +1,11 @@
 #!/bin/zsh
-# herdr-slack-link <slack link> [--parent <thread ts>] [--message]: connects one Slack thread, or
-# one message in no thread, to the agent that runs it. It saves nothing: the line it prints
+# herdr-slack-link <slack link> [--parent <thread ts>] [--message] | --unlink: connects one Slack
+# thread, or one message in no thread, to the agent that runs it, or takes it off. It saves nothing: the line it prints
 # stays in the agent's transcript, and the Context panel and the Inbox read the latest one
 # (lib/slack.js). A reply's link names its thread (thread_ts), and that thread is linked.
 #   --parent TS   the thread of a reply whose link does not name it (the agent read it)
 #   --message     a message in no thread: linked as itself, with no summary
+#   --unlink      no Slack link: the task's own Slack links don't show either
 emulate -L zsh
 source ${0:A:h}/lib.zsh
 url= parent= kind=thread
@@ -12,6 +13,7 @@ while (( $# )); do
   case $1 in
     --parent) (( $# >= 2 )) || usage_error "--parent takes a thread ts"; parent=$2; shift 2 ;;
     --message) kind=message; shift ;;
+    --unlink) print "Unlinked Slack"; exit 0 ;;
     -*) usage_error "no option $1" ;;
     *) url=$1; shift ;;
   esac

@@ -143,7 +143,7 @@ test("slack", () => {
   });
   assert.deepEqual(
     parseThread(
-      "THREAD: `CreateDraft` is slow [Ana Lee <ana@acme.com>]\n\n> Ana Lee <ana@acme.com>: still\nslow\n> Bo <bo@acme.com>: ok",
+      "THREAD: `CreateDraft` is slow [Ana Lee <ana@acme.com>]\n\n> Ana Lee <ana@acme.com>: still\nslow\n> Bo <bo@acme.com>: ok :tada: :+1:",
     ),
     {
       author: "Ana Lee",
@@ -552,6 +552,7 @@ test("withLinked puts the connected Slack link where the task's first Slack link
     linked = slack("linked");
   assert.deepEqual(withLinked([issue, slack("a"), slack("b")], linked), [issue, linked]);
   assert.deepEqual(withLinked([slack("a"), issue], linked), [linked, issue]);
+  assert.deepEqual(withLinked([slack("a"), issue], false), [issue], "unlinked: no Slack");
   assert.deepEqual(withLinked([issue], linked), [issue]);
   assert.deepEqual(withLinked([issue, slack("a")], null), [issue, slack("a")]);
 });

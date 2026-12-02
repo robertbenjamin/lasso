@@ -26,12 +26,12 @@ export function parse(url) {
 }
 
 // One Slack link at a time: the one the agent connected (herdr-slack-link) takes the place of
-// the task's own Slack links, where the first of them was.
+// the task's own Slack links, where the first of them was. `false`: unlinked, so none.
 export function withLinked(links, linked) {
-  if (!linked) return links;
+  if (linked === null || linked === undefined) return links;
   const at = links.findIndex((link) => link.kind === "slack");
   const rest = links.filter((link) => link.kind !== "slack");
-  return at < 0 ? rest : [...rest.slice(0, at), linked, ...rest.slice(at)];
+  return at < 0 || !linked ? rest : [...rest.slice(0, at), linked, ...rest.slice(at)];
 }
 
 // Bare ticket IDs count in uppercase only: "ABC-4601", not "utf-8".
@@ -51,6 +51,8 @@ const plainSlack = (text) =>
     .replace(/<[^|>]+\|([^>]+)>/g, "$1")
     .replace(/<!subteam\^[^>]+>/g, "@team")
     .replace(/<(https?:[^>]+)>/g, "$1")
+    .replace(/(^|\s):[\w+'-]+:(?=\s|$)/g, "$1") // :emoji: codes, not times like 12:30:45
+    .replace(/\s{2,}/g, " ")
     .trim() || null;
 
 // One message of the "=== ..." format: its author and its first line of text.

@@ -23,6 +23,7 @@ test("herdr-slack-link links a reply's thread, and a message in no thread as its
   assert.equal(link(REPLY, "--parent", "1793274803.396029"), `Linked Slack thread: ${THREAD}`);
   assert.equal(link(REPLY, "--message"), `Linked Slack message: ${REPLY}`);
   assert.throws(() => link("https://example.com"));
+  assert.equal(link("--unlink"), "Unlinked Slack");
 });
 
 test("linkedIn takes the newest herdr-slack-link output, not other output that shows it", () => {
@@ -47,4 +48,10 @@ test("linkedIn takes the newest herdr-slack-link output, not other output that s
   ];
   assert.deepEqual(linkedIn(lines), { url: REPLY, message: true });
   assert.equal(linkedIn(lines.slice(6)), null);
+  const unlinked = [
+    ...lines,
+    call("e", "herdr-slack-link --unlink"),
+    result("e", "Unlinked Slack"),
+  ];
+  assert.deepEqual(linkedIn(unlinked), { url: null, message: false });
 });

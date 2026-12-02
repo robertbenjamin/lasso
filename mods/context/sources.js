@@ -1,6 +1,6 @@
 import { exec, hc, notify, shared } from "herdr";
 import { startLinks, branchState, branchName } from "./links.js";
-import { bin, SLACK_URL, linkAsk } from "./lib/shared.js";
+import { bin, SLACK_URL, linkAsk, UNLINK_ASK } from "./lib/shared.js";
 
 const USER_MESSAGE = '"message":{"role":"user","content":"';
 
@@ -90,6 +90,16 @@ export async function askToLink(address) {
   if (sent?.code !== 0)
     notify({
       title: "The Slack link was not sent",
+      body: sent?.stderr?.trim() || `to ${address}`,
+      level: "error",
+    });
+}
+
+export async function askToUnlink(address) {
+  const sent = await hc(["send", address, UNLINK_ASK]).catch(() => null);
+  if (sent?.code !== 0)
+    notify({
+      title: "Unlink was not sent",
       body: sent?.stderr?.trim() || `to ${address}`,
       level: "error",
     });

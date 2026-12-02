@@ -3,7 +3,7 @@
 import { View } from "gpui-kit";
 import { terminals, focused, theme, shared, layout, props } from "herdr";
 import { parse, deployFinal, parseThread, withLinked } from "./links.js";
-import { readStart, summarize, readBranch, fetchPrs, askToLink } from "./sources.js";
+import { readStart, summarize, readBranch, fetchPrs, askToLink, askToUnlink } from "./sources.js";
 import { panel } from "./view.js";
 import { demoView, sampleFor } from "./demo.js";
 import {
@@ -19,7 +19,8 @@ import {
 } from "./lib/shared.js";
 
 const MINUTE = 60000,
-  MONTH = 30 * 86400000;
+  MONTH = 30 * 86400000,
+  SUMMARY_VERSION = 2;
 
 const shown = () => {
   const root = layout(),
@@ -99,15 +100,22 @@ export default class Context extends View {
   }
 
   // The Slack link the agent connected (mods/lasso-data, task.slack).
+  // The agent's Slack link, false when it unlinked Slack, or null.
   linkedOf(agent) {
     const saved = shared("task.slack")?.[agent.address];
-    const link = saved?.created === agent.created_ms ? parse(saved.url) : null;
-    return link && { ...link, message: saved.message };
+    if (saved?.created !== agent.created_ms) return null;
+    const link = saved.url && parse(saved.url);
+    return link ? { ...link, message: saved.message } : false;
   }
 
   linkSlack(cx) {
     const address = this.agent?.address;
     if (address) cx.spawn(() => askToLink(address));
+  }
+
+  unlinkSlack(cx) {
+    const address = this.agent?.address;
+    if (address) cx.spawn(() => askToUnlink(address));
   }
 
   // The card's Slack threads: as lasso-data last read them (task.slackThreads), else as the
@@ -122,7 +130,8 @@ export default class Context extends View {
       const text = read?.text ?? (kept ? null : await readThread(path, slackTs(link.url)));
       if (!text) continue;
       const thread = { ...parseThread(text), where: read?.where ?? kept?.where ?? null };
-      const sign = JSON.stringify([thread.replies, thread.latest, thread.where]);
+      // SUMMARY_VERSION: a new summary prompt sums each thread up once more.
+      const sign = JSON.stringify([SUMMARY_VERSION, thread.replies, thread.latest, thread.where]);
       if (kept?.sign === sign) continue;
       this.threads[link.url] = { ...kept, ...thread, sign, at: Date.now() };
       this.ver++;

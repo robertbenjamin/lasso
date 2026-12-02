@@ -38,6 +38,7 @@ import {
   showBoard,
   prChip,
   SHOWN,
+  flow,
 } from "./lib/shared.js";
 import { prName, inboxRows, target, reasonOf, summary } from "./rows.js";
 import { screenDialog, screenLines } from "./dialog.js";
@@ -74,45 +75,6 @@ const WIDTH = 720;
 const MEMBERS_SHOWN = 5; // agent rows in the one-thread card; the rest is a count
 const DOTS_SHOWN = 8; // agent dots in a thread's row
 const SCREEN_LINES = 8; // of a blocked agent's screen, when it shows no dialog
-
-// Code and ticket names read as code. A brief marks them with backticks; a ticket id it
-// forgot gets them here.
-const TICKET_ID = /(`[^`]*`)|\b([A-Z]{2,6}-\d+)\b/g;
-const coded = (text) => (text ?? "").replace(TICKET_ID, (all, code, id) => code ?? `\`${id}\``);
-// A code span: the terminal's font on a quiet chip.
-const codeChip = (ui, text) =>
-  div()
-    .flex_none()
-    .px(4)
-    .rounded(4)
-    .bg(ui.t.hover)
-    .font_family(settings()?.font_family ?? "monospace")
-    .text_size(SMALL - 0.5)
-    .child(text);
-// Text as its parts, [{ text, code }]: plain runs and code spans.
-const parts = (text) =>
-  coded(text)
-    .split("`")
-    .map((part, at) => ({ text: part, code: at % 2 === 1 }))
-    .filter((part) => part.text);
-// Wrapped text with its code spans, for the card: word by word, so it breaks
-// like text and keeps the color and size of where it stands.
-const WORD_GAP = 3.25; // a space of the interface font, at the sizes the card uses
-const flow = (ui, text) =>
-  h_flex()
-    .flex_wrap()
-    .items_center()
-    .gap_x(WORD_GAP)
-    .children(
-      parts(text).flatMap((part) =>
-        part.code
-          ? [codeChip(ui, part.text)]
-          : part.text
-              .split(/\s+/)
-              .filter(Boolean)
-              .map((word) => div().flex_none().child(word)),
-      ),
-    );
 
 // A row's color: the fade at the end of its text is painted, so it must know (lib/fade-text.js).
 const rowBg = (ui, view, id) => solid(view.hover === id ? ui.t.hover : ui.t.surface, ui.t.surface);
