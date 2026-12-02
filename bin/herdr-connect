@@ -14,7 +14,7 @@ linear_ok() {
   curl -s -m 10 https://api.linear.app/graphql -H @- -H 'Content-Type: application/json' \
     -d '{"query":"{ viewer { id } }"}' <<<"Authorization: $(<&0)" | jq -e '.data.viewer.id' >/dev/null
 }
-SLACK_URL='https://claude.ai/new#customize/connectors?q=slack'
+CONNECTOR_URL='https://claude.ai/new#customize/connectors?q=slack'
 # shortcut: only the claude.ai Slack connector is checked, not a custom `slackTool`.
 connector_ok() { claude mcp list 2>/dev/null | grep -qE '^claude\.ai Slack:.*Connected'; }
 
@@ -45,7 +45,7 @@ status() {
     off=1
     print "✗ Slack: not connected (optional). Without it: your agents can't read the Slack threads"
     print "  you link, so Inbox briefs and the Context panel have no Slack summary."
-    print "  Connect: open $SLACK_URL and click Connect (Team and Enterprise"
+    print "  Connect: open $CONNECTOR_URL and click Connect (Team and Enterprise"
     print "  plans; your admin may need to allow it first)."
   fi
   return $off
@@ -53,7 +53,7 @@ status() {
 
 case $1 in
   '') status ;;
-  slack-url) print $SLACK_URL ;;
+  slack-url) print $CONNECTOR_URL ;;
   linear) save "Linear API key" linear-key linear ;;
   *) usage_error "connect linear, not $1" ;;
 esac

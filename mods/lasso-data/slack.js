@@ -4,7 +4,7 @@
 // read of it.
 
 import { exec, shared, setShared, terminals } from "herdr";
-import { bin, slackTs, readThread, linkedSlack } from "./lib/shared.js";
+import { bin, slackTs, readThread, linkedSlack, SLACK_URL } from "./lib/shared.js";
 import { readSession } from "./titles.js";
 
 const THREADS = 2; // Slack threads read for one brief
@@ -65,12 +65,8 @@ async function linksIn(members, paths) {
     ),
   );
   const typed = sessions.flatMap((session) => [session?.opening, ...(session?.prompts ?? [])]);
-  const links =
-    linked?.created === root.created_ms
-      ? linked.message
-        ? []
-        : slackLinks(linked.url)
-      : slackLinks(typed.filter(Boolean).join("\n")).slice(0, THREADS);
+  let links = slackLinks(typed.filter(Boolean).join("\n")).slice(0, THREADS);
+  if (linked?.created === root.created_ms) links = linked.message ? [] : slackLinks(linked.url);
   linksOf.set(root.address, { key, links });
   return links;
 }
@@ -85,15 +81,13 @@ export function forgetGone(roots) {
 
 // The Slack threads a text links, as [{ url, channel, ts }], each thread once. A link to a
 // reply names its thread in `thread_ts`: that thread is the one meant.
-const SLACK_LINK =
-  /https:\/\/[a-z0-9-]+\.slack\.com\/archives\/([A-Z0-9]+)\/p\d{16}(?:\?[^\s)>"']*thread_ts=(\d{10}\.\d{6}))?/g;
 export function slackLinks(text) {
   const found = new Map();
-  for (const match of (text ?? "").matchAll(SLACK_LINK)) {
-    const url = match[0].split("?")[0];
-    const ts = match[2] ?? slackTs(url);
-    if (!found.has(`${match[1]}:${ts}`))
-      found.set(`${match[1]}:${ts}`, { url, channel: match[1], ts });
+  for (const [link] of (text ?? "").matchAll(new RegExp(SLACK_URL, "g"))) {
+    const url = link.split("?")[0],
+      channel = /archives\/([A-Z0-9]+)/.exec(url)[1];
+    const ts = /thread_ts=(\d{10}\.\d{6})/.exec(link)?.[1] ?? slackTs(url);
+    if (!found.has(`${channel}:${ts}`)) found.set(`${channel}:${ts}`, { url, channel, ts });
   }
   return [...found.values()];
 }
