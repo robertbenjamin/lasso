@@ -50,7 +50,7 @@ export default class Context extends View {
     this.prs = {}; // url -> { data, at, sig }
     // Saved, so /clear doesn't change the card. address -> { created, links }
     this.starts = load("starts", {});
-    this.threads = load("threads", {}); // Slack url -> { at, author, first, replies, summary }
+    this.threads = load("threads", {}); // Slack url -> { at, sign, summary, ...parseThread, where }
     this.open = load("open", false);
     this.othersOpen = new Set();
     this.agent = null;
@@ -110,23 +110,30 @@ export default class Context extends View {
     if (address) cx.spawn(() => askToLink(address));
   }
 
-  // The card's Slack threads that the agent read: their first line now, Haiku's summary after.
-  // shortcut: a thread is read once, so later replies don't show; read it again if that matters.
+  // The card's Slack threads: as lasso-data last read them (task.slackThreads), else as the
+  // agent read them. Haiku sums one up again when it gets a new reply.
   async slack(agent, path, cx) {
-    const todo = this.model(agent).card.filter(
-      (link) =>
-        link.kind === "slack" && !link.message && this.threads[link.url]?.summary === undefined,
-    );
-    for (const link of todo) {
-      const text = await readThread(path, slackTs(link.url));
+    const fresh = shared("task.slackThreads") ?? {};
+    const links = this.model(agent).card.filter((link) => link.kind === "slack" && !link.message);
+    for (const link of links) {
+      const kept = this.threads[link.url];
+      const read = fresh[link.url];
+      // The transcript is read once: lasso-data's reads are what bring new replies.
+      const text = read?.text ?? (kept ? null : await readThread(path, slackTs(link.url)));
       if (!text) continue;
-      this.threads[link.url] = { at: Date.now(), ...parseThread(text) };
+      const thread = { ...parseThread(text), where: read?.where ?? kept?.where ?? null };
+      const sign = JSON.stringify([thread.replies, thread.latest, thread.where]);
+      if (kept?.sign === sign) continue;
+      this.threads[link.url] = { ...kept, ...thread, sign, at: Date.now() };
       this.ver++;
       cx.notify();
-      // null: Haiku failed. It isn't asked again, so a broken `claude` doesn't run every 15 s.
-      this.threads[link.url].summary = await summarize(text);
-      for (const [url, thread] of Object.entries(this.threads))
-        if (Date.now() - thread.at > MONTH) delete this.threads[url];
+      // The old summary stays until Haiku answers, and when it fails (null).
+      const summary = await summarize(text);
+      this.threads[link.url].summary = summary ?? kept?.summary ?? null;
+      this.ver++;
+      cx.notify();
+      for (const [url, saved] of Object.entries(this.threads))
+        if (Date.now() - saved.at > MONTH) delete this.threads[url];
       localStorage.setItem("threads", JSON.stringify(this.threads));
     }
   }

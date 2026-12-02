@@ -160,7 +160,9 @@ const DEMOS = {
     threads: {
       "https://acme.slack.com/archives/C1/p1793274803396029": {
         author: "Ana Lee",
+        where: "#api",
         replies: 14,
+        latest: { author: "Bo", text: "Async job is in review, merging after lunch" },
         summary:
           "The team keeps the new draft categorization, which cut latency from 6 s to 1 s; drafts move to an async job",
       },
@@ -257,7 +259,9 @@ const DEMOS = {
     threads: {
       "https://acme.slack.com/archives/C1/p1793274803396029": {
         author: "Ana Lee",
+        where: "#checkout",
         replies: 6,
+        latest: { author: "Ben", text: "A short wait between retries fixes it here" },
         summary:
           "Checkout fails about one run in ten since the payment retry change; Ana suspects retries with no wait",
       },

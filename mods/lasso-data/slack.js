@@ -1,7 +1,7 @@
-// The Slack threads a thread of agents links, for its brief. Only links somebody typed into a
-// prompt: no search, no channel reads. A thread is read as it is now through Claude's own Slack
-// connector (bin/lasso-slack-thread). When it doesn't answer, the brief gets what an agent last
-// read of it.
+// The Slack threads a thread of agents links, for its brief and the Context panel. Only links
+// somebody typed into a prompt: no search, and of a channel only its name. A thread is read as
+// it is now through Claude's own Slack connector (bin/lasso-slack-thread). When it doesn't
+// answer, what an agent last read of it.
 
 import { exec, shared, setShared, terminals } from "herdr";
 import { bin, slackTs, readThread, linkedSlack, SLACK_URL } from "./lib/shared.js";
@@ -20,6 +20,8 @@ const HEAD = 500, // of a long thread, its start (the ask)
 // Shared state this file writes:
 //   task.slack  { [address]: { created, url, message } }  the Slack link each agent connected
 //               (herdr-slack-link). Kept across /clear, which starts a transcript without it.
+//   task.slackThreads  { [url]: { text, latest, where } }  each Slack thread as last read, for
+//               the Context panel. `where`: "#channel" or "DM with Ana", from the connector.
 
 const checked = new Set(); // addresses read since Herdr started, so an idle agent is read once
 
@@ -77,6 +79,15 @@ export function forgetGone(roots) {
   const kept = new Set([...linksOf.values()].flatMap(({ links }) => links.map((link) => link.url)));
   for (const cache of [read, connectorOff])
     for (const url of cache.keys()) if (!kept.has(url)) cache.delete(url);
+  publish();
+}
+
+function publish() {
+  const next = {};
+  for (const [url, { text, latest, where }] of read)
+    if (text) next[url] = { text, latest, where: where ?? null };
+  if (JSON.stringify(next) !== JSON.stringify(shared("task.slackThreads") ?? {}))
+    setShared("task.slackThreads", next);
 }
 
 // The Slack threads a text links, as [{ url, channel, ts }], each thread once. A link to a
@@ -92,11 +103,12 @@ export function slackLinks(text) {
   return [...found.values()];
 }
 
-// One "name: text" line per message. Haiku copies the thread, and two copies can differ by a
-// space: the count of messages is what tells a new reply.
+// An "in: <where>" line, then one "name: text" line per message. Haiku copies the thread, and
+// two copies can differ by a space: the count of messages is what tells a new reply.
 export const connectorThread = (stdout) => {
-  const text = stdout.trim();
-  return { text, latest: `messages${text.split("\n").filter(Boolean).length}`, via: "connector" };
+  const [, where = null, text] = /^(?:in: (.*)\n)?([\s\S]*)$/.exec(stdout.trim());
+  const count = text.split("\n").filter(Boolean).length;
+  return { text, where, latest: `messages${count}`, via: "connector" };
 };
 
 async function viaConnector(link, now) {
@@ -150,5 +162,6 @@ export async function threadSlack(members, paths, { connector = false, now = Dat
     if (kept.text)
       threads.push({ url: link.url, text: clipThread(kept.text), latest: kept.latest });
   }
+  publish();
   return { threads, mark: threads.map((thread) => `${thread.url}@${thread.latest}`).join("|") };
 }

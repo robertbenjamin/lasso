@@ -359,24 +359,37 @@ function github(view, ui, prs) {
 
 const slackName = (link) => (link.message ? "Slack message" : "Slack thread");
 
-// Each thread a card: its author, then Haiku's summary (the first line until it answers).
+// Each thread a card: its author and where it is, then Haiku's summary (the first line until
+// it answers), then the latest reply.
 function slack(view, ui, links) {
   if (!links.length) return null;
   const cards = links.map((link) => {
     const thread = view.threads[link.url],
-      text = thread?.summary ?? thread?.first;
+      text = thread?.summary ?? thread?.first,
+      latest = thread?.latest;
+    // A DM's link names no person: the connector's read says who, this only that it is one.
+    const where = thread?.where ?? (/\/archives\/D/.test(link.url) ? "DM" : null);
     return [
       ui
         .row(`slack-${link.key}`)
         .child(ui.fill(thread?.author ?? slackName(link), ui.t.muted))
         .child(
           ui.small(
-            [thread?.replies ? plural(thread.replies, "reply", "replies") : null, day(link.at)]
+            [
+              where,
+              thread?.replies ? plural(thread.replies, "reply", "replies") : null,
+              day(link.at),
+            ]
               .filter(Boolean)
               .join(" · "),
           ),
         ),
       text ? ui.text(text) : null,
+      latest
+        ? ui
+            .row(`slack-latest-${link.key}`)
+            .child(ui.fill(`↳ ${latest.author}: ${latest.text ?? "…"}`, ui.t.dim))
+        : null,
     ];
   });
   return section(ui, "slack", {

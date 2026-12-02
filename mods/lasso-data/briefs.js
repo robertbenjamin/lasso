@@ -248,10 +248,16 @@ export async function refreshBriefs() {
     const ofThread = threadPrs(members, paneOf, prs, sessionPrs);
     const statuses = members.map(({ agent }) => settled(agent.status));
     // A working thread gets no brief, so its Slack threads are not read either. The others get
-    // only free reads here: the connector waits for a brief Haiku makes (below).
-    let slack = statuses.includes("working")
-      ? { threads: [], mark: marks[root.address] ?? "" }
-      : await threadSlack(members, paths).catch(() => ({ threads: [], mark: "" }));
+    // only free reads here: the connector waits for a brief Haiku makes (below). The thread in
+    // focus is the exception: the Context panel shows its Slack thread, so it is read as it is now.
+    const focused = inFocus(members);
+    let slack =
+      statuses.includes("working") && !focused
+        ? { threads: [], mark: marks[root.address] ?? "" }
+        : await threadSlack(members, paths, { connector: focused }).catch(() => ({
+            threads: [],
+            mark: "",
+          }));
     keepMark(root.address, slack.mark);
     let print = threadPrint(members, ofThread, slack.mark);
     if (!briefDue(briefs[root.address], root, print, statuses, Date.now())) continue;

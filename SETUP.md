@@ -74,7 +74,7 @@ Tickets in the Context panel, ticket state in Inbox briefs, and a faster repo pi
 ### Slack
 
 The Slack threads a prompt links, in Inbox briefs and the Context panel. lasso reads a Slack thread only when a prompt links it. It
-never searches Slack or reads a channel.
+never searches Slack, and of a channel it reads only the name.
 
 **Best: Claude's Slack connector.** A connector links an app to their Claude account, once, like
 "Sign in with Slack". Claude Code then uses it too. It is on claude.ai Team and Enterprise plans.

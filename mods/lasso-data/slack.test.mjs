@@ -19,6 +19,13 @@ test("connectorThread marks a thread by its count of messages", () => {
   // The same thread copied with other spacing is not a new reply; a third message is.
   assert.equal(connectorThread("ann: ship  today?\n\nbo: yes").latest, "messages2");
   assert.equal(connectorThread("ann: ship today?\nbo: yes\nann: done").latest, "messages3");
+  // Where the thread is: its own first line, not a message.
+  const placed = connectorThread("in: #deploys\nann: ship today?\nbo: yes");
+  assert.deepEqual(
+    [placed.where, placed.text, placed.latest],
+    ["#deploys", "ann: ship today?\nbo: yes", "messages2"],
+  );
+  assert.equal(one.where, null);
 });
 
 test("the connector is asked only for a brief Haiku makes, a free read every 2 minutes", () => {

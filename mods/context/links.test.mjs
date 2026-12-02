@@ -123,18 +123,56 @@ test("slack", () => {
     author: "Ana Lee",
     first: "Bo can you check the deploy for @team?",
     replies: 3,
+    latest: null,
+  });
+  const replied = [
+    thread,
+    "From: Bo <bo@acme.com> (U2)",
+    "Message TS: 1793274803.396030",
+    "",
+    "on it",
+    "--- Reply 2 of 2 ---",
+    "From: Cy <cy@acme.com> (U3)",
+    "Message TS: 1793274803.396031",
+    "",
+    "<https://x.dev/b|fixed>, ship it",
+  ];
+  assert.deepEqual(parseThread(replied.join("\n")).latest, {
+    author: "Cy",
+    text: "fixed, ship it",
   });
   assert.deepEqual(
     parseThread(
       "THREAD: `CreateDraft` is slow [Ana Lee <ana@acme.com>]\n\n> Ana Lee <ana@acme.com>: still\nslow\n> Bo <bo@acme.com>: ok",
     ),
-    { author: "Ana Lee", first: "`CreateDraft` is slow", replies: 2 },
+    {
+      author: "Ana Lee",
+      first: "`CreateDraft` is slow",
+      replies: 2,
+      latest: { author: "Bo", text: "ok" },
+    },
+  );
+  // A bot's parent message has no text on its THREAD line: it is quoted below it.
+  assert.deepEqual(
+    parseThread("THREAD: [Bot <bot@acme.com>]\n> > PR #237 is ready\n\n> Mo <mo@acme.com>: up"),
+    { author: "Bot", first: "PR #237 is ready", replies: 1, latest: { author: "Mo", text: "up" } },
   );
   assert.deepEqual(parseThread("=== THREAD PARENT MESSAGE ===\nFrom: Bot\nMessage TS: 1.2"), {
     author: "Bot",
     first: null,
     replies: 0,
+    latest: null,
   });
+  // lasso-slack-thread's "name: text" lines.
+  assert.deepEqual(
+    parseThread("Ana, PM: is it broken?\nBo: yes since the deploy\nAna, PM: fixing"),
+    {
+      author: "Ana, PM",
+      first: "is it broken?",
+      replies: 2,
+      latest: { author: "Ana, PM", text: "fixing" },
+    },
+  );
 });
 
 test("rules", () => {
