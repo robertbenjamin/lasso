@@ -294,6 +294,12 @@ export default class Context extends View {
         this.posed.clear();
         cx.notify();
       });
+      // The rows that folded away go once their fold is done.
+      if (this.leaving?.length)
+        cx.timer.after(400, (cx) => {
+          this.leaving = null;
+          cx.notify();
+        });
     }
     return view;
   }

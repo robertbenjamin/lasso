@@ -443,14 +443,17 @@ function slack(view, ui, link) {
   });
 }
 
-// Each step row's text, by its prompt's time. A row that is new grows in; one whose text
-// changed (Haiku's words replace yours) is wiped in from the left. Each change draws its row
-// once in the start pose: `view.posing` asks main.js to move to the end pose a frame later, and
-// `transition` animates the move. `n` counts the changes, so each starts on a new element.
+// Each step row's text, by its prompt's time. A new row opens while the row it pushes out
+// folds away, so the card keeps its height; one whose text changed (Haiku's words replace yours)
+// is wiped in from the left. Each change draws its rows once in the start pose: `view.posing`
+// asks main.js to move to the end pose a frame later, and `transition` animates the move. `n`
+// counts the changes, so each starts on a new element.
 function stepMotion(view, steps) {
   const agent = view.agent?.address,
     was = view.stepRows?.agent === agent ? view.stepRows.rows : null;
+  if (!was) view.leaving = null;
   const rows = new Map();
+  let entered = false;
   view.posed ??= new Set();
   for (const step of steps) {
     const key = step.at ?? step.prompt,
@@ -458,24 +461,80 @@ function stepMotion(view, steps) {
     if (!was || old?.text === step.text) rows.set(key, old ?? { text: step.text, n: 0 });
     else {
       rows.set(key, { text: step.text, n: (old?.n ?? 0) + 1, kind: old ? "sweep" : "enter" });
+      entered ||= !old;
       view.posed.add(key);
       view.posing = true;
     }
   }
-  view.stepRows = { agent, rows };
+  // A row a new one pushed out stays a moment, where it was, to fold away.
+  if (entered) {
+    const order = view.stepRows.order ?? [];
+    view.leaving = order
+      .map((step, i) => ({ step, i }))
+      .filter(({ step }) => !rows.has(step.at ?? step.prompt));
+    for (const { step } of view.leaving) view.posed.add(`leave:${step.at ?? step.prompt}`);
+  }
+  view.stepRows = { agent, rows, order: steps };
   return (step) => {
     const key = step.at ?? step.prompt;
     return { key, ...rows.get(key), start: view.posed.has(key) };
   };
 }
 
-const GROW = { duration: 220, easing: "ease-out" },
+const OPEN = { duration: 260, easing: "ease-in-out" },
+  RISE = { duration: 340, delay: 40, easing: "ease-out" },
+  FADE_IN = { duration: 220, delay: 90, easing: "ease-out" },
+  FADE_OUT = { duration: 140, easing: "ease-out" },
+  GLOW = { duration: 1100, delay: 350, easing: "ease-out" },
   WIPE = { duration: 420, easing: "ease-out" };
 
-// What the agent did, then the prompts that steered the chat, the latest one lit.
-function conversation(view, ui) {
-  const recap = view.vm.recap;
-  if (!recap?.summary) return null;
+// A row's box that opens (or folds) its height, with the row's hover reach.
+const rowBox = (id, open) =>
+  div()
+    .id(id)
+    .relative()
+    .flex_none()
+    .mx(-HOVER)
+    .px(HOVER)
+    .overflow_hidden()
+    .h(open ? ROW : 0)
+    .transition("height", OPEN);
+
+// A new row: it opens, its text rises into place and fades in, and a soft light behind it
+// fades out.
+const entering = (ui, id, start, row) =>
+  rowBox(id, !start)
+    .child(
+      div()
+        .absolute()
+        .top(0)
+        .left(0)
+        .size_full()
+        .rounded(RADIUS_SM)
+        .bg(ui.t.selection)
+        .opacity(start ? 1 : 0)
+        .transition("opacity", GLOW),
+    )
+    .child(
+      div()
+        .relative()
+        .top(start ? 8 : 0)
+        .opacity(start ? 0 : 1)
+        .transition("top", RISE)
+        .transition("opacity", FADE_IN)
+        .child(row),
+    );
+
+// A row a new one pushed out: it fades and folds away.
+const leaving = (id, start, row) =>
+  rowBox(id, start)
+    .opacity(start ? 1 : 0)
+    .transition("opacity", FADE_OUT)
+    .child(row);
+
+// One step row: its dot, its text and its time. A click on a prompt scrolls the agent's chat
+// to it and the reply below.
+function stepRow(view, ui, step, { id, last, wipe, motion }) {
   const { t } = ui,
     today = new Date().toDateString();
   const when = (ms) =>
@@ -484,68 +543,79 @@ function conversation(view, ui) {
       : new Date(ms).toDateString() === today
         ? new Date(ms).toTimeString().slice(0, 5)
         : day(ms);
+  const jump =
+    step.prompt &&
+    ((_e, cx) => {
+      cx.stop_propagation();
+      if (view.scrolling) return;
+      view.scrolling = true;
+      cx.spawn(async () => {
+        await scrollToPrompt(view.agent.address, step);
+        view.scrolling = false;
+      });
+    });
+  const text = ui
+    .fill(step.text, last ? t.foreground : t.muted)
+    .relative()
+    .when(motion?.kind === "sweep", (el) =>
+      el.child(
+        div()
+          .id(`wipe-${motion.key}-${motion.n}`)
+          .absolute()
+          .top(0)
+          .h_full()
+          .w(wipe)
+          .bg(t.surface)
+          .left(motion.start ? 0 : wipe)
+          .transition("left", WIPE),
+      ),
+    );
+  return ui
+    .row(id, null, jump || null)
+    .child(ui.mark(last ? t.foreground : t.dim))
+    .child(text)
+    .child(ui.small(when(step.at)));
+}
+
+// What the agent did, then the prompts that steered the chat, the latest one lit.
+function conversation(view, ui) {
+  const recap = view.vm.recap;
+  if (!recap?.summary) return null;
+  const { t } = ui;
   const steps = withLatest(recap.steps, view.vm.latest),
     motion = stepMotion(view, steps),
     // The wipe crosses the whole card, which is a touch wider than the text.
     wipe = view.listWidth ?? 320;
+  const rows = steps.map((step, i) => {
+    const move = motion(step),
+      row = stepRow(view, ui, step, {
+        id: `step-${i}`,
+        last: i === steps.length - 1,
+        wipe,
+        motion: move,
+      });
+    return move.kind === "enter"
+      ? entering(ui, `grow-${move.key}-${move.n}`, move.start, row)
+      : row;
+  });
+  // Each row a new one pushed out, back where it was, folding away.
+  for (const { step, i } of [...(view.leaving ?? [])].reverse()) {
+    const key = step.at ?? step.prompt;
+    rows.splice(
+      i,
+      0,
+      leaving(
+        `leave-${key}`,
+        view.posed.has(`leave:${key}`),
+        stepRow(view, ui, step, { id: `leave-row-${key}`, last: false, wipe }),
+      ),
+    );
+  }
   return section(ui, "chat", {
     icon: ui.logo("chat", t.dim),
     name: "Conversation",
     cards: [
-      [
-        ui.row("chat-summary").child(ui.fill(recap.summary)),
-        steps.length ? BREAK : null,
-        ...steps.map((step, i) => {
-          const last = i === steps.length - 1,
-            { key, n, kind, start } = motion(step);
-          // A step is your prompt; a click scrolls the agent's chat to it and the reply below.
-          const jump =
-            step.prompt &&
-            ((_e, cx) => {
-              cx.stop_propagation();
-              if (view.scrolling) return;
-              view.scrolling = true;
-              cx.spawn(async () => {
-                await scrollToPrompt(view.agent.address, step);
-                view.scrolling = false;
-              });
-            });
-          const text = ui
-            .fill(step.text, last ? t.foreground : t.muted)
-            .relative()
-            .when(kind === "sweep", (el) =>
-              el.child(
-                div()
-                  .id(`wipe-${key}-${n}`)
-                  .absolute()
-                  .top(0)
-                  .h_full()
-                  .w(wipe)
-                  .bg(t.surface)
-                  .left(start ? 0 : wipe)
-                  .transition("left", WIPE),
-              ),
-            );
-          const row = ui
-            .row(`step-${i}`, null, jump || null)
-            .child(ui.mark(last ? t.foreground : t.dim))
-            .child(text)
-            .child(ui.small(when(step.at)));
-          return kind !== "enter"
-            ? row
-            : div()
-                .id(`grow-${key}-${n}`)
-                .flex_none()
-                .mx(-HOVER)
-                .px(HOVER)
-                .overflow_hidden()
-                .h(start ? 0 : ROW)
-                .opacity(start ? 0 : 1)
-                .transition("height", GROW)
-                .transition("opacity", { ...GROW, delay: 60 })
-                .child(row);
-        }),
-      ],
+      [ui.row("chat-summary").child(ui.fill(recap.summary)), steps.length ? BREAK : null, ...rows],
     ],
   });
 }
