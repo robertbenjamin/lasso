@@ -9,7 +9,7 @@
 #   - links herdr-agents.md into ~/.claude/rules/, so Claude Code loads it in every session
 #   - adds lasso's shortcuts to your keys.json (lasso-keys); a key you already use stays yours
 #   - installs the lasso-jump Claude Code plugin
-#   - connects Linear and Slack (herdr-connect): asks for a Linear key, opens the Slack connector
+#   - offers to connect Linear and Slack (optional, herdr-connect): asks for a Linear key, opens the Slack connector
 # --yes: ask nothing, take the defaults.
 emulate -L zsh
 setopt err_exit
@@ -206,9 +206,13 @@ else
   warn "trust worktrees once: ${B}cd $(home $wt) && claude${N}, choose Yes, quit"
 fi
 
-step "Connecting Linear and Slack"
+step "Connecting Linear and Slack (optional)"
 connect=$($APP/bin/herdr-connect) || true
 print -r -- $connect | sed 's/^/  /'
+# Optional: lasso works without them, with those features off.
+if [[ -n $ask && $connect == *✗* ]] && ! read -q "?  Connect them now? You can do it later with herdr-connect. [y/N] "; then
+  print; ask=
+fi
 if [[ -n $ask && $connect == *'✗ Linear'* ]]; then $APP/bin/herdr-connect linear || true; fi
 if [[ -n $ask && $connect == *'✗ Slack'* ]]; then
   if read -q "?  Open claude.ai to connect Slack now? [y/N] "; then
@@ -220,7 +224,7 @@ if [[ -n $ask && $connect == *'✗ Slack'* ]]; then
 fi
 # Asked: check again, they may have connected one.
 if [[ $connect == *✗* ]] && { [[ -z $ask ]] || ! $APP/bin/herdr-connect >/dev/null; }; then
-  warn "Linear or Slack is not connected, so some features won't work: run ${B}herdr-connect${N} to see which"
+  print "  ${D}Not connected yet, so those features are off. Connect any time: ${B}herdr-connect${N}"
 fi
 
 $APP/bin/herdr-mods-sync status --quiet >/dev/null 2>&1 \

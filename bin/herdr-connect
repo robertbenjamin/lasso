@@ -38,7 +38,7 @@ status() {
   if [[ -n $key ]] && linear_ok <<<$key; then print "✓ Linear: API key works"
   else
     off=1
-    print "✗ Linear: not connected. Without it: no tickets in the Context panel, no ticket state in"
+    print "✗ Linear: not connected (optional). Without it: no tickets in the Context panel, no ticket state in"
     print "  Inbox briefs, and New work picks the repo slower."
     print "  Get a key: Linear → Settings → Account → Security & access → New API key."
     print "  Then run herdr-connect linear and paste it (it stays hidden)."
@@ -48,7 +48,7 @@ status() {
   elif connector_ok; then print "✓ Slack: Claude's Slack connector is connected"
   else
     off=1
-    print "✗ Slack: not connected. Without it: Inbox briefs and the Context panel can't read the"
+    print "✗ Slack: not connected (optional). Without it: Inbox briefs and the Context panel can't read the"
     print "  Slack threads your prompts link."
     print "  Connect: open $SLACK_URL and click Connect (Team and Enterprise"
     print "  plans; your admin may need to allow it first). Or save a Slack token: herdr-connect slack"

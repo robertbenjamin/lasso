@@ -48,17 +48,17 @@ are doing at each step, and keep the person's work safe.
 
 **Check:** `herdr-conf workRoot` prints the folder, and `command -v herdr-child` finds it.
 
-## 3. Connect Linear and Slack
+## 3. Connect Linear and Slack (optional)
 
-lasso expects both. Run `herdr-connect`: it says what is connected, and which features don't work
-while one is not. For each one that is not connected, in this order:
+**Optional.** lasso works without them, with a few features off. Run `herdr-connect`: it says
+what is connected, and which features are off while one is not.
 
-1. First, in one message, list the pages you will open and what they will do on each (Linear's
-   API key page, then claude.ai's Slack connector page). Open nothing yet.
-2. Then go through them one at a time, as below. Ask before you open each page.
-
-When they don't use one, or can't connect it, tell them in one line which features won't work,
-then move on.
+1. Ask once, in one message: "Connect Linear and Slack now? Optional, about two minutes. They
+   add: <the features of each one that is not connected>." List the pages you would open
+   (Linear's API key page, claude.ai's Slack connector page). Open nothing yet.
+2. On no: say they can run `herdr-connect` any time, and go to step 4.
+3. On yes: go through them one at a time, as below. Ask before you open each page. When one
+   can't be connected, say in one line which features stay off, then move on.
 
 ### Linear
 
@@ -102,5 +102,5 @@ paste a ticket, a PR link or a note, and an agent starts on it.
 
 **Check:** `herdr-app status` shows `"errors": []`.
 
-End with a short summary: what is connected (and which features are off without the rest), and
+End with a short summary: what is connected (and which features are off, with `herdr-connect` to add them later), and
 the safety net line again.

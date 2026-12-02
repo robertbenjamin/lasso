@@ -17,8 +17,8 @@ who needs you and which PR is waiting.
 
 ## 🚀 Setup
 
-Paste this into Claude Code. It checks what is missing, installs lasso and connects Linear and
-Slack with you:
+Paste this into Claude Code. It checks what is missing, installs lasso and offers to connect
+Linear and Slack (optional):
 
 ```
 Set up lasso by following https://github.com/robertbenjamin/lasso/blob/main/SETUP.md
@@ -35,8 +35,8 @@ Code logged in with claude.ai, and the GitHub CLI logged in (`gh auth login`). T
 gh repo clone robertbenjamin/lasso /tmp/lasso && /tmp/lasso/install.sh
 ```
 
-lasso expects Linear and Slack. Without them, the features below don't work. `herdr-connect`
-checks both.
+Linear and Slack are optional. Without them, the features below are off. `herdr-connect`
+checks both, any time.
 
 | Service   | What needs it                                       | How                                                                                                                            |
 | --------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |

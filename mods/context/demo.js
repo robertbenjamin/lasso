@@ -249,7 +249,19 @@ const DEMOS = {
   // What the tour's scripted agent "works on" (mods/tour): a ticket, its PR and a recap.
   tour: () => ({
     demo: "sample data",
-    vm: { ticket: "SHOP-42", card: [issueLink("SHOP-42"), prLink(128)], more: [] },
+    vm: {
+      ticket: "SHOP-42",
+      card: [issueLink("SHOP-42"), slackLink("1793274803396029"), prLink(128)],
+      more: [],
+    },
+    threads: {
+      "https://acme.slack.com/archives/C1/p1793274803396029": {
+        author: "Ana Lee",
+        replies: 6,
+        summary:
+          "Checkout fails about one run in ten since the payment retry change; Ana suspects retries with no wait",
+      },
+    },
     issues: {
       "SHOP-42": {
         data: issue("SHOP-42", "Checkout test fails one run in ten", S.progress, {
