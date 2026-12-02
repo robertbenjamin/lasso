@@ -470,3 +470,17 @@ test("reviewSummary on someone else's PR: your own review", () => {
     "their conflicts are not yours to fix",
   );
 });
+
+test("reviewSummary with no review decision says what reviews the PR has, never a bare word", () => {
+  const none = (x) => pr({ reviewDecision: null, mergeable: "CONFLICTING", ...x });
+  assert.equal(reviewSummary(none({})).state.text, "No reviews yet");
+  assert.equal(
+    reviewSummary(none({ latestReviews: { nodes: [{ state: "APPROVED" }] } })).state.text,
+    "Approved",
+  );
+  assert.equal(
+    reviewSummary(none({ latestReviews: { nodes: [{ state: "COMMENTED" }] } })).state.text,
+    "Commented on",
+  );
+  assert.equal(reviewSummary(none({ isDraft: true })).state.text, "Draft, not in review yet");
+});

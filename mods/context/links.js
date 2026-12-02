@@ -82,6 +82,15 @@ const SHORT = [
   [/^(\d+) answered comments? to resolve/, (m) => `${m[1]} to resolve`],
   [/^Auto-merge on/, () => "Auto-merge"],
 ];
+// No review decision from GitHub (no review required, or a draft): what reviews it has.
+function noDecision(pr) {
+  if (pr.isDraft) return "Draft, not in review yet";
+  const states = (pr.latestReviews?.nodes ?? []).map((review) => review.state);
+  if (states.includes("CHANGES_REQUESTED")) return "Changes requested";
+  if (states.includes("APPROVED")) return "Approved";
+  return states.length ? "Commented on" : "No reviews yet";
+}
+
 export function reviewSummary(pr, requested = false) {
   const lines = readiness(pr);
   const theirs = reviewing(pr) && pr.state === "OPEN";
@@ -106,7 +115,7 @@ export function reviewSummary(pr, requested = false) {
       yours ??
       (state
         ? { ...state, text: /^(Changes requested|Approved|Needs review)/.exec(state.text)[1] }
-        : { text: pr.isDraft ? "Draft" : "Review", tone: "dim" }),
+        : { text: noDecision(pr), tone: "dim" }),
     extra,
     url: lines.find((line) => line.url)?.url ?? null,
     all: lines.map((line) => line.text).join("\n"),

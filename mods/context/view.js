@@ -336,13 +336,15 @@ function prRows(view, ui, link) {
       checks.filter((check) => check.state === state).reduce((n, check) => n + check.count, 0);
     const failed = count("failed"),
       running = count("running"),
-      passed = count("passed") + count("skipped");
+      passed = count("passed") + count("skipped"),
+      cancelled = count("cancelled");
     const names = (state) =>
       checks.filter((check) => check.state === state).map((check) => check.name);
     const parts = [
       failed && `${failed} failing`,
       running && `${running} running`,
       passed && `${passed} passed`,
+      cancelled && `${cancelled} cancelled`,
     ].filter(Boolean);
     facts.push({
       id: `checks-${link.key}`,
@@ -350,7 +352,7 @@ function prRows(view, ui, link) {
       // The theme's ansi2 is olive and close to dim in dark mode: use the PR chips' green.
       color: failed ? t[CHECK.failed] : running ? t.dim : pastelFill(t, "ansi2").fg,
       strong: failed > 0,
-      value: ui.fill(parts.join(" · ") || "none", failed ? t.foreground : t.muted),
+      value: ui.fill(parts.join(" · "), failed ? t.foreground : t.muted),
       tooltip:
         [
           names("failed").length && `Failing: ${names("failed").join(", ")}`,
