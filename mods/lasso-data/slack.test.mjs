@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clipThread, connectorThread, upToDate, slackLinks } from "./slack.js";
+import { clipThread, upToDate, slackLinks } from "./slack.js";
+import { connectorThread } from "./lib/shared.js";
 import { slackTs } from "./lib/shared.js";
 
 test("clipThread keeps the start and the end of a long thread", () => {

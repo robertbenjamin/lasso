@@ -1,30 +1,48 @@
 #!/bin/zsh
-# herdr-slack-link <slack link> [--parent <thread ts>] [--message] | --unlink: connects one Slack
-# thread, or one message in no thread, to the agent that runs it, or takes it off. It saves nothing: the line it prints
-# stays in the agent's transcript, and the Context panel and the Inbox read the latest one
-# (lib/slack.js). A reply's link names its thread (thread_ts), and that thread is linked.
+# herdr-slack-link [--agent <address> --created <ms>] <slack link> [--parent <ts>] [--message]
+#   | --unlink: connects one Slack thread, or one message in no thread, to an agent, or takes it
+# off. Saved in lasso's slack-links.json as { [address]: { created, url, message } } (url null:
+# unlinked); the Context panel and the Inbox read it. `created`, the agent's start, tells a new
+# agent at the same address. Run in an agent, it is that agent. A reply's link names its thread
+# (thread_ts), and that thread is linked.
 #   --parent TS   the thread of a reply whose link does not name it (the agent read it)
 #   --message     a message in no thread: linked as itself, with no summary
 #   --unlink      no Slack link: the task's own Slack links don't show either
 emulate -L zsh
+setopt err_exit pipe_fail
 source ${0:A:h}/lib.zsh
-url= parent= kind=thread
+FILE=${LASSO_SLACK_LINKS:-${LASSO_BIN:h}/slack-links.json} # the env: for tests
+url= parent= kind=thread agent=${HC_TERMINAL_ID:-} created= unlink=
 while (( $# )); do
   case $1 in
-    --parent) (( $# >= 2 )) || usage_error "--parent takes a thread ts"; parent=$2; shift 2 ;;
+    --agent|--created|--parent) (( $# >= 2 )) || usage_error "$1 takes a value"
+      typeset ${1#--}=$2; shift 2 ;;
     --message) kind=message; shift ;;
-    --unlink) print "Unlinked Slack"; exit 0 ;;
+    --unlink) unlink=1; shift ;;
     -*) usage_error "no option $1" ;;
     *) url=$1; shift ;;
   esac
 done
-[[ $url =~ '^(https://[a-z0-9-]+\.slack\.com/archives/[A-Z0-9]+)/p([0-9]{16})' ]] \
-  || usage_error "give a Slack message link"
-base=$match[1] ts=$match[2]
-[[ $url =~ 'thread_ts=([0-9]{10}\.[0-9]{6})' ]] && parent=$match[1]
-if [[ -n $parent ]]; then
-  [[ $parent =~ '^[0-9]{10}\.[0-9]{6}$' ]] || usage_error "--parent takes a ts like 1793274803.396029"
-  print "Linked Slack thread: $base/p${parent/./}"
-else
-  print "Linked Slack ${kind}: $base/p$ts"
+if [[ -z $unlink ]]; then
+  [[ $url =~ '^(https://[a-z0-9-]+\.slack\.com/archives/[A-Z0-9]+)/p([0-9]{16})' ]] \
+    || usage_error "give a Slack message link"
+  base=$match[1] ts=$match[2]
+  [[ $url =~ 'thread_ts=([0-9]{10}\.[0-9]{6})' ]] && parent=$match[1]
+  if [[ -n $parent ]]; then
+    [[ $parent =~ '^[0-9]{10}\.[0-9]{6}$' ]] || usage_error "--parent takes a ts like 1793274803.396029"
+    url=$base/p${parent/./} kind=thread
+  else
+    url=$base/p$ts
+  fi
 fi
+[[ -n $agent ]] || usage_error "run it in a Herdr agent, or give --agent"
+[[ -n $created ]] || created=$(hc get $agent | jq -e .created_ms)
+[[ $created == <-> ]] || usage_error "--created takes the agent's start in ms"
+
+[[ -s $FILE ]] || print '{}' > $FILE
+jq --arg agent $agent --argjson created $created --arg url "$url" --argjson message \
+  ${${kind:#message}:+false}${${(M)kind:#message}:+true} \
+  '.[$agent] = { created: $created, url: (if $url == "" then null else $url end), message: $message }' \
+  $FILE > $FILE.tmp
+mv $FILE.tmp $FILE
+if [[ -n $unlink ]]; then print "Unlinked Slack"; else print "Linked Slack ${kind}: $url"; fi

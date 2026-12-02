@@ -3,7 +3,7 @@
 import { View } from "gpui-kit";
 import { terminals, focused, theme, shared, layout, props } from "herdr";
 import { parse, deployFinal, parseThread, withLinked, mainLinks } from "./links.js";
-import { readStart, summarize, readBranch, fetchPrs, askToLink, askToUnlink } from "./sources.js";
+import { readStart, readBranch, fetchPrs, linkSlack } from "./sources.js";
 import { panel } from "./view.js";
 import { demoView, sampleFor } from "./demo.js";
 import {
@@ -15,12 +15,14 @@ import {
   focusedTerminal,
   fetchIssues,
   readThread,
+  readSlackThread,
   slackTs,
+  savedSlackLinks,
+  slackLinkOf,
 } from "./lib/shared.js";
 
 const MINUTE = 60000,
-  MONTH = 30 * 86400000,
-  SUMMARY_VERSION = 2;
+  MONTH = 30 * 86400000;
 
 const shown = () => {
   const root = layout(),
@@ -51,7 +53,8 @@ export default class Context extends View {
     this.prs = {}; // url -> { data, at, sig }
     // Saved, so /clear doesn't change the card. address -> { created, links }
     this.starts = load("starts", {});
-    this.threads = load("threads", {}); // Slack url -> { at, sign, summary, ...parseThread, where }
+    this.threads = load("threads", {}); // Slack url -> { at, sign, ...parseThread, where }
+    this.slackLinks = {}; // slack-links.json
     this.open = load("open", false);
     this.othersOpen = new Set();
     this.agent = null;
@@ -67,6 +70,7 @@ export default class Context extends View {
     cx.spawn(async (cx) => {
       try {
         await loadConf();
+        this.slackLinks = await savedSlackLinks();
         const path = transcriptOf(agent);
         if (path) await this.start(agent, path);
         if (agent.cwd)
@@ -99,46 +103,46 @@ export default class Context extends View {
     localStorage.setItem("starts", JSON.stringify(this.starts));
   }
 
-  // The Slack link the agent connected (mods/lasso-data, task.slack).
-  // The agent's Slack link, false when it unlinked Slack, or null.
+  // The agent's Slack link (herdr-slack-link), false when it unlinked Slack, or null.
   linkedOf(agent) {
-    const saved = shared("task.slack")?.[agent.address];
-    if (saved?.created !== agent.created_ms) return null;
+    const saved = slackLinkOf(this.slackLinks, agent);
+    if (!saved) return null;
     const link = saved.url && parse(saved.url);
     return link ? { ...link, message: saved.message } : false;
   }
 
-  linkSlack(cx) {
-    const address = this.agent?.address;
-    if (address) cx.spawn(() => askToLink(address));
-  }
-
-  unlinkSlack(cx) {
-    const address = this.agent?.address;
-    if (address) cx.spawn(() => askToUnlink(address));
-  }
-
-  // The card's Slack threads: as lasso-data last read them (task.slackThreads), else as the
-  // agent read them. Haiku sums one up again when it gets a new reply.
-  async slack(agent, path, cx) {
-    const fresh = shared("task.slackThreads") ?? {};
-    const links = this.model(agent).card.filter((link) => link.kind === "slack" && !link.message);
-    for (const link of links) {
-      const kept = this.threads[link.url];
-      const read = fresh[link.url];
-      // The transcript is read once: lasso-data's reads are what bring new replies.
-      const text = read?.text ?? (kept ? null : await readThread(path, slackTs(link.url)));
-      if (!text) continue;
-      const thread = { ...parseThread(text), where: read?.where ?? kept?.where ?? null };
-      // SUMMARY_VERSION: a new summary prompt sums each thread up once more.
-      const sign = JSON.stringify([SUMMARY_VERSION, thread.replies, thread.latest, thread.where]);
-      if (kept?.sign === sign) continue;
-      this.threads[link.url] = { ...kept, ...thread, sign, at: Date.now() };
+  // Link Slack and unlink: saved at once, then shown at once.
+  linkSlack(cx, unlink = false) {
+    const agent = this.agent;
+    if (!agent) return;
+    cx.spawn(async (cx) => {
+      if (!(await linkSlack(agent, unlink))) return;
+      this.slackLinks = await savedSlackLinks();
       this.ver++;
       cx.notify();
-      // The old summary stays until Haiku answers, and when it fails (null).
-      const summary = await summarize(text);
-      this.threads[link.url].summary = summary ?? kept?.summary ?? null;
+      const path = transcriptOf(agent);
+      await this.slack(agent, path, cx);
+    });
+  }
+
+  // The card's Slack threads and messages: as lasso-data last read them (task.slackThreads),
+  // else as the agent read them, else read here once, so one just linked shows in seconds.
+  async slack(agent, path, cx) {
+    const fresh = shared("task.slackThreads") ?? {};
+    for (const link of this.model(agent).card.filter((link) => link.kind === "slack")) {
+      const kept = this.threads[link.url];
+      let read = fresh[link.url];
+      if (!read && !kept) {
+        const text = path ? await readThread(path, slackTs(link.url)) : null;
+        read = text ? { text } : await readSlackThread(link.url);
+      }
+      // A failed read is kept empty: lasso-data's next read fills it, not a read every 15 s.
+      const thread = read?.text
+        ? { ...parseThread(read.text), where: read.where ?? kept?.where ?? null }
+        : (kept ?? {});
+      const sign = JSON.stringify(thread);
+      if (kept?.sign === sign) continue;
+      this.threads[link.url] = { ...thread, sign, at: Date.now() };
       this.ver++;
       cx.notify();
       for (const [url, saved] of Object.entries(this.threads))
@@ -253,8 +257,7 @@ export default class Context extends View {
     };
     const recap = ofAgent("task.recaps"),
       latest = ofAgent("task.latest");
-    const linked = ofAgent("task.slack");
-    const vmKey = `${this.ver}|${shared("task.prs")?.at}|${this.agent?.address}|${recap?.at}|${latest?.at}|${linked?.url}`;
+    const vmKey = `${this.ver}|${shared("task.prs")?.at}|${this.agent?.address}|${recap?.at}|${latest?.at}`;
     if (vmKey !== this.vmKey) {
       this.vmKey = vmKey;
       const mine = new Map(yourPrs().map((pr) => [pr.url.toLowerCase(), pr]));

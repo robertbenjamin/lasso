@@ -3,8 +3,16 @@
 // it is now through Claude's own Slack connector (bin/lasso-slack-thread). When it doesn't
 // answer, what an agent last read of it.
 
-import { exec, shared, setShared, terminals } from "herdr";
-import { bin, slackTs, readThread, linkedSlack, SLACK_URL } from "./lib/shared.js";
+import { exec, shared, setShared } from "herdr";
+import {
+  bin,
+  slackTs,
+  readThread,
+  savedSlackLinks,
+  slackLinkOf,
+  connectorThread,
+  SLACK_URL,
+} from "./lib/shared.js";
 import { readSession } from "./titles.js";
 
 const THREADS = 2; // Slack threads read for one brief
@@ -18,28 +26,8 @@ const HEAD = 500, // of a long thread, its start (the ask)
   TAIL = 1000; // and its end (where it stands)
 
 // Shared state this file writes:
-//   task.slack  { [address]: { created, url, message } }  the Slack link each agent connected
-//               (herdr-slack-link). url null: it unlinked Slack. Kept across /clear, which starts a transcript without it.
 //   task.slackThreads  { [url]: { text, latest, where } }  each Slack thread as last read, for
 //               the Context panel. `where`: "#channel" or "DM with Ana", from the connector.
-
-const checked = new Set(); // addresses read since Herdr started, so an idle agent is read once
-
-// Only an agent at work runs herdr-slack-link, so only those are read again.
-export async function refreshLinked() {
-  const paths = shared("task.transcripts") ?? {},
-    old = shared("task.slack") ?? {},
-    next = {};
-  for (const agent of terminals()) {
-    const kept = old[agent.address]?.created === agent.created_ms ? old[agent.address] : null;
-    const path = paths[agent.address];
-    const read = path && (agent.status === "working" || !checked.has(agent.address));
-    const found = read ? await linkedSlack(path).catch(() => null) : null;
-    if (read) checked.add(agent.address);
-    if (found || kept) next[agent.address] = found ? { created: agent.created_ms, ...found } : kept;
-  }
-  if (JSON.stringify(next) !== JSON.stringify(old)) setShared("task.slack", next);
-}
 
 // Kept between runs, so a quiet thread costs nothing: its links until an agent takes a new
 // turn, and each Slack thread's text for EVERY.
@@ -53,10 +41,10 @@ export const clipThread = (text) =>
 
 async function linksIn(members, paths) {
   const root = members[0].agent;
-  // The thread the lead agent connected is the one: a message has none.
-  const linked = shared("task.slack")?.[root.address];
+  // The Slack link the lead agent connected is the one (herdr-slack-link).
+  const linked = slackLinkOf(await savedSlackLinks(), root);
   const key = [
-    JSON.stringify(linked ?? null),
+    JSON.stringify(linked),
     ...members.map(({ agent }) => `${agent.address}:${agent.created_ms}:${agent.turn}`),
   ].join("|");
   const kept = linksOf.get(root.address);
@@ -68,8 +56,7 @@ async function linksIn(members, paths) {
   );
   const typed = sessions.flatMap((session) => [session?.opening, ...(session?.prompts ?? [])]);
   let links = slackLinks(typed.filter(Boolean).join("\n")).slice(0, THREADS);
-  if (linked?.created === root.created_ms)
-    links = linked.url && !linked.message ? slackLinks(linked.url) : [];
+  if (linked) links = linked.url ? slackLinks(linked.url) : [];
   linksOf.set(root.address, { key, links });
   return links;
 }
@@ -103,14 +90,6 @@ export function slackLinks(text) {
   }
   return [...found.values()];
 }
-
-// An "in: <where>" line, then one "name: text" line per message. Haiku copies the thread, and
-// two copies can differ by a space: the count of messages is what tells a new reply.
-export const connectorThread = (stdout) => {
-  const [, where = null, text] = /^(?:in: (.*)\n)?([\s\S]*)$/.exec(stdout.trim());
-  const count = text.split("\n").filter(Boolean).length;
-  return { text, where, latest: `messages${count}`, via: "connector" };
-};
 
 async function viaConnector(link, now) {
   const off = connectorOff.get(link.url);

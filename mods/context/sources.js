@@ -1,6 +1,6 @@
-import { exec, hc, notify, shared } from "herdr";
+import { exec, notify, shared } from "herdr";
 import { startLinks, branchState, branchName } from "./links.js";
-import { bin, SLACK_URL, linkAsk, UNLINK_ASK } from "./lib/shared.js";
+import { bin, SLACK_URL } from "./lib/shared.js";
 
 const USER_MESSAGE = '"message":{"role":"user","content":"';
 
@@ -18,12 +18,6 @@ export async function readStart(path) {
     return startLinks(entry.message.content);
   }
   return null;
-}
-
-// One sentence from Haiku, or null.
-export async function summarize(thread) {
-  const result = await exec(bin("lasso-slack-summary"), [thread.slice(0, 8000)]).catch(() => null);
-  return (result?.code === 0 && result.stdout.trim().replace(/\.$/, "")) || null;
 }
 
 export async function readBranch(cwd) {
@@ -79,28 +73,28 @@ export async function scrollToPrompt(address, step) {
   await run("lasso-jump", [address, step.prompt, (step.place ?? 1) < 0.5 ? "top" : "end"]);
 }
 
-// Link Slack: the agent connects the Slack link you copied. It finds the thread and runs
-// herdr-slack-link, which the panel then reads, so the panel needs no Slack read of its own.
-export async function askToLink(address) {
-  const copied = (await exec("pbpaste", []).catch(() => null))?.stdout ?? "";
-  const url = SLACK_URL.exec(copied)?.[0];
-  if (!url)
-    return notify({ title: "Copy a Slack link first", body: "Then press Link Slack again." });
-  const sent = await hc(["send", address, linkAsk(url)]).catch(() => null);
-  if (sent?.code !== 0)
-    notify({
-      title: "The Slack link was not sent",
-      body: sent?.stderr?.trim() || `to ${address}`,
-      level: "error",
-    });
-}
-
-export async function askToUnlink(address) {
-  const sent = await hc(["send", address, UNLINK_ASK]).catch(() => null);
-  if (sent?.code !== 0)
-    notify({
-      title: "Unlink was not sent",
-      body: sent?.stderr?.trim() || `to ${address}`,
-      level: "error",
-    });
+// Link Slack: the Slack link you copied, connected to the agent at once (herdr-slack-link).
+// No link: false, and a note says to copy one.
+export async function linkSlack(agent, unlink = false) {
+  let url = null;
+  if (!unlink) {
+    const copied = (await exec("pbpaste", []).catch(() => null))?.stdout ?? "";
+    url = SLACK_URL.exec(copied)?.[0];
+    if (!url) {
+      notify({ title: "Copy a Slack link first", body: "Then press Link Slack again." });
+      return false;
+    }
+  }
+  const args = ["--agent", agent.address, "--created", String(agent.created_ms)];
+  const done = await exec(bin("herdr-slack-link"), [
+    ...args,
+    ...(unlink ? ["--unlink"] : [url]),
+  ]).catch(() => null);
+  if (done?.code === 0) return true;
+  notify({
+    title: unlink ? "Slack was not unlinked" : "The Slack link was not saved",
+    body: done?.stderr?.trim() || "herdr-slack-link failed",
+    level: "error",
+  });
+  return false;
 }

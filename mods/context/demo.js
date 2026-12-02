@@ -150,7 +150,7 @@ const DEMOS = {
       ],
     },
   }),
-  // A Slack thread is the task: it comes first, with Haiku's summary.
+  // A Slack thread is the task: it comes first, with its first message and latest reply.
   slack: () => ({
     vm: {
       ticket: "API-130",
@@ -163,8 +163,8 @@ const DEMOS = {
         where: "#api",
         replies: 14,
         latest: { author: "Bo", text: "Async job is in review, merging after lunch" },
-        summary:
-          "The team keeps the new draft categorization, which cut latency from 6 s to 1 s; drafts move to an async job",
+        first:
+          "Drafts take 6 s again since the categorization change. Can we move them to an async job?",
       },
     },
     issues: { "API-130": { data: issue("API-130", "Create drafts in an async job", S.review) } },
@@ -262,8 +262,8 @@ const DEMOS = {
         where: "#checkout",
         replies: 6,
         latest: { author: "Ben", text: "A short wait between retries fixes it here" },
-        summary:
-          "Checkout fails about one run in ten since the payment retry change; Ana suspects retries with no wait",
+        first:
+          "Checkout fails about one run in ten since the payment retry change. Anyone seen this?",
       },
     },
     issues: {

@@ -32,7 +32,6 @@ import { refreshRecaps, refreshLatest } from "./recaps.js";
 import { refreshBriefs } from "./briefs.js";
 import { refreshScreens } from "./screens.js";
 import { runJobs } from "./jobs.js";
-import { refreshLinked } from "./slack.js";
 
 const MINUTE = 60000;
 const LATEST_EVERY = 5000; // a transcript read only filters lines: a few ms
@@ -139,7 +138,6 @@ export default class LassoData extends View {
       for (;;) {
         if (shown()) {
           await refreshLatest().catch(() => null);
-          await refreshLinked().catch(() => null);
         }
         const working = terminals().some((terminal) => terminal.status === "working");
         await nap(cx, "latest", working ? LATEST_EVERY : MINUTE);

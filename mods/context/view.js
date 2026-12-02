@@ -358,18 +358,18 @@ function github(view, ui, prs) {
   });
 }
 
-// A long reply to its first 160 characters, at a word. shortcut: no fade on wrapped text.
-const clip = (text) => (text.length <= 160 ? text : text.slice(0, 160).replace(/\s+\S*$/, ""));
+// A long message to its first 140 characters, at a word. shortcut: no fade on wrapped text.
+const clip = (text) => (text.length <= 140 ? text : text.slice(0, 140).replace(/\s+\S*$/, ""));
 const slackName = (link) => (link.message ? "Slack message" : "Slack thread");
 
-// Each thread a card: who started it and where, Haiku's summary (the first line until it
-// answers), then the latest reply under a quiet bar.
+// Each thread a card: who started it and where, its first message, then the latest reply
+// under a quiet bar. Both cut at a word: the link opens the rest.
 function slack(view, ui, links) {
   if (!links.length) return null;
   const { t } = ui;
   const cards = links.map((link) => {
     const thread = view.threads[link.url],
-      text = thread?.summary ?? thread?.first,
+      text = thread?.first,
       latest = thread?.latest;
     // A DM's link names no person: the connector's read says who, this only that it is one.
     const where = thread?.where ?? (/\/archives\/D/.test(link.url) ? "DM" : null);
@@ -378,7 +378,7 @@ function slack(view, ui, links) {
         .row(`slack-${link.key}`)
         .child(ui.fill(thread?.author ?? slackName(link), t.muted))
         .child(ui.small([where, day(link.at)].filter(Boolean).join(" · "))),
-      text ? ui.text(flow(ui, text)) : null,
+      text ? ui.text(flow(ui, clip(text))) : null,
       latest
         ? div()
             .mb(AIR + 2)
@@ -411,7 +411,7 @@ function slack(view, ui, links) {
           .tooltip("Unlink this Slack thread")
           .on_click((_e, cx) => {
             cx.stop_propagation();
-            view.unlinkSlack(cx);
+            view.linkSlack(cx, true);
           })
           .child(svg("mods/context/close.svg").size(12))
       : null,
