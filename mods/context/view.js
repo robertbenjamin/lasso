@@ -37,7 +37,10 @@ import {
   STEPS,
 } from "./lib/shared.js";
 
-const LABEL = 68; // the relation labels' column: "Blocked by" and "Stacked on" just fit
+// A card's label column is as wide as its longest label. Each word is measured once, the first
+// time it shows, and kept: `labelColumn` gives the column for a card's labels.
+const wordWidth = new Map();
+const labelColumn = (labels) => Math.max(0, ...labels.map((label) => wordWidth.get(label) ?? 0));
 
 // Calm: a dot says the state, and nothing is red.
 const TONE = { act: "done", good: "ansi2", dim: "dim" };
@@ -63,17 +66,27 @@ const kit = (t) => ({
 // "Blocked by  ●  ABC-4398  Drop the FK": the label column fits the longest label and no
 // more, so values line up close to it. An open blocker's label is lit.
 // `color` null: no dot, the value starts where a dot would be.
-function property(ui, id, { label, strong, color, key, title, url, value, tooltip }) {
+function property(ui, id, { label, column, strong, color, key, title, url, value, tooltip }) {
   return ui
     .row(id, url)
     .when(Boolean(tooltip), (el) => el.tooltip(tooltip))
     .child(
-      div()
-        .w(LABEL)
+      h_flex()
         .flex_none()
+        .min_w(column ?? 0)
         .text_size(SMALL)
         .text_color(strong ? ui.t[TONE.act] : ui.t.dim)
-        .child(label),
+        .child(
+          div()
+            .id(`label-${label}`)
+            .flex_none()
+            .on_size_change((size, cx) => {
+              if (wordWidth.get(label) === size.width) return;
+              wordWidth.set(label, size.width);
+              cx.notify();
+            })
+            .child(label),
+        ),
     )
     .when(color !== null, (el) => el.child(ui.slot(ui.dot(color, 6))))
     .child(value ?? ui.idTitle(key, title));
@@ -287,19 +300,19 @@ function prRows(view, ui, link) {
         .child(fadeText(pr.title, t.surface, `pr-title-${link.key}`, view)),
     BREAK,
   ];
+  const facts = []; // the rows under the title, with their labels in one column
   const merged = prData?.state === "MERGED",
     lines = merged ? afterMerge(prData) : readiness(prData);
   if (lines.length) {
     const text = lines.map((line) => line.text).join(" · ");
-    out.push(
-      property(ui, `review-${link.key}`, {
-        label: merged ? "Deploy" : "Review",
-        color: t[TONE[lines[0].tone]],
-        strong: lines.some((line) => line.tone === "act"),
-        value: fadeText(text, t.surface, `review-${link.key}`, view),
-        url: lines.find((line) => line.url)?.url,
-      }),
-    );
+    facts.push({
+      id: `review-${link.key}`,
+      label: merged ? "Deploy" : "Review",
+      color: t[TONE[lines[0].tone]],
+      strong: lines.some((line) => line.tone === "act"),
+      value: fadeText(text, t.surface, `review-${link.key}`, view),
+      url: lines.find((line) => line.url)?.url,
+    });
   }
   const checks = checkList(prData);
   if (checks.length) {
@@ -315,73 +328,71 @@ function prRows(view, ui, link) {
       running && `${running} running`,
       passed && `${passed} passed`,
     ].filter(Boolean);
-    out.push(
-      property(ui, `checks-${link.key}`, {
-        label: "Checks",
-        // The theme's ansi2 is olive and close to dim in dark mode: use the PR chips' green.
-        color: failed ? t[CHECK.failed] : running ? t.dim : pastelFill(t, "ansi2").fg,
-        strong: failed > 0,
-        value: ui.fill(parts.join(" · ") || "none", failed ? t.foreground : t.muted),
-        tooltip:
-          [
-            names("failed").length && `Failing: ${names("failed").join(", ")}`,
-            names("running").length && `Running: ${names("running").join(", ")}`,
-          ]
-            .filter(Boolean)
-            .join("\n") || null,
-        url: checks.find((check) => check.state === "failed")?.url,
-      }),
-    );
+    facts.push({
+      id: `checks-${link.key}`,
+      label: "Checks",
+      // The theme's ansi2 is olive and close to dim in dark mode: use the PR chips' green.
+      color: failed ? t[CHECK.failed] : running ? t.dim : pastelFill(t, "ansi2").fg,
+      strong: failed > 0,
+      value: ui.fill(parts.join(" · ") || "none", failed ? t.foreground : t.muted),
+      tooltip:
+        [
+          names("failed").length && `Failing: ${names("failed").join(", ")}`,
+          names("running").length && `Running: ${names("running").join(", ")}`,
+        ]
+          .filter(Boolean)
+          .join("\n") || null,
+      url: checks.find((check) => check.state === "failed")?.url,
+    });
   }
   const labels = prData?.labels?.nodes ?? [];
   if (labels.length) {
     const shown = labels.slice(0, 3);
-    out.push(
-      property(ui, `labels-${link.key}`, {
-        label: "Labels",
-        color: null,
-        tooltip: labels.length > shown.length ? labels.map((label) => label.name).join(", ") : null,
-        value: h_flex()
-          .flex_1()
-          .min_w(0)
-          .gap(4)
-          .overflow_hidden()
-          .children(
-            shown.map((label) =>
-              h_flex()
-                .h(LINE)
-                .px(6)
-                .gap(5)
-                .flex_none()
-                .items_center()
-                .rounded(RADIUS_SM)
-                .border_1()
-                .border_color(t.border)
-                .text_size(SMALL)
-                .text_color(t.muted)
-                .child(ui.dot(`#${label.color}`, 6))
-                .child(label.name),
-            ),
-          )
-          .when(labels.length > shown.length, (el) =>
-            el.child(ui.small(`+${labels.length - shown.length}`)),
+    facts.push({
+      id: `labels-${link.key}`,
+      label: "Labels",
+      color: null,
+      tooltip: labels.length > shown.length ? labels.map((label) => label.name).join(", ") : null,
+      value: h_flex()
+        .flex_1()
+        .min_w(0)
+        .gap(4)
+        .overflow_hidden()
+        .children(
+          shown.map((label) =>
+            h_flex()
+              .h(LINE)
+              .px(6)
+              .gap(5)
+              .flex_none()
+              .items_center()
+              .rounded(RADIUS_SM)
+              .border_1()
+              .border_color(t.border)
+              .text_size(SMALL)
+              .text_color(t.muted)
+              .child(ui.dot(`#${label.color}`, 6))
+              .child(label.name),
           ),
-      }),
-    );
+        )
+        .when(labels.length > shown.length, (el) =>
+          el.child(ui.small(`+${labels.length - shown.length}`)),
+        ),
+    });
   }
   const stack = stackLine(prData, [...view.vm.mine.values()], link.repo);
   if (stack)
-    out.push(
-      property(ui, `stack-${link.key}`, {
-        label: "Stacked on",
-        strong: Boolean(stack.mergedBase),
-        color: stack.base?.merged ? t.ansi5 : t.dim,
-        key: stack.base ? `#${stack.base.number}` : stack.baseName,
-        title: stack.base?.title,
-        url: stack.base?.url,
-      }),
-    );
-  return out;
+    facts.push({
+      id: `stack-${link.key}`,
+      label: "Stacked on",
+      strong: Boolean(stack.mergedBase),
+      color: stack.base?.merged ? t.ansi5 : t.dim,
+      key: stack.base ? `#${stack.base.number}` : stack.baseName,
+      title: stack.base?.title,
+      url: stack.base?.url,
+    });
+  const column = labelColumn(facts.map((fact) => fact.label));
+  return [...out, ...facts.map((fact) => property(ui, fact.id, { ...fact, column }))];
 }
 
 // The PR's card, else the empty slot.
