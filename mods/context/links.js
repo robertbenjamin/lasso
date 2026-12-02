@@ -67,20 +67,6 @@ export function readiness(pr) {
   return lines;
 }
 
-// `out` is bin/lasso-branch-state's output.
-export function branchState(out) {
-  const [head = "", dirty = "0", base = "", behind = "0", ahead = "0"] = out.split("\n");
-  // With an upstream, "ahead" is in the header; without one, every commit past the base is unpushed.
-  const unpushed = /\.\.\.\S+/.test(head)
-    ? Number(/ahead (\d+)/.exec(head)?.[1] ?? 0)
-    : Number(ahead) || 0;
-  const parts = [];
-  if (unpushed) parts.push(`${unpushed} not pushed`);
-  if (Number(behind)) parts.push(`${behind} behind ${base.replace(/^origin\//, "")}`);
-  if (Number(dirty)) parts.push(`${dirty} uncommitted`);
-  return parts.join(" · ");
-}
-
 const DONE = new Set(["completed", "canceled"]);
 export function linearLinks(issue) {
   const toLink = (related, blocked) => ({
@@ -150,12 +136,6 @@ export function checkList(pr) {
       b.required - a.required ||
       a.name.localeCompare(b.name),
   );
-}
-
-// Headers: "## a...origin/a [ahead 2]", "## a", "## No commits yet on a". Detached: "".
-export function branchName(head) {
-  const match = /^## (?:No commits yet on )?(.+?)(?:\.\.\.| \[|$)/.exec(head ?? "");
-  return !match || match[1].startsWith("HEAD (no branch)") ? "" : match[1];
 }
 
 // The merge commit's push runs whose workflow name starts with "Release" or "Deploy".

@@ -15,7 +15,6 @@ import {
   prLook,
   pastelFill,
   conf,
-  isFeatureBranch,
   EDGE,
   GAP,
   SECTION,
@@ -343,37 +342,10 @@ function prRows(view, ui, link) {
   return out;
 }
 
-// None on the default branch and once the branch's PR is merged.
-function branchState(view) {
-  const git = view.agent ? view.git[view.agent.cwd] : null;
-  if (!isFeatureBranch(git?.branch)) return null;
-  if ([...view.vm.mine.values()].some((pr) => pr.branch === git.branch && pr.merged)) return null;
-  return git;
-}
-
-// The PR's card; the branch is its last group. No PR: the empty slot, and the branch's own card.
+// The PR's card, else the empty slot.
 function github(view, ui, pr) {
-  const prs = pr ? [pr] : [];
-  const git = branchState(view);
-  const branchRow =
-    git &&
-    ui
-      .row("branch")
-      .child(ui.slot(ui.logo("branch", ui.t.dim)))
-      .child(ui.fill(git.branch, ui.t.muted))
-      .when(Boolean(git.line), (el) => el.child(ui.small(git.line)));
-  const cards = prs.map((link) => prRows(view, ui, link));
-  if (branchRow) {
-    if (cards.length) cards.at(-1).push(BREAK, branchRow);
-    else cards.push([branchRow]);
-  }
-  if (!pr)
-    return v_flex()
-      .id("github")
-      .flex_none()
-      .gap(GAP)
-      .child(emptySlot(view, ui, "pr"))
-      .children(cards.map((rows, i) => card(ui, `branch-${i}`, rows)));
+  if (!pr) return emptySlot(view, ui, "pr");
+  const cards = [prRows(view, ui, pr)];
   return section(ui, "github", {
     opens: [pr.url],
     icon: ui.logo("github-logo", ui.t.dim),
@@ -512,15 +484,8 @@ function conversation(view, ui) {
   });
 }
 
-// The agent's PR: the PR of its branch, else the first open one, else the first.
-function next(view, ui, prs, ticketData) {
-  const branch = view.agent ? view.git[view.agent.cwd]?.branch : null;
-  const data = (link) => view.prs[link.url]?.data;
-  const pr =
-    prs.find((link) => branch && view.vm.mine.get(link.url.toLowerCase())?.branch === branch) ??
-    prs.find((link) => data(link)?.state === "OPEN") ??
-    prs[0];
-  const prData = pr ? data(pr) : null;
+function next(view, ui, pr, ticketData) {
+  const prData = pr ? view.prs[pr.url]?.data : null;
   const step = nextStep({
     pr: prData,
     stack: pr && stackLine(prData, [...view.vm.mine.values()], pr.repo),
@@ -563,7 +528,7 @@ function sections(view, ui) {
   const { ticket, pr, slack: slackLink } = view.vm;
   const ticketData = ticket ? view.issues[ticket.key]?.data : null;
   return [
-    next(view, ui, pr ? [pr] : [], ticketData),
+    next(view, ui, pr, ticketData),
     ...(view.agent
       ? [linear(view, ui, ticket), github(view, ui, pr), slack(view, ui, slackLink)]
       : []),

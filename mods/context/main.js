@@ -3,7 +3,7 @@
 import { View } from "gpui-kit";
 import { terminals, focused, theme, shared, layout, props } from "herdr";
 import { deployFinal } from "./links.js";
-import { readBranch, fetchPrs, setLink } from "./sources.js";
+import { fetchPrs, setLink } from "./sources.js";
 import { panel } from "./view.js";
 import { demoView, sampleFor } from "./demo.js";
 import { find, loadConf, focusedTerminal, fetchIssues, linksOf, parse } from "./lib/shared.js";
@@ -33,7 +33,6 @@ export default class Context extends View {
       this.fixture = demoView(demo);
       return;
     }
-    this.git = {}; // cwd -> { branch, line }
     this.issues = {}; // ABC-123 -> { data, at }
     this.prs = {}; // url -> { data, at, sig }
     this.open = load("open", false);
@@ -51,9 +50,7 @@ export default class Context extends View {
     cx.spawn(async (cx) => {
       try {
         await loadConf();
-        if (agent.cwd)
-          this.git[agent.cwd] = (await readBranch(agent.cwd)) ?? { branch: "", line: "" };
-        // Show the branch and PR chips now; the ticket and the checks come after.
+        // Show what is known now; the ticket and the checks come after.
         this.ver++;
         cx.notify();
         await this.linear(agent);

@@ -2,10 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   readiness,
-  branchState,
   linearLinks,
   checkList,
-  branchName,
   deployState,
   afterMerge,
   deployFinal,
@@ -127,13 +125,6 @@ test("rules", () => {
   assert.deepEqual(texts({ isDraft: true }), []);
   assert.deepEqual(readiness(pr({ state: "MERGED" })), []);
 
-  assert.equal(
-    branchState("## ABC-1...origin/ABC-1 [ahead 2, behind 1]\n5\norigin/master\n14\n9"),
-    "2 not pushed · 14 behind master · 5 uncommitted",
-  );
-  assert.equal(branchState("## ABC-1\n0\norigin/master\n0\n3"), "3 not pushed");
-  assert.equal(branchState("## ABC-1...origin/ABC-1 [gone]\n0\norigin/master\n0\n0"), "");
-
   const st = (type) => ({ name: type, type, color: "#000" });
   const l = linearLinks({
     inverseRelations: {
@@ -205,14 +196,6 @@ test("checks", () => {
   );
   assert.equal(list[0].url, "https://circleci/test");
   assert.deepEqual(checkList(null), []);
-});
-
-test("branch", () => {
-  assert.equal(branchName("## ABC-1...origin/ABC-1 [ahead 2]"), "ABC-1");
-  assert.equal(branchName("## release-1.2...origin/release-1.2"), "release-1.2");
-  assert.equal(branchName("## ABC-1"), "ABC-1");
-  assert.equal(branchName("## No commits yet on main"), "main");
-  assert.equal(branchName("## HEAD (no branch)"), "");
 });
 
 test("next", () => {

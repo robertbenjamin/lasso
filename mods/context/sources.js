@@ -1,13 +1,5 @@
 import { exec, notify, shared } from "herdr";
-import { branchState, branchName } from "./links.js";
 import { bin } from "./lib/shared.js";
-
-export async function readBranch(cwd) {
-  const result = await exec(bin("lasso-branch-state"), [cwd]).catch(() => null);
-  if (result?.code !== 0) return null;
-  const out = result.stdout.trim();
-  return { branch: branchName(out.split("\n")[0]), line: branchState(out) };
-}
 
 const prFields = (
   number,

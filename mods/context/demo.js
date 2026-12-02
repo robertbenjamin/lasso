@@ -140,7 +140,6 @@ const DEMOS = {
         }),
       },
     },
-    git: { "/demo": { branch: "api-101-automerge", line: "2 not pushed · 1 uncommitted" } },
     recap: {
       summary: "PR open, smaller token scope asked",
       steps: [
@@ -182,7 +181,6 @@ const DEMOS = {
         merged: false,
       },
     ],
-    git: { "/demo": { branch: "api-130-async-drafts", line: "" } },
   }),
   // Merged and deployed: the quiet end state.
   merged: () => ({
@@ -232,12 +230,6 @@ const DEMOS = {
         }),
       },
     },
-    git: { "/demo": { branch: "main", line: "" } },
-  }),
-  // No link, only a branch with work on it.
-  branch: () => ({
-    vm: { ticket: null, pr: null, slack: null, more: [] },
-    git: { "/demo": { branch: "berlin", line: "3 not pushed · 2 behind main" } },
   }),
   empty: () => ({ vm: { ticket: null, pr: null, slack: null, more: [] } }),
   // What the tour's scripted agent "works on" (mods/tour): a ticket, its PR and a recap.
@@ -269,7 +261,6 @@ const DEMOS = {
         }),
       },
     },
-    git: { "/demo": { branch: "shop-42-payment-backoff", line: "1 not pushed" } },
     recap: {
       summary: "Checkout test fixed, backoff PR open",
       steps: [
@@ -293,7 +284,6 @@ export function demoView(name) {
     othersOpen: new Set(),
     issues: {},
     prs: {},
-    git: {},
     ...fixture,
     vm: {
       ...fixture.vm,
