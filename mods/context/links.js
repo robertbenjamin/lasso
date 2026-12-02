@@ -62,54 +62,72 @@ const plainSlack = (text) =>
     .replace(/\s{2,}/g, " ")
     .trim() || null;
 
-// One message of the "=== ..." format: its author and its first line of text.
-function blockMessage(block) {
+// A message's lines as Slack shows them, without quote marks: at most `most`, joined by "\n".
+// lasso-slack-thread writes a line break inside a message as " ⏎ ".
+const shown = (raw, most) =>
+  (raw ?? "")
+    .split(/\n|\s*⏎\s*/)
+    .map((line) => plainSlack(line.replace(/^(\s*(>|&gt;))+\s?/, "")))
+    .filter(Boolean)
+    .slice(0, most)
+    .join("\n") || null;
+const FIRST_LINES = 3,
+  LATEST_LINES = 2;
+
+// One message of the "=== ..." format: its author and its text.
+function blockMessage(block, most) {
   const lines = block.split("\n");
   const start = lines.findIndex((line) => line.startsWith("Message TS:")) + 1;
   return {
     author: /^From: (.+?)(?: <| \(|$)/m.exec(block)?.[1] ?? null,
-    text: plainSlack(
-      lines.slice(start).find((line) => line.trim() && !/^(Reactions|Files):/.test(line)),
+    text: shown(
+      lines
+        .slice(start)
+        .filter((line) => !/^(Reactions|Files):/.test(line))
+        .join("\n"),
+      most,
     ),
   };
 }
 
-// A Slack thread's text: the parent's author and first line, the reply count and the latest
+// A Slack thread's text: the parent's author and first lines, the reply count and the latest
 // reply ({ author, text }, or null). Three formats: the Slack MCP tool's slack_read_thread
 // result ("=== THREAD PARENT MESSAGE ===" blocks, or a compact "THREAD: <text> [Author
 // <email>]" line, then a "> Name <email>: text" line per reply), and lasso-slack-thread's
-// "name: text" lines.
+// "name: text" lines. Each gives the same, so a fresher read of another format doesn't move.
 export function parseThread(text) {
-  const reply = (author, said) => (author ? { author, text: plainSlack(said) } : null);
+  const reply = (author, said) => (author ? { author, text: shown(said, LATEST_LINES) } : null);
   const compact = /^THREAD: ?(.*?) ?\[([^<\]]+?)(?: <[^>]*>)?\]$/m.exec(text);
   if (compact) {
-    const replies = [...text.matchAll(/^> ([^\n:<>]+?) <[^>\n]+>: ?(.*)$/gm)];
+    const replies = [...text.matchAll(/^> ([^\n:<>]+?) <[^>\n]+>: ?/gm)];
+    const body = compact.index + compact[0].length;
+    const last = replies.at(-1);
     return {
       author: compact[2],
-      first: plainSlack(compact[1] || /^> > (.+)$/m.exec(text)?.[1]),
+      first: shown(`${compact[1]}\n${text.slice(body, replies[0]?.index)}`, FIRST_LINES),
       replies: replies.length,
-      latest: reply(replies.at(-1)?.[1], replies.at(-1)?.[2]),
+      latest: reply(last?.[1], last && text.slice(last.index + last[0].length)),
     };
   }
   if (text.includes("=== THREAD")) {
     const [parent, replies = ""] = text.split("=== THREAD REPLIES");
-    const { author, text: first } = blockMessage(parent);
+    const { author, text: first } = blockMessage(parent, FIRST_LINES);
     const last = replies
       .split(/^--- Reply \d+ of \d+ ---$/m)
       .slice(1)
       .at(-1);
-    const latest = last && blockMessage(last);
+    const latest = last && blockMessage(last, LATEST_LINES);
     return {
       author,
       first,
       replies: Number(/^ \((\d+) total\)/.exec(replies)?.[1] ?? 0),
-      latest: reply(latest?.author, latest?.text),
+      latest: latest?.author ? { author: latest.author, text: latest.text } : null,
     };
   }
   const messages = [...text.matchAll(/^([^:\n]+): (.*)$/gm)];
   return {
     author: messages[0]?.[1] ?? null,
-    first: plainSlack(messages[0]?.[2]),
+    first: shown(messages[0]?.[2], FIRST_LINES),
     replies: Math.max(messages.length - 1, 0),
     latest: messages.length > 1 ? reply(messages.at(-1)[1], messages.at(-1)[2]) : null,
   };

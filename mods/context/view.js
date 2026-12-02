@@ -360,6 +360,8 @@ function github(view, ui, prs) {
 
 // A long message to its first 140 characters, at a word. shortcut: no fade on wrapped text.
 const clip = (text) => (text.length <= 140 ? text : text.slice(0, 140).replace(/\s+\S*$/, ""));
+// A message's lines (links.js parseThread), each wrapped, with its code spans.
+const lines = (ui, text) => v_flex().children(text.split("\n").map((line) => flow(ui, clip(line))));
 const slackName = (link) => (link.message ? "Slack message" : "Slack thread");
 
 // Each thread a card: who started it and where, its first message, then the latest reply
@@ -378,7 +380,7 @@ function slack(view, ui, links) {
         .row(`slack-${link.key}`)
         .child(ui.fill(thread?.author ?? slackName(link), t.muted))
         .child(ui.small([where, day(link.at)].filter(Boolean).join(" · "))),
-      text ? ui.text(flow(ui, clip(text))) : null,
+      text ? ui.text(lines(ui, text)) : null,
       latest
         ? div()
             .mb(AIR + 2)
@@ -396,7 +398,7 @@ function slack(view, ui, links) {
             .child(
               div()
                 .text_color(t.dim)
-                .child(flow(ui, clip(latest.text ?? ""))),
+                .child(lines(ui, latest.text ?? "")),
             )
         : null,
     ];

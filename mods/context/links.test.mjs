@@ -122,7 +122,7 @@ test("slack", () => {
   ].join("\n");
   assert.deepEqual(parseThread(thread), {
     author: "Ana Lee",
-    first: "Bo can you check the deploy for @team?",
+    first: "Bo can you check the deploy for @team?\nsecond line",
     replies: 3,
     latest: null,
   });
@@ -155,8 +155,15 @@ test("slack", () => {
   );
   // A bot's parent message has no text on its THREAD line: it is quoted below it.
   assert.deepEqual(
-    parseThread("THREAD: [Bot <bot@acme.com>]\n> > PR #237 is ready\n\n> Mo <mo@acme.com>: up"),
-    { author: "Bot", first: "PR #237 is ready", replies: 1, latest: { author: "Mo", text: "up" } },
+    parseThread(
+      "THREAD: [Bot <bot@acme.com>]\n> > PR #237 is ready\n> > Reviewers: <!subteam^S1>\n\n> Mo <mo@acme.com>: up",
+    ),
+    {
+      author: "Bot",
+      first: "PR #237 is ready\nReviewers: @team",
+      replies: 1,
+      latest: { author: "Mo", text: "up" },
+    },
   );
   assert.deepEqual(parseThread("=== THREAD PARENT MESSAGE ===\nFrom: Bot\nMessage TS: 1.2"), {
     author: "Bot",
@@ -164,7 +171,11 @@ test("slack", () => {
     replies: 0,
     latest: null,
   });
-  // lasso-slack-thread's "name: text" lines.
+  // lasso-slack-thread's "name: text" lines, its line breaks and Slack's quote marks.
+  assert.equal(
+    parseThread("Bot: > PR #237 ⏎ > `feat: add it` ⏎ ⏎ Reviewers: Ana\nMo: up").first,
+    "PR #237\n`feat: add it`\nReviewers: Ana",
+  );
   assert.deepEqual(
     parseThread("Ana, PM: is it broken?\nBo: yes since the deploy\nAna, PM: fixing"),
     {

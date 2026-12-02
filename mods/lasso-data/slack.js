@@ -135,8 +135,10 @@ export async function threadSlack(members, paths, { connector = false, now = Dat
     let kept = read.get(link.url);
     if (!upToDate(kept, connector, now)) {
       const fresh = await readNow(link, members, paths, connector, now).catch(() => null);
-      // A failed read keeps what was read before, and is tried again later.
-      kept = { ...kept, ...fresh, at: now };
+      // A failed read keeps what was read before, and is tried again later. So does a read of
+      // the transcript after one through the connector: it is older, and in another format.
+      const older = kept?.via === "connector" && fresh?.via === "transcript";
+      kept = { ...kept, ...(older ? null : fresh), at: now };
       read.set(link.url, kept);
     }
     if (kept.text)
