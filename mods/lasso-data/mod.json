@@ -3,7 +3,7 @@
   "title": "lasso data",
   "palette": [
     {
-      "title": "Undo lasso: restore my Herdr setup from before lasso",
+      "title": "Undo lasso: restore my Herdr setup from before lasso (Herdr quits and restarts)",
       "command": "terminal.open",
       "args": {
         "argv": ["sh", "-c", "~/.config/herdr-app/bin/lasso-uninstall; exec \"${SHELL:-zsh}\""],

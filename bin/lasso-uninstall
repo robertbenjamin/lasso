@@ -17,7 +17,7 @@ backup=$(cat $APP/.lasso-backup 2>/dev/null) || backup=(${APP}.pre-lasso-*.tgz(N
 running=
 herdr-app status >/dev/null 2>&1 && running=1
 if [[ -t 0 ]]; then
-  [[ -z $running ]] || print "Herdr quits now, your setup from before lasso comes back, and Herdr opens again."
+  [[ -z $running ]] || print "\n\e[1mHeads up: Herdr will quit and restart.\e[0m Your agents keep running.\nYour setup from before lasso comes back, then Herdr opens again.\n"
   read -q "?Restore ${backup/#$HOME/~} and remove lasso? [y/N] " || { print; exit 1; }
   print
 elif [[ -n $running ]]; then
