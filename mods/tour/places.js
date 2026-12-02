@@ -11,8 +11,9 @@ const MARGIN = 16;
 // Measured on one screen. Check these first when a card or a sparkle lands off its mark.
 // The Agents list starts below its border and its "Agents" line (mods/tasks/main.js).
 const LIST_TOP = 42;
-// The Context panel's sample sections (mods/context/demo.js), from the panel's top.
-const CONTEXT_STOPS = [73, 126, 287, 594];
+// The Context panel's sample sections (mods/context/demo.js), from the panel's top: the next
+// step, then the Linear, GitHub and Slack headers. Change them with those cards' rows.
+const CONTEXT_STOPS = [73, 126, 291, 512];
 // From a pane's top to a scripted agent's first line, and a terminal line's height.
 // shortcut: assumes the default terminal font and padding, read them from settings() if the
 // star lands off the line.
