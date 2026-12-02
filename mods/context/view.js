@@ -516,8 +516,7 @@ const dotted = (t, top, left = 0) =>
     .gap(2)
     .bg(t.surface)
     .children([0, 1].map(() => div().w(1).h(2).bg(t.border)));
-// `pulse`: the agent works on this step's prompt. Its dot breathes like the sidebar's working dot.
-function timelineDot(ui, color, { first, last, gap, pulse }) {
+function timelineDot(ui, color, { first, last, gap }) {
   return div()
     .w(SLOT)
     .h(ROW)
@@ -528,24 +527,17 @@ function timelineDot(ui, color, { first, last, gap, pulse }) {
     .justify_center()
     .when(!first, (el) => el.child(hairline(ui.t, 0)))
     .when(!last, (el) => el.child((gap ? dotted : hairline)(ui.t, ROW - HALF)))
-    .child(
-      ui
-        .dot(color, DOT)
-        .when(Boolean(pulse), (el) =>
-          el
-            .id("dot-pulse")
-            .loop("opacity", { from: 0.35, to: 1, period: 2100, easing: "ease-in-out" }),
-        ),
-    );
+    .child(ui.dot(color, DOT));
 }
 
 // One step row: its dot, its text and its time. A click on a prompt scrolls the agent's chat
-// to it and the reply below. `dim`: it was the latest, and fades from lit to muted.
+// to it and the reply below. `dim`: it was the latest, and fades from lit to muted. `working`:
+// the agent works on its prompt, so its dot has the sidebar's working color.
 function stepRow(
   view,
   ui,
   step,
-  { id, first = false, last = false, gap, wipe, motion, dim, pulse },
+  { id, first = false, last = false, gap, wipe, motion, dim, working },
 ) {
   const { t } = ui,
     today = new Date().toDateString();
@@ -602,7 +594,9 @@ function stepRow(
       div()
         .relative()
         .flex_none()
-        .child(timelineDot(ui, last ? t.foreground : t.dim, { first, last, gap, pulse }))
+        .child(
+          timelineDot(ui, working ? t.working : last ? t.foreground : t.dim, { first, last, gap }),
+        )
         .when(Boolean(dim), (el) =>
           el.child(lit(timelineDot(ui, t.foreground, { first, last, gap }))),
         ),
@@ -680,7 +674,7 @@ function conversation(view, ui) {
       wipe,
       motion: move,
       dim: view.dimming === move.key && !last ? { start: moving } : null,
-      pulse: last && view.agent?.status === "working",
+      working: last && view.agent?.status === "working",
     });
     const shown = move.kind !== "enter" || !move.start;
     return placed(
