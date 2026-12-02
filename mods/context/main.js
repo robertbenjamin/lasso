@@ -127,7 +127,7 @@ export default class Context extends View {
   // Opens the slot's field, with the link you copied in it when it is one for this slot.
   openField(cx, slot) {
     const input = this.fields[slot],
-      copied = cx.read_from_clipboard()?.trim() ?? "";
+      copied = cx.read_from_clipboard?.()?.trim() ?? "";
     this.adding = slot;
     this.linkError = null;
     input.set_value(slotOf(copied) === slot ? copied : "");

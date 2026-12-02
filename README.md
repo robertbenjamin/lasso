@@ -54,15 +54,15 @@ time.
 
 ## ✨ What you get
 
-|     | Feature            | What it does                                                                                                                                                  |
-| --- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 🆕  | **New work** ⌘⇧N   | Paste a Linear ticket, a PR link or a note. Claude starts in a fresh worktree of the right repo.                                                              |
-| 🧭  | **Sidebar**        | Agents grouped by kind (Recurring, Ship, Review, Side), with live status and their child agents nested.                                                       |
-| 📥  | **Work inbox** ⌘K  | The threads that need you, most urgent first: what each asks, with the answers as buttons. Agents end each turn with a status; Haiku briefs the rest.         |
-| 🔗  | **Context panel**  | The agent's Linear ticket, GitHub PR and Slack thread, found by itself or linked from what you copied. Links open in their apps.                              |
-| 📊  | **Usage footer**   | Your Claude usage for the 5 hour and the weekly window. It uses the undocumented endpoint behind `/usage`, so it can break.                                   |
-| 🤝  | **Agent teamwork** | Agents start child agents in split panes and talk to them. See below.                                                                                         |
-| 🎓  | **Tour**           | Scripted demo, no tokens, your repos untouched. Again any time: `herdr-app do mod.open --name tour`. ⌘⇧. presses its button, so you can present with one key. |
+|     | Feature            | What it does                                                                                                                                                                                          |
+| --- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 🆕  | **New work** ⌘⇧N   | Paste a Linear ticket, a PR link or a note. Claude starts in a fresh worktree of the right repo.                                                                                                      |
+| 🧭  | **Sidebar**        | Agents grouped by kind (Recurring, Ship, Review, Side), with live status and their child agents nested.                                                                                               |
+| 📥  | **Work inbox** ⌘K  | The threads that need you, most urgent first: what each asks, with the answers as buttons. Agents end each turn with a status; Haiku briefs the rest.                                                 |
+| 🔗  | **Context panel**  | The agent's Linear ticket, GitHub PR and Slack thread: found by itself, or pasted with its + buttons. Links open in their apps; a Slack thread shows its channel when Claude's Slack connector is on. |
+| 📊  | **Usage footer**   | Your Claude usage for the 5 hour and the weekly window. It uses the undocumented endpoint behind `/usage`, so it can break.                                                                           |
+| 🤝  | **Agent teamwork** | Agents start child agents in split panes and talk to them. See below.                                                                                                                                 |
+| 🎓  | **Tour**           | Scripted demo, no tokens, your repos untouched. Again any time: `herdr-app do mod.open --name tour`. ⌘⇧. presses its button, so you can present with one key.                                         |
 
 ---
 
