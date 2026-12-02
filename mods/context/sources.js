@@ -1,24 +1,6 @@
 import { exec, notify, shared } from "herdr";
-import { startLinks, branchState, branchName } from "./links.js";
-import { bin, SLACK_URL } from "./lib/shared.js";
-
-const USER_MESSAGE = '"message":{"role":"user","content":"';
-
-// The first plain user message is the task. Null until the transcript has one.
-export async function readStart(path) {
-  const result = await exec("grep", ["-m", "20", "-F", USER_MESSAGE, path]);
-  for (const line of result.stdout.split("\n")) {
-    let entry;
-    try {
-      entry = JSON.parse(line);
-    } catch {
-      continue;
-    }
-    if (entry.isMeta || typeof entry.message?.content !== "string") continue;
-    return startLinks(entry.message.content);
-  }
-  return null;
-}
+import { branchState, branchName } from "./links.js";
+import { bin } from "./lib/shared.js";
 
 export async function readBranch(cwd) {
   const result = await exec(bin("lasso-branch-state"), [cwd]).catch(() => null);
@@ -42,7 +24,8 @@ const prFields = (
 
 // In the order of `links`, null when gh failed or the PR is unknown.
 export async function fetchPrs(links) {
-  // Safe to interpolate: URL_RE allows only letters, digits, "_", "." and "-" in owner and repo.
+  // Safe to interpolate: parse (lib/links.js) allows only letters, digits, "_", "." and "-" in
+  // owner and repo.
   const query = `{ ${links
     .map((link, i) => {
       const [, owner, repo] = /github\.com\/([^/]+)\/([^/]+)\/pull/.exec(link.url);
@@ -73,28 +56,15 @@ export async function scrollToPrompt(address, step) {
   await run("lasso-jump", [address, step.prompt, (step.place ?? 1) < 0.5 ? "top" : "end"]);
 }
 
-// Link Slack: the Slack link you copied, connected to the agent at once (herdr-slack-link).
-// No link: false, and a note says to copy one.
-export async function linkSlack(agent, unlink = false) {
-  let url = null;
-  if (!unlink) {
-    const copied = (await exec("pbpaste", []).catch(() => null))?.stdout ?? "";
-    url = SLACK_URL.exec(copied)?.[0];
-    if (!url) {
-      notify({ title: "Copy a Slack link first", body: "Then press Link Slack again." });
-      return false;
-    }
-  }
-  const args = ["--agent", agent.address, "--created", String(agent.created_ms)];
-  const done = await exec(bin("herdr-slack-link"), [
-    ...args,
-    ...(unlink ? ["--unlink"] : [url]),
-  ]).catch(() => null);
-  if (done?.code === 0) return true;
-  notify({
-    title: unlink ? "Slack was not unlinked" : "The Slack link was not saved",
-    body: done?.stderr?.trim() || "herdr-slack-link failed",
-    level: "error",
-  });
-  return false;
+// Links `url` in the agent's `slot` (bin/herdr-link), or unlinks it when `url` is null. A
+// failure says why in a note.
+export async function setLink(address, slot, url) {
+  const args = url ? [url] : ["--unlink", slot];
+  const done = await exec(bin("herdr-link"), ["--agent", address, ...args]).catch(() => null);
+  if (done?.code !== 0)
+    notify({
+      title: url ? "The link was not saved" : "The link was not removed",
+      body: done?.stderr?.trim() || "herdr-link failed",
+      level: "error",
+    });
 }

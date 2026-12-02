@@ -1,50 +1,31 @@
-// The Slack threads a thread of agents links, for its brief: the link its agent connected
-// (herdr-slack-link), else the links somebody typed into a prompt. Each as an agent of the
-// thread last read it: lasso itself never calls Slack.
+// The Slack threads of a thread of agents, for its brief: each agent's Slack link
+// (lib/links.js). Each as an agent of the thread last read it: lasso itself never calls Slack.
 
-import { slackTs, readThread, savedSlackLinks, slackLinkOf, SLACK_URL } from "./lib/shared.js";
-import { readSession } from "./titles.js";
+import { slackTs, readThread, linksOf, SLACK_URL } from "./lib/shared.js";
 
 const THREADS = 2; // Slack threads read for one brief
 const EVERY = 2 * 60000; // a Slack thread is read again after this long
 const HEAD = 500, // of a long thread, its start (the ask)
   TAIL = 1000; // and its end (where it stands)
 
-// Kept between runs, so a quiet thread costs nothing: its links until an agent takes a new
-// turn, and each Slack thread's text for EVERY.
-const linksOf = new Map(); // root address → { key, links }
+// Each Slack thread's text, kept for EVERY, so a quiet thread costs nothing.
 const read = new Map(); // url → { at, text, latest }
 
 // A long thread as its start and its end.
 export const clipThread = (text) =>
   text.length <= HEAD + TAIL ? text : `${text.slice(0, HEAD)}\n[...]\n${text.slice(-TAIL)}`;
 
-async function linksIn(members, paths) {
-  const root = members[0].agent;
-  // The Slack link the lead agent connected is the one (herdr-slack-link).
-  const linked = slackLinkOf(await savedSlackLinks(), root);
-  const key = [
-    JSON.stringify(linked),
-    ...members.map(({ agent }) => `${agent.address}:${agent.created_ms}:${agent.turn}`),
-  ].join("|");
-  const kept = linksOf.get(root.address);
-  if (kept?.key === key) return kept.links;
-  const sessions = await Promise.all(
-    members.map(({ agent }) =>
-      paths[agent.address] ? readSession(paths[agent.address]).catch(() => null) : null,
-    ),
-  );
-  const typed = sessions.flatMap((session) => [session?.opening, ...(session?.prompts ?? [])]);
-  let links = slackLinks(typed.filter(Boolean).join("\n")).slice(0, THREADS);
-  if (linked) links = linked.url ? slackLinks(linked.url) : [];
-  linksOf.set(root.address, { key, links });
-  return links;
-}
+const linksIn = (members) =>
+  slackLinks(
+    members
+      .map(({ agent }) => linksOf(agent).slack?.url)
+      .filter(Boolean)
+      .join("\n"),
+  ).slice(0, THREADS);
 
-// Forgets the threads that are gone (`roots`: the root addresses alive now) and their links.
-export function forgetGone(roots) {
-  for (const root of linksOf.keys()) if (!roots.has(root)) linksOf.delete(root);
-  const kept = new Set([...linksOf.values()].flatMap(({ links }) => links.map((link) => link.url)));
+// Forgets the Slack threads no live agent links any more (`agents`: the live ones).
+export function forgetGone(agents) {
+  const kept = new Set(agents.map((agent) => linksOf(agent).slack?.url).filter(Boolean));
   for (const url of read.keys()) if (!kept.has(url)) read.delete(url);
 }
 
@@ -75,7 +56,7 @@ async function readNow(link, members, paths) {
 // brief's print: it changes when a Slack thread gets a new reply.
 export async function threadSlack(members, paths, now = Date.now()) {
   const threads = [];
-  for (const link of await linksIn(members, paths)) {
+  for (const link of linksIn(members)) {
     let kept = read.get(link.url);
     if (!kept || now - kept.at >= EVERY) {
       // A failed read keeps what was read before, and is tried again later.

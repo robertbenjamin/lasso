@@ -2,24 +2,13 @@
 // to read; sources.js reads; view.js draws; links.js has the pure rules.
 import { View } from "gpui-kit";
 import { terminals, focused, theme, shared, layout, props } from "herdr";
-import { parse, deployFinal, withLinked, mainLinks } from "./links.js";
-import { readStart, readBranch, fetchPrs, linkSlack } from "./sources.js";
+import { deployFinal } from "./links.js";
+import { readBranch, fetchPrs, setLink } from "./sources.js";
 import { panel } from "./view.js";
 import { demoView, sampleFor } from "./demo.js";
-import {
-  find,
-  loadConf,
-  TICKET,
-  prsOnBranch,
-  worktreeRepo,
-  focusedTerminal,
-  fetchIssues,
-  savedSlackLinks,
-  slackLinkOf,
-} from "./lib/shared.js";
+import { find, loadConf, focusedTerminal, fetchIssues, linksOf, parse } from "./lib/shared.js";
 
-const MINUTE = 60000,
-  MONTH = 30 * 86400000;
+const MINUTE = 60000;
 
 const shown = () => {
   const root = layout(),
@@ -35,7 +24,6 @@ const load = (key, fallback) => {
   }
 };
 
-const transcriptOf = (agent) => (shared("task.transcripts") ?? {})[agent.address] ?? null;
 const yourPrs = () => shared("task.prs")?.list ?? [];
 
 export default class Context extends View {
@@ -48,9 +36,6 @@ export default class Context extends View {
     this.git = {}; // cwd -> { branch, line }
     this.issues = {}; // ABC-123 -> { data, at }
     this.prs = {}; // url -> { data, at, sig }
-    // Saved, so /clear doesn't change the card. address -> { created, links }
-    this.starts = load("starts", {});
-    this.slackLinks = {}; // slack-links.json
     this.open = load("open", false);
     this.othersOpen = new Set();
     this.agent = null;
@@ -66,9 +51,6 @@ export default class Context extends View {
     cx.spawn(async (cx) => {
       try {
         await loadConf();
-        this.slackLinks = await savedSlackLinks();
-        const path = transcriptOf(agent);
-        if (path) await this.start(agent, path);
         if (agent.cwd)
           this.git[agent.cwd] = (await readBranch(agent.cwd)) ?? { branch: "", line: "" };
         // Show the branch and PR chips now; the ticket and the checks come after.
@@ -85,44 +67,19 @@ export default class Context extends View {
     });
   }
 
-  // Addresses are reused, so created_ms tells agents apart.
-  async start(agent, path) {
-    if (this.starts[agent.address]?.created === agent.created_ms) return;
-    const links = await readStart(path);
-    if (!links) return;
-    this.starts[agent.address] = { created: agent.created_ms, links };
-    const live = new Set(terminals().map((terminal) => terminal.address));
-    for (const [address, start] of Object.entries(this.starts))
-      if (!live.has(address) && Date.now() - (start.created ?? 0) > MONTH)
-        delete this.starts[address];
-    localStorage.setItem("starts", JSON.stringify(this.starts));
-  }
-
-  // The agent's Slack link (herdr-slack-link), false when it unlinked Slack, or null.
-  linkedOf(agent) {
-    const saved = slackLinkOf(this.slackLinks, agent);
-    if (!saved) return null;
-    return (saved.url && parse(saved.url)) || false;
-  }
-
-  // Link Slack and unlink: saved at once, then shown at once.
-  linkSlack(cx, unlink = false) {
+  // Link what you copied in `slot`, or unlink it (`url` null): the label changes at once, and
+  // the panel with it.
+  link(cx, slot, url) {
     const agent = this.agent;
-    if (!agent) return;
-    cx.spawn(async (cx) => {
-      if (!(await linkSlack(agent, unlink))) return;
-      this.slackLinks = await savedSlackLinks();
-      this.ver++;
-      cx.notify();
-    });
+    if (agent) cx.spawn(async () => setLink(agent.address, slot, url));
   }
 
   async linear(agent) {
-    const { ticket, card, more } = this.model(agent);
-    const issueKeys = [...card, ...more]
-      .filter((link) => link.kind === "issue")
+    const { ticket, more } = this.model(agent);
+    const issueKeys = [ticket, ...more]
+      .filter((link) => link?.kind === "issue")
       .map((link) => link.key);
-    const ids = [...new Set([ticket, ...issueKeys])].filter(
+    const ids = [...new Set(issueKeys)].filter(
       (id) => id && (!this.issues[id] || Date.now() - this.issues[id].at > MINUTE),
     );
     if (!ids.length) return;
@@ -154,7 +111,8 @@ export default class Context extends View {
       );
       return age > (checksRun ? MINUTE : sig ? 5 * MINUTE : 2 * MINUTE);
     };
-    const links = this.model(agent).card.filter((link) => link.kind === "pr" && due(link));
+    const { pr } = this.model(agent);
+    const links = pr && due(pr) ? [pr] : [];
     if (!links.length) return;
     const got = await fetchPrs(links);
     links.forEach((link, i) => {
@@ -162,35 +120,22 @@ export default class Context extends View {
     });
   }
 
-  // The card: the task's main link (the first one in its first prompt that mainLinks allows),
-  // its ticket and the branch's PRs. More: the first prompt's other links.
+  // The agent's ticket, PR and Slack thread (lib/links.js), each a link with `linked` (set by
+  // hand) or null. More: its first prompt's other links.
   model(agent) {
-    const card = new Map();
     // A bare ID that Linear doesn't know ("UTF-8", "SHA-256") is no ticket.
     const unknown = (link) =>
       link.kind === "issue" && !link.url && this.issues[link.key] && !this.issues[link.key].data;
-    const add = (link, start = false) => {
-      if (link && !card.has(link.key) && !unknown(link)) card.set(link.key, { ...link, start });
-    };
-    const saved = this.starts[agent.address],
-      linked = this.linkedOf(agent);
-    const starts = withLinked(saved?.created === agent.created_ms ? saved.links : [], linked);
-    const branch = this.git[agent.cwd]?.branch ?? "";
-    const branchPrs = prsOnBranch(yourPrs(), branch, worktreeRepo(agent.cwd)).map((pr) =>
-      parse(pr.url),
-    );
-    add(
-      mainLinks(starts, branchPrs).find((link) => !unknown(link)),
-      true,
-    );
-    const ticket =
-      starts.find((link) => link.kind === "issue" && !unknown(link))?.key ??
-      (TICKET.test(branch) ? TICKET.exec(branch)[1].toUpperCase() : null);
-    if (ticket) add({ kind: "issue", key: ticket, url: null });
-    for (const pr of branchPrs) add(pr);
-    add(linked);
-    const more = starts.filter((link) => !card.has(link.key) && !unknown(link));
-    return { ticket, card: [...card.values()], more };
+    const links = linksOf(agent);
+    const [ticket, pr, slack] = ["ticket", "pr", "slack"].map((slot) => {
+      const found = links[slot];
+      return found && !unknown(found.link) ? { ...found.link, linked: found.linked } : null;
+    });
+    const shown = new Set([ticket, pr, slack].filter(Boolean).map((link) => link.key));
+    const saved = (shared("task.links") ?? {})[agent.address];
+    const start = saved?.created === agent.created_ms ? (saved.start ?? []) : [];
+    const more = start.map(parse).filter((link) => link && !shown.has(link.key) && !unknown(link));
+    return { ticket, pr, slack, more };
   }
 
   // Render runs on every change in the app, so it looks up the agent only when the focus
@@ -210,6 +155,9 @@ export default class Context extends View {
       }
     }
     if (this.sample) return panel(this.sample, theme());
+    // Its labels as they are now: a link set by hand shows at once.
+    if (this.agent)
+      this.agent = terminals().find((t) => t.address === this.agent.address) ?? this.agent;
     const visible = shown();
     if (visible && (this.stale || !this.wasVisible)) {
       this.stale = false;
@@ -223,16 +171,21 @@ export default class Context extends View {
     };
     const recap = ofAgent("task.recaps"),
       latest = ofAgent("task.latest");
-    const vmKey = `${this.ver}|${shared("task.prs")?.at}|${this.agent?.address}|${recap?.at}|${latest?.at}`;
+    const linkKey = JSON.stringify([
+      this.agent?.labels,
+      (shared("task.links") ?? {})[this.agent?.address],
+    ]);
+    const vmKey = `${this.ver}|${shared("task.prs")?.at}|${this.agent?.address}|${recap?.at}|${latest?.at}|${linkKey}`;
     if (vmKey !== this.vmKey) {
       this.vmKey = vmKey;
       const mine = new Map(yourPrs().map((pr) => [pr.url.toLowerCase(), pr]));
       this.vm = {
-        ...(this.agent ? this.model(this.agent) : { ticket: null, card: [], more: [] }),
+        ...(this.agent
+          ? this.model(this.agent)
+          : { ticket: null, pr: null, slack: null, more: [] }),
         mine,
         recap,
         latest,
-        canLink: Boolean(this.agent && transcriptOf(this.agent)),
       };
     }
     const view = panel(this, theme());

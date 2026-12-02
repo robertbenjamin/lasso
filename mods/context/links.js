@@ -1,58 +1,6 @@
 // No Herdr imports here (shared.js is stubbed in tests), so node can test it.
 import { isFeatureBranch, STEPS } from "./lib/shared.js";
 
-export const URL_RE = String.raw`https://(linear\.app/[a-z0-9-]+/(issue|project|document)/[A-Za-z0-9-]+|github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+|[a-z0-9-]+\.slack\.com/archives/[A-Z0-9]+/p[0-9]+)`;
-export function parse(url) {
-  let match;
-  if ((match = /^(https:\/\/linear\.app\/[^/]+\/issue\/([A-Za-z]+-\d+))/.exec(url)))
-    return { kind: "issue", key: match[2].toUpperCase(), url: match[1] };
-  if ((match = /linear\.app\/[^/]+\/(?:project|document)\/(.+)$/.exec(url))) {
-    const name = match[1].replace(/-[0-9a-f]{8,}$/, "").replace(/-/g, " ");
-    return { kind: "doc", key: url, url, title: name.charAt(0).toUpperCase() + name.slice(1) };
-  }
-  if ((match = /github\.com\/([^/]+)\/([^/]+)\/pull\/(\d+)/.exec(url))) {
-    const [, owner, repo, number] = match;
-    return {
-      kind: "pr",
-      key: `${owner}/${repo}#${number}`.toLowerCase(),
-      url: `https://github.com/${owner}/${repo}/pull/${number}`,
-      repo,
-      number: Number(number),
-    };
-  }
-  if ((match = /\/archives\/[A-Z0-9]+\/p(\d{10})\d{6}/.exec(url)))
-    return { kind: "slack", key: url, url, at: Number(match[1]) * 1000 };
-  return null;
-}
-
-// One Slack link at a time: the one the agent connected (herdr-slack-link) takes the place of
-// the task's own Slack links, where the first of them was. `false`: unlinked, so none.
-export function withLinked(links, linked) {
-  if (linked === null || linked === undefined) return links;
-  const at = links.findIndex((link) => link.kind === "slack");
-  const rest = links.filter((link) => link.kind !== "slack");
-  return at < 0 || !linked ? rest : [...rest.slice(0, at), linked, ...rest.slice(at)];
-}
-
-// The links that can be the task's main link. Once the branch has a PR of its own, another PR
-// in the first prompt is a reference (a template, an example), so it is left out.
-export function mainLinks(links, branchPrs) {
-  if (!branchPrs.length) return links;
-  return links.filter((link) => link.kind !== "pr" || branchPrs.some((pr) => pr.key === link.key));
-}
-
-// Bare ticket IDs count in uppercase only: "ABC-4601", not "utf-8".
-export function startLinks(prompt) {
-  const links = new Map();
-  for (const url of prompt.match(new RegExp(URL_RE, "g")) ?? []) {
-    const link = parse(url);
-    if (link && !links.has(link.key)) links.set(link.key, link);
-  }
-  for (const id of prompt.match(/\b[A-Z]{2,6}-\d+\b/g) ?? [])
-    if (!links.has(id)) links.set(id, { kind: "issue", key: id, url: null });
-  return [...links.values()];
-}
-
 // `=== false`: a PR fetched before the field existed reads as yours.
 const reviewing = (pr) => pr?.viewerDidAuthor === false;
 

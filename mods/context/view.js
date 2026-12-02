@@ -1,4 +1,5 @@
 import { div, svg } from "gpui-kit";
+import { notify } from "herdr";
 import { v_flex, h_flex } from "gpui-base";
 import {
   readiness,
@@ -33,6 +34,7 @@ import {
   AIR,
   HOVER,
   SLOT,
+  slotOf,
 } from "./lib/shared.js";
 
 const LABEL = 68; // the relation labels' column: "Blocked by" and "Stacked on" just fit
@@ -122,100 +124,116 @@ function linkRow(view, ui, link) {
     .when(Boolean(meta), (el) => el.child(ui.small(meta)));
 }
 
-function linear(view, ui, ticketLink, others) {
+const SLOTS = {
+  ticket: { logo: "linear-logo", empty: "Link a Linear ticket", copy: "a Linear ticket link" },
+  pr: { logo: "github-logo", empty: "Link a GitHub PR", copy: "a GitHub PR link" },
+  slack: { logo: "slack-logo", empty: "Link a Slack thread", copy: "a Slack link" },
+};
+
+// An empty slot: one dim row that links the link you copied.
+function emptySlot(view, ui, slot) {
   const { t } = ui,
-    d = ticketLink ? view.issues[ticketLink.key]?.data : null;
+    { logo, empty, copy } = SLOTS[slot];
+  return ui
+    .row(`link-${slot}`, null, (_e, cx) => {
+      cx.stop_propagation();
+      const copied = cx.read_from_clipboard()?.trim() ?? "";
+      if (slotOf(copied) === slot) view.link(cx, slot, copied);
+      else notify({ title: `Copy ${copy} first`, body: "Then click here again." });
+    })
+    .text_color(t.dim)
+    .tooltip(`Links ${copy} you copied`)
+    .child(ui.slot(ui.logo(logo, t.dim)))
+    .child(ui.fill(empty));
+}
+
+// The × on a linked section's header: unlinks it, so lasso shows nothing there either.
+const unlink = (view, t, slot) =>
+  sectionAction(t, `unlink-${slot}`)
+    .size(20)
+    .text_color(t.dim)
+    .tooltip("Unlink")
+    .on_click((_e, cx) => {
+      cx.stop_propagation();
+      view.link(cx, slot, null);
+    })
+    .child(svg("mods/context/close.svg").size(12));
+
+function linear(view, ui, ticketLink) {
+  if (!ticketLink) return emptySlot(view, ui, "ticket");
+  const { t } = ui,
+    d = view.issues[ticketLink.key]?.data;
   const rows = [];
-  if (ticketLink) {
+  rows.push(
+    ui
+      .row("issue")
+      .child(ui.mark(d?.state?.color))
+      .child(ui.fill(ticketLink.key, t.muted))
+      .when(Boolean(d), (el) => el.child(ui.small(d.state?.name))),
+  );
+  if (d) rows.push(ui.text(d.title).font_medium());
+  rows.push(BREAK);
+  const { blocks, subs } = linearLinks(d);
+  if (d?.project)
     rows.push(
-      ui
-        .row("issue")
-        .child(ui.mark(d?.state?.color))
-        .child(ui.fill(ticketLink.key, t.muted))
-        .when(Boolean(d), (el) => el.child(ui.small(d.state?.name))),
+      property(ui, "project", { label: "Project", key: d.project.name, url: d.project.url }),
     );
-    if (d) rows.push(ui.text(d.title).font_medium());
-    rows.push(BREAK);
-    const { blocks, subs } = linearLinks(d);
-    if (d?.project)
-      rows.push(
-        property(ui, "project", { label: "Project", key: d.project.name, url: d.project.url }),
-      );
-    if (d?.parent)
-      rows.push(
-        property(ui, "parent", {
-          label: "Parent",
-          color: d.parent.state?.color,
-          key: d.parent.identifier,
-          title: d.parent.title,
-          state: d.parent.state?.name,
-          url: d.parent.url,
-        }),
-      );
-    for (const block of blocks)
-      rows.push(
-        property(ui, `rel-${block.key}`, {
-          label: block.blocked ? "Blocked by" : "Blocks",
-          strong: block.blocked && !block.done,
-          color: block.state?.color,
-          key: block.key,
-          title: block.title,
-          state: block.state?.name,
-          url: block.url,
-        }),
-      );
-    if (subs)
-      rows.push(
-        property(ui, "subs", {
-          label: "Sub-issues",
-          color: subs.done === subs.total ? t.ansi2 : t.dim,
-          value: h_flex()
-            .flex_auto()
-            .gap(GAP)
-            .items_center()
-            .child(ui.small(`${subs.done} of ${subs.total} done`, t.muted))
-            .child(
-              div()
-                .w(48)
-                .h(4)
-                .flex_none()
-                .rounded(2)
-                .bg(t.raised)
-                .child(
-                  div()
-                    .h_full()
-                    .rounded(2)
-                    .bg(t.ansi2)
-                    .w(Math.round((48 * subs.done) / subs.total)),
-                ),
-            ),
-        }),
-      );
-  }
-  for (const link of others) {
-    const od = link.kind === "issue" ? view.issues[link.key]?.data : null;
+  if (d?.parent)
     rows.push(
-      property(
-        ui,
-        `in-task-${link.key}`,
-        link.kind === "issue"
-          ? {
-              label: "In the task",
-              color: od?.state?.color,
-              key: link.key,
-              title: od?.title,
-              state: od?.state?.name,
-              url: issueUrl(view, link),
-            }
-          : { label: "In the task", key: link.title, state: "doc", url: link.url },
-      ),
+      property(ui, "parent", {
+        label: "Parent",
+        color: d.parent.state?.color,
+        key: d.parent.identifier,
+        title: d.parent.title,
+        state: d.parent.state?.name,
+        url: d.parent.url,
+      }),
     );
-  }
+  for (const block of blocks)
+    rows.push(
+      property(ui, `rel-${block.key}`, {
+        label: block.blocked ? "Blocked by" : "Blocks",
+        strong: block.blocked && !block.done,
+        color: block.state?.color,
+        key: block.key,
+        title: block.title,
+        state: block.state?.name,
+        url: block.url,
+      }),
+    );
+  if (subs)
+    rows.push(
+      property(ui, "subs", {
+        label: "Sub-issues",
+        color: subs.done === subs.total ? t.ansi2 : t.dim,
+        value: h_flex()
+          .flex_auto()
+          .gap(GAP)
+          .items_center()
+          .child(ui.small(`${subs.done} of ${subs.total} done`, t.muted))
+          .child(
+            div()
+              .w(48)
+              .h(4)
+              .flex_none()
+              .rounded(2)
+              .bg(t.raised)
+              .child(
+                div()
+                  .h_full()
+                  .rounded(2)
+                  .bg(t.ansi2)
+                  .w(Math.round((48 * subs.done) / subs.total)),
+              ),
+          ),
+      }),
+    );
   return section(ui, "linear", {
     icon: ui.logo("linear-logo"),
     name: "Linear",
+    action: unlink(view, t, "ticket"),
     cards: [rows],
-    opens: ticketLink ? [issueUrl(view, ticketLink)] : [],
+    opens: [issueUrl(view, ticketLink)],
   });
 }
 
@@ -333,8 +351,9 @@ function branchState(view) {
   return git;
 }
 
-// The PRs, each a card; the branch is the last card's last group, or its own card.
-function github(view, ui, prs) {
+// The PR's card; the branch is its last group. No PR: the empty slot, and the branch's own card.
+function github(view, ui, pr) {
+  const prs = pr ? [pr] : [];
   const git = branchState(view);
   const branchRow =
     git &&
@@ -348,11 +367,18 @@ function github(view, ui, prs) {
     if (cards.length) cards.at(-1).push(BREAK, branchRow);
     else cards.push([branchRow]);
   }
-  if (!cards.length) return null;
+  if (!pr)
+    return v_flex()
+      .id("github")
+      .flex_none()
+      .gap(GAP)
+      .child(emptySlot(view, ui, "pr"))
+      .children(cards.map((rows, i) => card(ui, `branch-${i}`, rows)));
   return section(ui, "github", {
-    opens: prs.map((link) => link.url),
-    icon: ui.logo(prs.length ? "github-logo" : "branch", ui.t.dim),
-    name: prs.length ? "GitHub" : "Branch",
+    opens: [pr.url],
+    icon: ui.logo("github-logo", ui.t.dim),
+    name: "GitHub",
+    action: unlink(view, ui.t, "pr"),
     cards,
   });
 }
@@ -361,31 +387,21 @@ function github(view, ui, prs) {
 const slackName = (link) => (/\/archives\/D/.test(link.url) ? "Slack DM" : "Slack thread");
 
 // The Slack link: one row, and a click opens it in Slack (lasso-open).
-function slack(view, ui, links) {
-  if (!links.length) return null;
-  const { t } = ui;
-  const cards = links.map((link) => [
-    ui
-      .row(`slack-${link.key}`)
-      .child(ui.fill(slackName(link)))
-      .child(ui.small(day(link.at))),
-  ]);
+function slack(view, ui, link) {
+  if (!link) return emptySlot(view, ui, "slack");
   return section(ui, "slack", {
-    icon: ui.logo("slack-logo", t.dim),
+    icon: ui.logo("slack-logo", ui.t.dim),
     name: "Slack",
-    action: view.agent
-      ? sectionAction(t, "unlink-slack")
-          .size(20)
-          .text_color(t.dim)
-          .tooltip("Unlink this Slack link")
-          .on_click((_e, cx) => {
-            cx.stop_propagation();
-            view.linkSlack(cx, true);
-          })
-          .child(svg("mods/context/close.svg").size(12))
-      : null,
-    cards,
-    opens: links.map((link) => link.url),
+    action: unlink(view, ui.t, "slack"),
+    cards: [
+      [
+        ui
+          .row(`slack-${link.key}`)
+          .child(ui.fill(slackName(link)))
+          .child(ui.small(day(link.at))),
+      ],
+    ],
+    opens: [link.url],
   });
 }
 
@@ -517,9 +533,9 @@ function next(view, ui, prs, ticketData) {
 
 // The ticket's own lines already show it, its parent and its blockers.
 function relatedKeys(view) {
-  const d = view.issues[view.vm.ticket]?.data;
+  const d = view.issues[view.vm.ticket?.key]?.data;
   return new Set([
-    view.vm.ticket,
+    view.vm.ticket?.key,
     d?.parent?.identifier,
     ...linearLinks(d).blocks.map((block) => block.key),
   ]);
@@ -542,31 +558,15 @@ function more(view, ui) {
   });
 }
 
+// Always in this order, an empty slot too, so the panel never jumps around.
 function sections(view, ui) {
-  const { ticket, card: links } = view.vm;
-  const ticketLink = links.find((link) => link.kind === "issue" && link.key === ticket);
-  const related = relatedKeys(view);
-  const otherLinear = links.filter(
-    (link) => (link.kind === "issue" || link.kind === "doc") && !related.has(link.key),
-  );
-  const prs = links.filter((link) => link.kind === "pr");
-  const linearPart =
-    ticketLink || otherLinear.length ? linear(view, ui, ticketLink, otherLinear) : null;
-  const githubPart = github(view, ui, prs);
-  const slackPart = slack(
-    view,
-    ui,
-    links.filter((link) => link.kind === "slack"),
-  );
-  // The main link's source comes first.
-  const sources = {
-    slack: [slackPart, linearPart, githubPart],
-    pr: [githubPart, linearPart, slackPart],
-  }[links[0]?.kind] ?? [linearPart, githubPart, slackPart];
-  const ticketData = ticketLink ? view.issues[ticketLink.key]?.data : null;
+  const { ticket, pr, slack: slackLink } = view.vm;
+  const ticketData = ticket ? view.issues[ticket.key]?.data : null;
   return [
-    next(view, ui, prs, ticketData),
-    ...sources,
+    next(view, ui, pr ? [pr] : [], ticketData),
+    ...(view.agent
+      ? [linear(view, ui, ticket), github(view, ui, pr), slack(view, ui, slackLink)]
+      : []),
     more(view, ui),
     conversation(view, ui),
   ].filter(Boolean);
@@ -603,16 +603,6 @@ export function panel(view, t) {
         .child(div().flex_1().font_semibold().child("Context"))
         .when(Boolean(view.demo), (el) =>
           el.child(div().text_size(SMALL).text_color(t.dim).child(view.demo)),
-        )
-        .when(Boolean(view.vm.canLink), (el) =>
-          el.child(
-            // Not ui.logo: an svg's own color would stop the hover from lighting it.
-            sectionAction(t, "link-slack")
-              .text_color(t.dim)
-              .tooltip("Link the Slack link you copied")
-              .on_click((_e, cx) => view.linkSlack(cx))
-              .child(svg("mods/context/slack-logo.svg").size(SLOT)),
-          ),
         ),
     )
     .child(

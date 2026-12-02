@@ -1,8 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  parse,
-  startLinks,
   readiness,
   branchState,
   linearLinks,
@@ -14,8 +12,6 @@ import {
   stackLine,
   nextStep,
   withLatest,
-  withLinked,
-  mainLinks,
 } from "./links.js";
 import { slackTs } from "./lib/shared.js";
 
@@ -65,41 +61,6 @@ const yours = [
   { number: 457, repo: "sq", branch: "abc-1-a", merged: false },
   { number: 450, repo: "sq", branch: "abc-2", merged: true },
 ];
-
-test("links", () => {
-  assert.deepEqual(parse("https://linear.app/acme/issue/abc-4399/drop-tables"), {
-    kind: "issue",
-    key: "ABC-4399",
-    url: "https://linear.app/acme/issue/abc-4399",
-  });
-  assert.equal(parse("https://github.com/acme/Data/pull/7750/files").key, "acme/data#7750");
-  assert.equal(
-    parse("https://github.com/acme/data/pull/7750/files").url,
-    "https://github.com/acme/data/pull/7750",
-  );
-  assert.equal(
-    parse("https://acme.slack.com/archives/C0123ABCD/p1793370325995259").at,
-    1793370325000,
-  );
-  assert.equal(
-    parse("https://linear.app/acme/document/cleanup-backlog-3f2a9c1d8e7b").title,
-    "Cleanup backlog",
-  );
-  assert.equal(parse("https://example.com/x"), null);
-
-  // "/some-command ABC-4601": a bare ID; a URL and its own ID count once; lowercase "utf-8" is no ticket.
-  assert.deepEqual(
-    startLinks("<command-args>ABC-4601</command-args>").map((l) => l.key),
-    ["ABC-4601"],
-  );
-  const s = startLinks(
-    "https://linear.app/acme/issue/ABC-4399 . PR 2 of 2, see https://acme.slack.com/archives/C1/p1793370325995259 and ABC-4399, utf-8",
-  );
-  assert.deepEqual(
-    s.map((l) => l.kind),
-    ["issue", "slack"],
-  );
-});
 
 test("slack", () => {
   assert.equal(
@@ -477,24 +438,4 @@ test("withLatest", () => {
     withLatest(five, { at: 9 }).map((step) => step.at),
     [1, 3, 4, 5, 9],
   );
-});
-
-test("withLinked puts the connected Slack link where the task's first Slack link was", () => {
-  const issue = { kind: "issue", key: "ABC-1" },
-    slack = (key) => ({ kind: "slack", key }),
-    linked = slack("linked");
-  assert.deepEqual(withLinked([issue, slack("a"), slack("b")], linked), [issue, linked]);
-  assert.deepEqual(withLinked([slack("a"), issue], linked), [linked, issue]);
-  assert.deepEqual(withLinked([slack("a"), issue], false), [issue], "unlinked: no Slack");
-  assert.deepEqual(withLinked([issue], linked), [issue]);
-  assert.deepEqual(withLinked([issue, slack("a")], null), [issue, slack("a")]);
-});
-
-test("mainLinks leaves out a reference PR once the branch has its own PR", () => {
-  const issue = { kind: "issue", key: "ABC-1" },
-    reference = { kind: "pr", key: "acme/other#1" },
-    own = { kind: "pr", key: "acme/app#2" };
-  assert.deepEqual(mainLinks([reference, issue], [own]), [issue]);
-  assert.deepEqual(mainLinks([own, issue], [own]), [own, issue], "the branch's PR stays");
-  assert.deepEqual(mainLinks([reference, issue], []), [reference, issue], "no PR yet: as before");
 });

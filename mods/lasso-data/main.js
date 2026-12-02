@@ -4,7 +4,7 @@
 // once; the loops' timers are only the fallback for what changes outside the app (GitHub).
 //
 // Shared state this mod writes, besides what prs.js, prdetails.js, sessions.js, titles.js,
-// recaps.js, briefs.js, screens.js and slack.js list:
+// recaps.js, briefs.js, screens.js, links.js and slack.js list:
 //   task.runs  { [tabId]: [workingSince, ...] }  when each tab's agents started working
 // It reads:
 //   inbox.refreshPrs  a time: fetch the PRs now (the Inbox's refresh button)
@@ -27,6 +27,7 @@ import {
 import { bin, worktreeRepo, focusedTerminal } from "./lib/shared.js";
 import { refreshPrs } from "./prs.js";
 import { refreshSessionPrs } from "./sessions.js";
+import { refreshLinks } from "./links.js";
 import { refreshTitles } from "./titles.js";
 import { refreshRecaps, refreshLatest } from "./recaps.js";
 import { refreshBriefs } from "./briefs.js";
@@ -147,13 +148,19 @@ export default class LassoData extends View {
     cx.spawn(async (cx) => {
       for (;;) {
         await nap(cx, "prs", 15000);
-        if (shown()) await refreshPrs();
+        if (shown()) {
+          await refreshPrs();
+          await refreshLinks().catch(() => null);
+        }
       }
     });
 
     cx.spawn(async (cx) => {
       for (;;) {
-        if (shown()) await refreshSessionPrs().catch(() => null);
+        if (shown()) {
+          await refreshSessionPrs().catch(() => null);
+          await refreshLinks().catch(() => null);
+        }
         await nap(cx, "sessionPrs", MINUTE);
       }
     });
@@ -206,8 +213,12 @@ export default class LassoData extends View {
         .filter((terminal) => terminal.status === "working")
         .map((terminal) => terminal.address),
     );
-    // One that starts working got a prompt: the Context panel shows it at once.
-    if ([...working].some((address) => !this.working.has(address))) wake.latest?.();
+    // One that starts working got a prompt: the Context panel shows it at once, and a new
+    // agent's links.
+    if ([...working].some((address) => !this.working.has(address))) {
+      wake.latest?.();
+      wake.sessionPrs?.();
+    }
     if ([...this.working].some((address) => !working.has(address))) {
       wake.titles?.();
       wake.recaps?.();

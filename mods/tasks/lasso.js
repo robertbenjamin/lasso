@@ -340,7 +340,7 @@ export function labels(view, state, list, tabCounts, allTerminals, into) {
     Object.fromEntries(
       liveKids.map((k) => [
         k.address,
-        childLabel(k.address, view.paneOf.get(k.address), view.prs).text || k.name || "",
+        childLabel(k, view.paneOf.get(k.address), view.prs).text || k.name || "",
       ]),
     ),
   );
@@ -506,7 +506,7 @@ export function subRow(view, t, sub, shown) {
   const pane = view.paneOf?.get(kid.address);
   const status = statusOf({ status: view.listed.get(kid.address) }, kid);
   const selected = kid.address === shown && !boardShown();
-  const own = childLabel(kid.address, pane, view.prs ?? []);
+  const own = childLabel(kid, pane, view.prs ?? []);
   return h_flex()
     .id(`sub-${kid.address}`)
     .pl(39)

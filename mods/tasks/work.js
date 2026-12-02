@@ -16,6 +16,7 @@ import {
   worktreeRepo,
   prForBranch,
   KINDS,
+  linksOf,
 } from "./lib/shared.js";
 
 const [LOOP, SHIP, REVIEW, SIDE] = KINDS;
@@ -46,26 +47,21 @@ export function setKind(tab, kind) {
 
 export const kindOf = (tab, info) => info.get(tab) ?? { kind: SIDE, manual: false };
 
-// Only PRs in your PR list count, so each has its status.
-const madePrs = (address, prs) => {
-  const urls = (shared("task.sessionPrs") ?? {})[address]?.urls ?? [];
-  return urls.map((url) => prs.find((p) => p.url === url)).filter(Boolean);
+// An agent's PR (lib/links.js), from your PR list so it has its status.
+const prOf = (agent, prs) => {
+  const url = agent ? linksOf(agent).pr?.url.toLowerCase() : null;
+  return (url && prs.find((p) => p.url.toLowerCase() === url)) || null;
 };
-// Prefers an open PR.
-const newest = (prs) => [...prs].reverse().find((p) => !p.merged) ?? prs.at(-1) ?? null;
 
 const push = (map, key, value) => map.set(key, [...(map.get(key) ?? []), value]);
 
 // Pass panes() when you have it: each read copies the whole list.
 export function context(allPanes = panes()) {
   // A child agent has its own task, so its branch and PR never become the tab's.
-  const kids = new Set(
-    terminals()
-      .filter((k) => k.parent)
-      .map((k) => k.address),
-  );
+  const all = terminals();
+  const kids = new Set(all.filter((k) => k.parent).map((k) => k.address));
+  const agentOf = new Map(all.filter((k) => k.program?.agent).map((k) => [k.address, k]));
   const tabBranchPane = new Map(),
-    kidBranchPanes = new Map(),
     tabAgents = new Map(),
     kidAgents = new Map();
   for (const pane of allPanes) {
@@ -73,11 +69,7 @@ export function context(allPanes = panes()) {
     const isKid = kids.has(pane.terminal),
       feature = isFeatureBranch(pane.branch);
     push(isKid ? kidAgents : tabAgents, pane.tab, pane.terminal);
-    if (!pane.branch) continue;
-    if (isKid) {
-      if (feature) push(kidBranchPanes, pane.tab, pane);
-      continue;
-    }
+    if (!pane.branch || isKid) continue;
     // A feature branch in any pane of the tab wins over the default branch.
     const current = tabBranchPane.get(pane.tab);
     if (!current || (feature && !isFeatureBranch(current.branch)))
@@ -94,13 +86,14 @@ export function context(allPanes = panes()) {
     const branchPane = tabBranchPane.get(tab.id);
     const branch = branchPane?.branch ?? null;
     const feature = isFeatureBranch(branch);
-    const made = (tabAgents.get(tab.id) ?? []).flatMap((address) => madePrs(address, prs));
-    const pr = prOfPane(branchPane) ?? newest(made);
+    // The tab's agents' links (lib/links.js). A tab with no agent: its branch's PR.
+    const leads = (tabAgents.get(tab.id) ?? []).map((a) => agentOf.get(a)).filter(Boolean);
+    const links = leads.map((agent) => linksOf(agent));
+    const pr = leads.length
+      ? (leads.map((agent) => prOf(agent, prs)).find(Boolean) ?? null)
+      : prOfPane(branchPane);
     const kidPrs = [
-      ...new Set([
-        ...(kidBranchPanes.get(tab.id) ?? []).map(prOfPane),
-        ...(kidAgents.get(tab.id) ?? []).flatMap((address) => madePrs(address, prs)),
-      ]),
+      ...new Set((kidAgents.get(tab.id) ?? []).map((a) => prOf(agentOf.get(a), prs))),
     ].filter((p) => p && p !== pr);
 
     const starts = runs[tab.id] ?? [];
@@ -109,12 +102,14 @@ export function context(allPanes = panes()) {
       .filter((at) => now - at < DAY);
     const title = titles[tab.id];
     const hasTicket =
-      (feature && TICKET.test(branch)) ||
-      (tab.named && TICKET.test(tab.name)) ||
-      Boolean(title?.ticket);
-    // On the branch of a PR you are asked to review or reviewed (its ticket is not yours).
+      links.some((own) => own.ticket) ||
+      (!leads.length && feature && TICKET.test(branch)) ||
+      (tab.named && TICKET.test(tab.name));
+    // On a PR you are asked to review or reviewed (its ticket is not yours).
+    const reviewUrls = new Set(reviews.map((r) => r.url.toLowerCase()));
     const reviewing =
       Boolean(prForBranch(reviews, branch, worktreeRepo(branchPane?.cwd))) ||
+      links.some((own) => reviewUrls.has(own.pr?.url.toLowerCase())) ||
       REVIEWING.test(title?.text ?? "") ||
       (tab.named && REVIEWING.test(tab.name));
     const auto = reviewing
@@ -158,10 +153,9 @@ export const spaceLabel = (spaceName, cwd) => {
 export const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
 
 // Never the PR's title: the PR shows as a chip.
-export function childLabel(address, pane, prs) {
-  const branchPr = prForBranch(prs, pane?.branch, worktreeRepo(pane?.cwd));
-  const title = (shared("task.titles") ?? {})[address]?.short;
-  return { pr: branchPr ?? newest(madePrs(address, prs)), text: title || liveTitle(pane) };
+export function childLabel(agent, pane, prs) {
+  const title = (shared("task.titles") ?? {})[agent.address]?.short;
+  return { pr: prOf(agent, prs), text: title || liveTitle(pane) };
 }
 
 // Looking at a done agent makes it idle. It stays under Done until you leave it, so it

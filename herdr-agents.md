@@ -51,11 +51,11 @@ gets its own worktree.
   `herdr-worktree --open`: only this one finds the repo, the branch or the PR's branch for you.
 - After a change to the New work flow (`mods/new-work`, `mods/tasks-spaces`, `herdr-open-work`,
   `herdr-worktree`), run `herdr-new-work-test` before you say it works.
-- **A Slack link for this work.** When the user asks to connect or link a Slack thread or
-  message to this work, or a message says "Connect this Slack link to this work: <link>",
-  run `herdr-slack-link <link>` with one link. It finds a reply's thread itself. The Context
-  panel and the Work inbox show it. Several links: the first, and say so. A new one replaces
-  the old.
+- **Links of this work.** Each agent has one Linear ticket, one GitHub PR and one Slack thread,
+  which the Context panel, the sidebar and the Work inbox show. lasso finds them itself (the
+  first prompt, the branch, the PR you open). When the user asks to link or connect one, run
+  `herdr-link <link>`: it sees which kind it is, and a Slack reply's link links its thread. A
+  new one replaces the old. Several links of one kind: the first, and say so.
+  - To unlink one ("unlink the Slack thread", "this is not the right PR"): `herdr-link --unlink
+    ticket|pr|slack`. Then none shows there, until one is linked again.
   - Then say in one line what you linked, and go on with the task.
-  - "Unlink the Slack thread from this work", or asked to unlink it: `herdr-slack-link --unlink`.
-    Then no Slack link shows for this work, until you link one again.

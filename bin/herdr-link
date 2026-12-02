@@ -1,0 +1,42 @@
+#!/bin/zsh
+# herdr-link [--agent <address>] <link> | --unlink ticket|pr|slack: links a Linear ticket, a
+# GitHub PR or a Slack thread to an agent, one of each, or unlinks one. Run in an agent, it is
+# that agent. Saved as the agent's terminal label link.<slot> (unlinked: "none"), which the
+# Context panel, the sidebar and the Inbox read (lib/links.js).
+emulate -L zsh
+setopt err_exit pipe_fail
+source ${0:A:h}/lib.zsh
+# LASSO_HC: a stand-in for hc, for tests.
+link= agent=${HC_TERMINAL_ID:-} unlink=
+while (( $# )); do
+  case $1 in
+    --agent) (( $# >= 2 )) || usage_error "--agent takes an address"
+      agent=$2; shift 2 ;;
+    --unlink) (( $# >= 2 )) || usage_error "--unlink takes ticket, pr or slack"
+      unlink=$2; shift 2 ;;
+    -*) usage_error "no option $1" ;;
+    *) link=$1; shift ;;
+  esac
+done
+[[ -n $agent ]] || usage_error "run it in a Herdr agent, or give --agent"
+
+if [[ -n $unlink ]]; then
+  [[ $unlink == (ticket|pr|slack) ]] || usage_error "--unlink takes ticket, pr or slack"
+  ${LASSO_HC:-hc} label $agent link.$unlink=none >/dev/null
+  print "Unlinked the $unlink"
+  exit
+fi
+if [[ $link =~ '^https://linear\.app/[^/]+/issue/[A-Za-z]+-[0-9]+' || $link =~ '^[A-Z]{2,6}-[0-9]+$' ]]; then
+  slot=ticket value=$MATCH
+elif [[ $link =~ '^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+' ]]; then
+  slot=pr value=$MATCH
+elif [[ $link =~ '^(https://[a-z0-9-]+\.slack\.com/archives/[A-Z0-9]+)/p([0-9]{16})' ]]; then
+  # A reply's link names its thread in thread_ts: the thread is the one meant.
+  slot=slack base=$match[1] ts=$match[2]
+  [[ $link =~ 'thread_ts=([0-9]{10})\.([0-9]{6})' ]] && ts=$match[1]$match[2]
+  value=$base/p$ts
+else
+  usage_error "give a Linear ticket, a GitHub PR or a Slack link"
+fi
+${LASSO_HC:-hc} label $agent link.$slot=$value >/dev/null
+print "Linked the $slot: $value"

@@ -71,8 +71,9 @@ const DEMOS = {
   // An open PR with work to do: a failed check, review comments, a blocker, sub-issues.
   review: () => ({
     vm: {
-      ticket: "API-101",
-      card: [issueLink("API-101"), prLink(571)],
+      ticket: issueLink("API-101"),
+      pr: prLink(571),
+      slack: null,
       more: [
         prLink(560),
         {
@@ -150,11 +151,12 @@ const DEMOS = {
       ],
     },
   }),
-  // A Slack thread is the task: it comes first.
+  // A task with a Slack thread.
   slack: () => ({
     vm: {
-      ticket: "API-130",
-      card: [slackLink("1793274803396029"), issueLink("API-130"), prLink(590)],
+      ticket: issueLink("API-130"),
+      pr: prLink(590),
+      slack: slackLink("1793274803396029"),
       more: [slackLink("1793000000000000")],
     },
     issues: { "API-130": { data: issue("API-130", "Create drafts in an async job", S.review) } },
@@ -184,7 +186,7 @@ const DEMOS = {
   }),
   // Merged and deployed: the quiet end state.
   merged: () => ({
-    vm: { ticket: "API-77", card: [issueLink("API-77"), prLink(1182)], more: [] },
+    vm: { ticket: issueLink("API-77"), pr: prLink(1182), slack: null, more: [] },
     issues: {
       "API-77": {
         data: issue("API-77", "Drop the HTML to markdown conversion", S.prod, {
@@ -234,16 +236,17 @@ const DEMOS = {
   }),
   // No link, only a branch with work on it.
   branch: () => ({
-    vm: { ticket: null, card: [], more: [] },
+    vm: { ticket: null, pr: null, slack: null, more: [] },
     git: { "/demo": { branch: "berlin", line: "3 not pushed · 2 behind main" } },
   }),
-  empty: () => ({ vm: { ticket: null, card: [], more: [] } }),
+  empty: () => ({ vm: { ticket: null, pr: null, slack: null, more: [] } }),
   // What the tour's scripted agent "works on" (mods/tour): a ticket, its PR and a recap.
   tour: () => ({
     demo: "sample data",
     vm: {
-      ticket: "SHOP-42",
-      card: [issueLink("SHOP-42"), slackLink("1793274803396029"), prLink(128)],
+      ticket: issueLink("SHOP-42"),
+      pr: prLink(128),
+      slack: slackLink("1793274803396029"),
       more: [],
     },
     issues: {
@@ -284,6 +287,7 @@ export function demoView(name) {
   return {
     demo: name,
     agent: { cwd: "/demo" },
+    link: () => null,
     busy: false,
     open: true,
     othersOpen: new Set(),

@@ -158,8 +158,7 @@ export function inboxRows() {
   const leads = leadPanes(allPanes);
   const prs = withDetails(shared("task.prs")?.list ?? [], shared("task.prDetails") ?? {});
   const titles = shared("task.titles") ?? {};
-  const sessionPrs = shared("task.sessionPrs") ?? {},
-    briefs = shared("task.briefs") ?? {},
+  const briefs = shared("task.briefs") ?? {},
     screens = shared("task.screens") ?? {};
   const dismissed = shared(DISMISSED) ?? {},
     answered = shared(ANSWERED) ?? {},
@@ -182,7 +181,7 @@ export function inboxRows() {
           : titles[agent.address]?.short || liveTitle(own ?? agent) || agent.name || agent.address);
       return { agent, depth, pane: own, status: statusOf(own, agent), label };
     });
-    const ofThread = threadPrs(thread, paneOf, prs, sessionPrs);
+    const ofThread = threadPrs(thread, prs);
     const print = threadPrint(thread, ofThread, slackMarks[root.address]);
     const saved = briefs[root.address]?.created === root.created_ms ? briefs[root.address] : null;
     const current = saved?.print === print ? saved : null;

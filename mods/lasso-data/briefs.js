@@ -7,7 +7,7 @@
 // stands, whether it waits for you, and the replies you would most likely give. `print` is
 // what the brief was made from: the Inbox hides a brief whose thread has another print now.
 
-import { terminals, panes, shared, setShared, exec } from "herdr";
+import { terminals, shared, setShared, exec } from "herdr";
 import {
   bin,
   focusedTerminal,
@@ -211,21 +211,15 @@ export async function refreshBriefs() {
   const screens = shared("task.screens") ?? {};
   const paths = shared("task.transcripts") ?? {};
   const { list = [] } = shared("task.prs") ?? {};
-  const sessionPrs = shared("task.sessionPrs") ?? {};
-  const paneOf = new Map(
-    panes()
-      .filter((pane) => pane.terminal)
-      .map((pane) => [pane.terminal, pane]),
-  );
   const focus = focusedTerminal()?.address;
   const inFocus = (members) => members.some(({ agent }) => agent.address === focus);
   const threads = threadsOf(agents).sort((a, b) => inFocus(b) - inFocus(a));
-  const inThreads = threads.flatMap((members) => threadPrs(members, paneOf, list, sessionPrs));
+  const inThreads = threads.flatMap((members) => threadPrs(members, list));
   const prs = withDetails(list, await refreshPrDetails(inThreads).catch(() => ({})));
 
   const saved = shared("task.briefs") ?? {};
   const roots = new Set(threads.map((members) => members[0].agent.address));
-  forgetGone(roots);
+  forgetGone(agents);
   const briefs = Object.fromEntries(Object.entries(saved).filter(([root]) => roots.has(root)));
   if (Object.keys(briefs).length !== Object.keys(saved).length) setShared("task.briefs", briefs);
 
@@ -245,7 +239,7 @@ export async function refreshBriefs() {
   for (const members of threads) {
     if (budget <= 0) break;
     const root = members[0].agent;
-    const ofThread = threadPrs(members, paneOf, prs, sessionPrs);
+    const ofThread = threadPrs(members, prs);
     const statuses = members.map(({ agent }) => settled(agent.status));
     // A working thread gets no brief, so its Slack threads are not read either.
     const slack = statuses.includes("working")
@@ -284,7 +278,7 @@ export async function refreshBriefs() {
       screens,
       ofThread,
       before?.created === root.created_ms ? before : null,
-      await ticketsOf(members, paneOf, ofThread),
+      await ticketsOf(members),
       slack.threads,
     );
     if (!input) continue;
