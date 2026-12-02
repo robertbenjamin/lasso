@@ -294,10 +294,10 @@ export default class Context extends View {
         this.posed.clear();
         cx.notify();
       });
-      // The rows that folded away go once their fold is done.
-      if (this.leaving?.length)
-        cx.timer.after(400, (cx) => {
-          this.leaving = null;
+      // The rows that left go once the move is done.
+      if (this.leaving?.length || this.dimming)
+        cx.timer.after(360, (cx) => {
+          this.leaving = this.dimming = null;
           cx.notify();
         });
     }
