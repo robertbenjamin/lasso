@@ -101,7 +101,7 @@ export default class Context extends View {
       // A ticket ID typed in lowercase ("abc-12") is still one.
       const url = /^[a-z]{2,6}-\d+$/i.test(typed) ? typed.toUpperCase() : typed;
       if (!slotOf(url)) {
-        this.linkError = "Not a Linear ticket, GitHub PR or Slack link";
+        this.linkError = "Not a link";
         return cx.notify();
       }
       this.link(cx, slotOf(url), url);

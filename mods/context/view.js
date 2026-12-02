@@ -125,24 +125,25 @@ function linkRow(view, ui, link) {
 }
 
 const SLOTS = {
-  ticket: { logo: "linear-logo", label: "Linear ticket" },
-  pr: { logo: "github-logo", label: "GitHub PR" },
-  slack: { logo: "slack-logo", label: "Slack thread" },
+  ticket: { logo: "linear-logo", label: "Ticket", name: "Linear ticket" },
+  pr: { logo: "github-logo", label: "PR", name: "GitHub PR" },
+  slack: { logo: "slack-logo", label: "Slack", name: "Slack thread" },
 };
 
-// A button for each empty slot, in one row that wraps when the panel is narrow.
+// The buttons and the field they open take the same one line, so opening it moves nothing.
+// Short labels: three buttons fit one line in the narrowest panel.
 function addButtons(view, ui, slots) {
   const { t } = ui;
   return h_flex()
     .id("add-links")
-    .flex_wrap()
+    .h(CONTROL)
     .gap(GAP)
     .children(
       slots.map((slot) =>
         h_flex()
           .id(`add-${slot}`)
-          .h(ROW)
-          .px(10)
+          .h(CONTROL)
+          .px(PAD)
           .gap(6)
           .flex_none()
           .items_center()
@@ -153,6 +154,7 @@ function addButtons(view, ui, slots) {
           .text_color(t.muted)
           .cursor_pointer()
           .hover((s) => s.bg(t.hover).text_color(t.foreground))
+          .tooltip(`Link a ${SLOTS[slot].name}`)
           .on_click((_e, cx) => {
             cx.stop_propagation();
             view.openField(cx, slot);
@@ -164,45 +166,40 @@ function addButtons(view, ui, slots) {
     );
 }
 
-// The field a button opens: paste a link, Enter links it, Esc or × closes it.
+// The field a button opens: paste a link, Enter links it, Esc or × closes it. Text that is no
+// link says so inside the field, so its height never changes.
 function linkField(view, ui, slot) {
   const { t } = ui;
-  return v_flex()
+  return h_flex()
     .id("link-field")
-    .gap(AIR)
     .on_key_down((e, cx) => {
       if (e.key !== "escape") return;
       cx.stop_propagation();
       view.closeField(cx);
     })
+    .h(CONTROL)
+    .pl(PAD)
+    .pr(6)
+    .gap(GAP)
+    .items_center()
+    .rounded(RADIUS_SM)
+    .border_1()
+    .border_color(t.accent)
+    .bg(t.background)
+    .child(ui.logo(SLOTS[slot].logo))
+    .child(Input.new(view.fields[slot]).flex_1().min_w(0).text_size(TEXT).text_color(t.foreground))
+    .when(Boolean(view.linkError), (el) => el.child(ui.small(view.linkError)))
     .child(
-      h_flex()
-        .h(CONTROL)
-        .pl(PAD)
-        .pr(6)
-        .gap(GAP)
-        .items_center()
-        .rounded(RADIUS_SM)
-        .border_1()
-        .border_color(t.accent)
-        .bg(t.background)
-        .child(ui.logo(SLOTS[slot].logo))
-        .child(
-          Input.new(view.fields[slot]).flex_1().min_w(0).text_size(TEXT).text_color(t.foreground),
-        )
-        .child(
-          sectionAction(t, "link-field-close")
-            .size(20)
-            .text_color(t.dim)
-            .tooltip("Cancel (Esc)")
-            .on_click((_e, cx) => {
-              cx.stop_propagation();
-              view.closeField(cx);
-            })
-            .child(svg("mods/context/close.svg").size(12)),
-        ),
-    )
-    .when(Boolean(view.linkError), (el) => el.child(ui.small(view.linkError, t.muted)));
+      sectionAction(t, "link-field-close")
+        .size(20)
+        .text_color(t.dim)
+        .tooltip("Cancel (Esc)")
+        .on_click((_e, cx) => {
+          cx.stop_propagation();
+          view.closeField(cx);
+        })
+        .child(svg("mods/context/close.svg").size(12)),
+    );
 }
 
 // What can still be linked: the open field, else a button for each empty slot.
