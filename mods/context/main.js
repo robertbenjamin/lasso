@@ -15,7 +15,7 @@ import {
   focusedTerminal,
   fetchIssues,
   readThread,
-  readSlackThread,
+  fetchSlackThread,
   slackTs,
   savedSlackLinks,
   slackLinkOf,
@@ -80,7 +80,7 @@ export default class Context extends View {
         cx.notify();
         await this.linear(agent);
         await this.github(agent);
-        if (path) await this.slack(agent, path, cx);
+        await this.slack(agent, path, cx);
       } finally {
         this.busy = false;
         this.ver++;
@@ -125,24 +125,21 @@ export default class Context extends View {
     });
   }
 
-  // The card's Slack threads and messages: as lasso-data last read them (task.slackThreads),
-  // else as the agent read them, else read here once, so one just linked shows in seconds.
+  // The card's Slack threads and messages, through Slack's API at most once a minute; without a
+  // token, once as the agent read them.
   async slack(agent, path, cx) {
-    const fresh = shared("task.slackThreads") ?? {};
     for (const link of this.model(agent).card.filter((link) => link.kind === "slack")) {
       const kept = this.threads[link.url];
-      let read = fresh[link.url];
-      if (!read && !kept) {
-        const text = path ? await readThread(path, slackTs(link.url)) : null;
-        read = text ? { text } : await readSlackThread(link.url);
-      }
-      // A failed read is kept empty: lasso-data's next read fills it, not a read every 15 s.
+      if (kept && Date.now() - kept.at < MINUTE) continue;
+      let read = await fetchSlackThread(link.url);
+      if (!read && !kept && path) read = { text: await readThread(path, slackTs(link.url)) };
+      // A failed read keeps what was read before.
       const thread = read?.text
         ? { ...parseThread(read.text), where: read.where ?? kept?.where ?? null }
         : (kept ?? {});
       const sign = JSON.stringify(thread);
-      if (kept?.sign === sign) continue;
       this.threads[link.url] = { ...thread, sign, at: Date.now() };
+      if (kept?.sign === sign) continue;
       this.ver++;
       cx.notify();
       for (const [url, saved] of Object.entries(this.threads))

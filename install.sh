@@ -9,7 +9,7 @@
 #   - links herdr-agents.md into ~/.claude/rules/, so Claude Code loads it in every session
 #   - adds lasso's shortcuts to your keys.json (lasso-keys); a key you already use stays yours
 #   - installs the lasso-jump Claude Code plugin
-#   - offers to connect Linear and Slack (optional, herdr-connect): asks for a Linear key, opens the Slack connector
+#   - offers to connect Linear and Slack (optional, herdr-connect): asks for a Linear key and a Slack token
 # --yes: ask nothing, take the defaults.
 emulate -L zsh
 setopt err_exit
@@ -215,9 +215,11 @@ if [[ -n $ask && $connect == *✗* ]] && ! read -q "?  Connect them now? You can
 fi
 if [[ -n $ask && $connect == *'✗ Linear'* ]]; then $APP/bin/herdr-connect linear || true; fi
 if [[ -n $ask && $connect == *'✗ Slack'* ]]; then
-  if read -q "?  Open claude.ai to connect Slack now? [y/N] "; then
+  if read -q "?  Open Slack to make your lasso app now? [y/N] "; then
     print; open "$($APP/bin/herdr-connect slack-url)"
-    read -r "?  Click Connect there, then press Enter. "
+    print "  Pick your workspace, click Create, then Install to Workspace and Allow."
+    print "  Then copy the User OAuth Token (xoxp-…) under OAuth & Permissions."
+    $APP/bin/herdr-connect slack || true
   else print; fi
 fi
 # Asked: check again, they may have connected one.

@@ -64,7 +64,7 @@ const plainSlack = (text) =>
 
 // A message's lines as Slack shows them, without its markup: quote marks, code fences,
 // *bold*, _italic_ and ~strike~. A line that only holds a link, a divider or Slack's "Sent
-// using <app>" note is left out. At most `most` lines, joined by "\n". lasso-slack-thread
+// using <app>" note is left out. At most `most` lines, joined by "\n". fetchSlackThread
 // writes a line break inside a message as " ⏎ ".
 const shown = (raw, most) =>
   (raw ?? "")
@@ -105,7 +105,7 @@ function blockMessage(block, most) {
 // A Slack thread's text: the parent's author and first lines, the reply count and the latest
 // reply ({ author, text }, or null). Three formats: the Slack MCP tool's slack_read_thread
 // result ("=== THREAD PARENT MESSAGE ===" blocks, or a compact "THREAD: <text> [Author
-// <email>]" line, then a "> Name <email>: text" line per reply), and lasso-slack-thread's
+// <email>]" line, then a "> Name <email>: text" line per reply), and fetchSlackThread's
 // "name: text" lines. Each gives the same, so a fresher read of another format doesn't move.
 export function parseThread(text) {
   const reply = (author, said) => (author ? { author, text: shown(said, LATEST_LINES) } : null);

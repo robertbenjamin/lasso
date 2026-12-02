@@ -38,10 +38,10 @@ gh repo clone robertbenjamin/lasso /tmp/lasso && /tmp/lasso/install.sh
 Linear and Slack are optional. Without them, the features below are off. `herdr-connect`
 checks both, any time.
 
-| Service   | What needs it                                       | How                                                                              |
-| --------- | --------------------------------------------------- | -------------------------------------------------------------------------------- |
-| 🎫 Linear | Tickets in the Context panel and the Inbox          | Create a personal API key in Linear, run `herdr-connect linear` and paste it     |
-| 💬 Slack  | Linked Slack threads in the Inbox and Context panel | [Connect Slack](https://claude.ai/new#customize/connectors?q=slack) in claude.ai |
+| Service   | What needs it                                       | How                                                                          |
+| --------- | --------------------------------------------------- | ---------------------------------------------------------------------------- |
+| 🎫 Linear | Tickets in the Context panel and the Inbox          | Create a personal API key in Linear, run `herdr-connect linear` and paste it |
+| 💬 Slack  | Linked Slack threads in the Inbox and Context panel | A Slack token: `herdr-connect slack`                                         |
 
 </details>
 
@@ -104,7 +104,6 @@ See [`lasso.example.json`](lasso.example.json).
 | `autoUpdate`  | `false` stops Herdr pulling lasso by itself.                                                                                                     |
 | `ticketWord`  | The word your PR titles use when there is no ticket (for example `TECH`). The inbox leaves it out.                                               |
 | `agentStatus` | `false` stops lasso asking its agents to end a turn with a status ([`agent-status.md`](agent-status.md)).                                        |
-| `slackTool`   | The Slack connector's read tool, when yours is not `mcp__claude_ai_Slack__slack_read_thread`.                                                    |
 
 </details>
 

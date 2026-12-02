@@ -1,12 +1,9 @@
 #!/bin/zsh
-# herdr-slack-link [--agent <address> --created <ms>] <slack link> [--parent <ts>] [--message]
-#   | --unlink: connects one Slack thread, or one message in no thread, to an agent, or takes it
-# off. Saved in lasso's slack-links.json as { [address]: { created, url, message } } (url null:
+# herdr-slack-link [--agent <address> --created <ms>] <slack link> | --unlink: connects one
+# Slack thread, or one message in no thread, to an agent, or takes it off. Saved in lasso's slack-links.json as { [address]: { created, url, message } } (url null:
 # unlinked); the Context panel and the Inbox read it. `created`, the agent's start, tells a new
-# agent at the same address. Run in an agent, it is that agent. A reply's link names its thread
-# (thread_ts), and that thread is linked.
-#   --parent TS   the thread of a reply whose link does not name it (the agent read it)
-#   --message     a message in no thread: linked as itself, with no summary
+# agent at the same address. Run in an agent, it is that agent. A reply links its thread: its
+# link names it (thread_ts), or Slack's API says it (with a Slack token, herdr-connect slack).
 #   --unlink      no Slack link: the task's own Slack links don't show either
 emulate -L zsh
 setopt err_exit pipe_fail
@@ -15,9 +12,8 @@ FILE=${LASSO_SLACK_LINKS:-${LASSO_BIN:h}/slack-links.json} # the env: for tests
 url= parent= kind=thread agent=${HC_TERMINAL_ID:-} created= unlink=
 while (( $# )); do
   case $1 in
-    --agent|--created|--parent) (( $# >= 2 )) || usage_error "$1 takes a value"
+    --agent|--created) (( $# >= 2 )) || usage_error "$1 takes a value"
       typeset ${1#--}=$2; shift 2 ;;
-    --message) kind=message; shift ;;
     --unlink) unlink=1; shift ;;
     -*) usage_error "no option $1" ;;
     *) url=$1; shift ;;
@@ -28,9 +24,20 @@ if [[ -z $unlink ]]; then
     || usage_error "give a Slack message link"
   base=$match[1] ts=$match[2]
   [[ $url =~ 'thread_ts=([0-9]{10}\.[0-9]{6})' ]] && parent=$match[1]
+  token=${SLACK_TOKEN:-$(cat ${FILE:h}/slack-token 2>/dev/null || true)}
+  if [[ -z $parent && -n $token ]]; then
+    # The message as Slack has it: a reply names its thread, a message in no thread has no replies.
+    found=$(curl -s -m 10 -G https://slack.com/api/conversations.replies -H @- \
+      --data-urlencode "channel=${base:t}" --data-urlencode "ts=${ts[1,10]}.${ts[11,16]}" -d limit=1 \
+      <<<"Authorization: Bearer $token" | jq -r '.messages[0] // empty | [.thread_ts // "", .ts] | @tsv') || true
+    if [[ -n $found ]]; then
+      thread_ts=${found%%$'\t'*}
+      if [[ -n $thread_ts && $thread_ts != ${found#*$'\t'} ]]; then parent=$thread_ts
+      elif [[ -z $thread_ts ]]; then kind=message; fi
+    fi
+  fi
   if [[ -n $parent ]]; then
-    [[ $parent =~ '^[0-9]{10}\.[0-9]{6}$' ]] || usage_error "--parent takes a ts like 1793274803.396029"
-    url=$base/p${parent/./} kind=thread
+    url=$base/p${parent/./}
   else
     url=$base/p$ts
   fi

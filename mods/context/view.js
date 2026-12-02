@@ -373,7 +373,7 @@ function slack(view, ui, links) {
     const thread = view.threads[link.url],
       text = thread?.first,
       latest = thread?.latest;
-    // A DM's link names no person: the connector's read says who, this only that it is one.
+    // A DM's link names no person: Slack's API says who, this only that it is one.
     const where = thread?.where ?? (/\/archives\/D/.test(link.url) ? "DM" : null);
     return [
       ui

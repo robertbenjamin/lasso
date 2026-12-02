@@ -11,20 +11,20 @@ are doing at each step, and keep the person's work safe.
 - **Open a page only when they say so.** Ask first, and wait for their yes. Then `open <url>`.
 - **One thing at a time.** Finish one service, check it, then start the next.
 - **Never see a key, and never make them copy a command.** They copy only the key and tell you
-  it is copied ("done" is enough). Then **you** run `pbpaste | herdr-connect linear` yourself:
+  it is copied ("done" is enough). Then **you** run `pbpaste | herdr-connect linear` (or `slack`) yourself:
   it reads their clipboard, checks the key, saves it and never prints it. Never ask them to
   paste a key into the chat, and never `cat` a key file.
 - **Ask before you install anything** with Homebrew or a download.
 
 ## 1. The basics
 
-| Need                         | Check                                                  | When it fails                                                                                                                             |
-| ---------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| macOS with Homebrew          | `brew --version`                                       | Send them to [brew.sh](https://brew.sh). It needs their password, so they run it themselves.                                              |
-| Herdr 0.1.18 or later        | `herdr-app --version`                                  | Apple Silicon: `brew install --cask herdr-app`. Otherwise the installer in the [herdr-app README](https://github.com/herdrdev/herdr-app). |
-| Herdr was started once       | `test -d ~/.config/herdr-app`                          | Ask them to open Herdr once, then check again.                                                                                            |
-| GitHub CLI, logged in        | `gh auth status`                                       | `brew install gh`, then they run `gh auth login` in a terminal (it opens the browser).                                                    |
-| Claude Code, claude.ai login | `claude auth status` shows `"authMethod": "claude.ai"` | They run `claude` and log in with claude.ai. An API key works, but then the Slack connector does not load.                                |
+| Need                   | Check                         | When it fails                                                                                                                             |
+| ---------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| macOS with Homebrew    | `brew --version`              | Send them to [brew.sh](https://brew.sh). It needs their password, so they run it themselves.                                              |
+| Herdr 0.1.18 or later  | `herdr-app --version`         | Apple Silicon: `brew install --cask herdr-app`. Otherwise the installer in the [herdr-app README](https://github.com/herdrdev/herdr-app). |
+| Herdr was started once | `test -d ~/.config/herdr-app` | Ask them to open Herdr once, then check again.                                                                                            |
+| GitHub CLI, logged in  | `gh auth status`              | `brew install gh`, then they run `gh auth login` in a terminal (it opens the browser).                                                    |
+| Claude Code, logged in | `claude auth status`          | They run `claude` and log in.                                                                                                             |
 
 ## 2. Install
 
@@ -55,7 +55,7 @@ what is connected, and which features are off while one is not.
 
 1. Ask once, in one message: "Connect Linear and Slack now? Optional, about two minutes. They
    add: <the features of each one that is not connected>." List the pages you would open
-   (Linear's API key page, claude.ai's Slack connector page). Open nothing yet.
+   (Linear's API key page, Slack's page to make an app). Open nothing yet.
 2. On no: say they can run `herdr-connect` any time, and go to step 4.
 3. On yes: go through them one at a time, as below. Ask before you open each page. When one
    can't be connected, say in one line which features stay off, then move on.
@@ -76,18 +76,19 @@ Tickets in the Context panel, ticket state in Inbox briefs, and a faster repo pi
 The Slack threads a prompt links, in Inbox briefs and the Context panel. lasso reads a Slack thread only when a prompt links it. It
 never searches Slack, and of a channel it reads only the name.
 
-**Best: Claude's Slack connector.** A connector links an app to their Claude account, once, like
-"Sign in with Slack". Claude Code then uses it too. It is on claude.ai Team and Enterprise plans.
+A small Slack app of their own, in their workspace only, that reads what they can read. It
+gives a token that lasso keeps in `~/.config/herdr-app/slack-token`.
 
-1. Ask: "Open claude.ai's Slack connector page now?" On yes,
-   `open 'https://claude.ai/new#customize/connectors?q=slack'`.
-2. Tell them: "Find **Slack** and click **Connect**, then allow access in the Slack window.
-   When the button says **Disconnect**, it worked."
-3. No Slack in the list: their plan has no Slack connector, or their admin has not turned it on.
-   An admin turns it on in **Organization settings → Connectors**, and a Slack admin may need to
-   add the Claude app in Slack first. Then Slack stays off: say which features that turns off.
+1. Ask: "Open Slack's page to make your lasso app now?" On yes, `open "$(herdr-connect slack-url)"`.
+   The page comes with lasso's read scopes filled in.
+2. Tell them: "Pick your workspace and click **Create**. Then **Install to Workspace** and
+   **Allow**. Under **OAuth & Permissions**, copy the **User OAuth Token** (it starts with
+   `xoxp-`). Then just tell me **done**."
+3. On "done", run `pbpaste | herdr-connect slack` yourself.
+4. Their workspace asks an admin to approve apps: the install says so. Then Slack stays off
+   until the admin approves: say which features that turns off.
 
-**Check:** `herdr-connect` shows `✓ Slack`. It reads `claude mcp list`, which takes a few seconds.
+**Check:** `herdr-connect` shows `✓ Slack`.
 
 ## 4. Finish
 

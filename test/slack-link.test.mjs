@@ -16,7 +16,7 @@ const link = (...args) =>
     {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
-      env: { ...process.env, LASSO_SLACK_LINKS: file },
+      env: { ...process.env, LASSO_SLACK_LINKS: file, SLACK_TOKEN: "" },
     },
   ).trim();
 const saved = () => JSON.parse(readFileSync(file, "utf8")).t1;
@@ -24,16 +24,15 @@ const BASE = "https://acme.slack.com/archives/C1";
 const THREAD = `${BASE}/p1793274803396029`;
 const REPLY = `${BASE}/p1793274899000001`;
 
-test("herdr-slack-link saves a reply's thread, a message in no thread as itself, and unlink", () => {
+test("herdr-slack-link saves a link, a reply's thread when its link names it, and unlink", () => {
   assert.equal(link(THREAD), `Linked Slack thread: ${THREAD}`);
   assert.deepEqual(saved(), { created: 5, url: THREAD, message: false });
   assert.equal(
     link(`${REPLY}?thread_ts=1793274803.396029&cid=C1`),
     `Linked Slack thread: ${THREAD}`,
   );
-  assert.equal(link(REPLY, "--parent", "1793274803.396029"), `Linked Slack thread: ${THREAD}`);
-  assert.equal(link(REPLY, "--message"), `Linked Slack message: ${REPLY}`);
-  assert.deepEqual(saved(), { created: 5, url: REPLY, message: true });
+  // No Slack token in the test's folder: a reply whose link doesn't name its thread is itself.
+  assert.equal(link(REPLY), `Linked Slack thread: ${REPLY}`);
   assert.equal(link("--unlink"), "Unlinked Slack");
   assert.deepEqual(saved(), { created: 5, url: null, message: false });
   assert.throws(() => link("https://example.com"));

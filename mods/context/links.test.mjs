@@ -178,7 +178,7 @@ test("slack", () => {
     ).first,
     "`drop old columns`\nWe drop six columns, today",
   );
-  // lasso-slack-thread's "name: text" lines, its line breaks and Slack's quote marks.
+  // fetchSlackThread's "name: text" lines, its line breaks and Slack's quote marks.
   assert.equal(
     parseThread("Bot: > PR #237 ⏎ > `feat: add it` ⏎ ⏎ Reviewers: Ana\nMo: up").first,
     "PR #237\n`feat: add it`\nReviewers: Ana",

@@ -53,13 +53,9 @@ gets its own worktree.
   `herdr-worktree`), run `herdr-new-work-test` before you say it works.
 - **A Slack link for this work.** When the user asks to connect or link a Slack thread or
   message to this work, or a message says "Connect this Slack link to this work: <link>",
-  connect one link with `herdr-slack-link`. The Context panel and the Work inbox show it. Several
-  links: the first, and say so. A new one replaces the old.
-  - A link with `thread_ts`: `herdr-slack-link <link>`. It links the thread by itself.
-  - Otherwise read the message with the Slack tool. In a thread (it has a `thread_ts` of
-    another message): `herdr-slack-link <link> --parent <that thread_ts>`. With replies of its
-    own, or with no Slack tool: `herdr-slack-link <link>`. Neither: `herdr-slack-link <link>
-    --message`.
+  run `herdr-slack-link <link>` with one link. It finds a reply's thread itself. The Context
+  panel and the Work inbox show it. Several links: the first, and say so. A new one replaces
+  the old.
   - Then say in one line what you linked, and go on with the task.
   - "Unlink the Slack thread from this work", or asked to unlink it: `herdr-slack-link --unlink`.
     Then no Slack link shows for this work, until you link one again.

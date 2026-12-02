@@ -50,5 +50,5 @@ After a change, run the checks in CONTRIBUTING.md, "Test".
 - The `.gitignore` lets in only listed files. For a new mod or layout, add its `!mods/<name>/`
   or `!layouts/<name>.json` line first, or git ignores it.
 - Never commit `keys.json` or `settings.json` (yours: lasso's shortcuts go in `lasso-keys.json`),
-  `lasso.json`, `linear-key`, `slack-links.json`, `shared.json`, `view.json`, `data/` or `*.d.ts`.
+  `lasso.json`, `linear-key`, `slack-token`, `slack-links.json`, `shared.json`, `view.json`, `data/` or `*.d.ts`.
 - A new `herdr-*` script goes in `bin/`, with a symlink from `~/.local/bin`.

@@ -1,9 +1,10 @@
 #!/bin/zsh
 # herdr-connect: checks that Linear and Slack are connected, and says which features don't work
 # while one is not. Exits 1 then.
-# herdr-connect linear: saves a Linear API key, once it works. It reads the
+# herdr-connect linear|slack: saves a Linear API key or a Slack token, once it works. It reads the
 # key from stdin (`pbpaste | herdr-connect linear`), or asks for it hidden in a terminal. It never
 # prints the key, so an agent can save one without it landing in a transcript.
+# herdr-connect slack-url: the page that makes your own Slack app, with lasso's read scopes.
 emulate -L zsh
 setopt pipe_fail
 source ${0:A:h}/lib.zsh
@@ -14,9 +15,16 @@ linear_ok() {
   curl -s -m 10 https://api.linear.app/graphql -H @- -H 'Content-Type: application/json' \
     -d '{"query":"{ viewer { id } }"}' <<<"Authorization: $(<&0)" | jq -e '.data.viewer.id' >/dev/null
 }
-CONNECTOR_URL='https://claude.ai/new#customize/connectors?q=slack'
-# shortcut: only the claude.ai Slack connector is checked, not a custom `slackTool`.
-connector_ok() { claude mcp list 2>/dev/null | grep -qE '^claude\.ai Slack:.*Connected'; }
+slack_ok() {
+  curl -s -m 10 https://slack.com/api/auth.test -H @- <<<"Authorization: Bearer $(<&0)" | jq -e '.ok' >/dev/null
+}
+# A Slack app of your own, in your workspace only, that can read what you can (a user token):
+# the threads and messages you link, and the names of people and channels.
+SLACK_SCOPES=(channels:history groups:history im:history mpim:history channels:read groups:read im:read mpim:read users:read)
+slack_url() {
+  local manifest=$(jq -cn --args '{display_information: {name: "lasso"}, oauth_config: {scopes: {user: $ARGS.positional}}}' $SLACK_SCOPES)
+  print "https://api.slack.com/apps?new_app=1&manifest_json=$(jq -rn --arg m $manifest '$m | @uri')"
+}
 
 save() {
   local name=$1 file=$APP/$2 key
@@ -40,20 +48,22 @@ status() {
     print "  Get a key: Linear → Settings → Account → Security & access → New API key."
     print "  Then run herdr-connect linear and paste it (it stays hidden)."
   fi
-  if connector_ok; then print "✓ Slack: Claude's Slack connector is connected"
+  key=${SLACK_TOKEN:-$(cat $APP/slack-token 2>/dev/null)}
+  if [[ -n $key ]] && slack_ok <<<$key; then print "✓ Slack: token works"
   else
     off=1
-    print "✗ Slack: not connected (optional). Without it: your agents can't read the Slack threads"
-    print "  you link, so Inbox briefs and the Context panel have no Slack summary."
-    print "  Connect: open $CONNECTOR_URL and click Connect (Team and Enterprise"
-    print "  plans; your admin may need to allow it first)."
+    print "✗ Slack: not connected (optional). Without it: the Slack threads you link show only as"
+    print "  their agent last read them, and Inbox briefs may miss new replies."
+    print "  Connect: open the page from herdr-connect slack-url, create the app, install it, copy"
+    print "  the User OAuth Token, then run herdr-connect slack and paste it (it stays hidden)."
   fi
   return $off
 }
 
 case $1 in
   '') status ;;
-  slack-url) print $CONNECTOR_URL ;;
+  slack-url) slack_url ;;
   linear) save "Linear API key" linear-key linear ;;
-  *) usage_error "connect linear, not $1" ;;
+  slack) save "Slack token" slack-token slack ;;
+  *) usage_error "connect linear or slack, not $1" ;;
 esac
