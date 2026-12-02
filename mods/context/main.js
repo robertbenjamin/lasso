@@ -1,7 +1,7 @@
 // The Context panel: what the focused agent works on. main.js holds the state and decides when
 // to read; sources.js reads; view.js draws; links.js has the pure rules.
 import { View } from "gpui-kit";
-import { InputState } from "gpui-base";
+import { InputState, ScrollHandle } from "gpui-base";
 import { terminals, focused, theme, shared, layout, props } from "herdr";
 import { setLink } from "./sources.js";
 import { panel } from "./view.js";
@@ -38,6 +38,7 @@ export default class Context extends View {
       return;
     }
     this.issues = {}; // task.issues (mods/lasso-data): ABC-123 -> { data }
+    this.listScroll = ScrollHandle.new(); // the list's scroll, for the tour's sparkle
     this.prs = {}; // task.prCards (mods/lasso-data): url -> { data }
     // Adding a link: the slot whose field is open, and the field of each slot.
     this.adding = null;
@@ -187,13 +188,20 @@ export default class Context extends View {
         this.agent = agent;
         this.adding = null;
         this.stale = true;
-        this.sample = sampleFor(agent);
+        this.sample = this.sampleCwd = null;
       }
     }
-    if (this.sample) return panel(this.sample, theme());
-    // Its labels as they are now: a link set by hand shows at once.
+    // Its labels and folder as they are now: a link set by hand shows at once.
     if (this.agent)
       this.agent = terminals().find((t) => t.address === this.agent.address) ?? this.agent;
+    // The tour's agent shows sample data. A new terminal's folder can come a moment after it,
+    // so this looks until it is known.
+    if (this.agent && !this.sample && this.sampleCwd !== this.agent.cwd) {
+      this.sampleCwd = this.agent.cwd;
+      this.sample = sampleFor(this.agent);
+      if (this.sample) this.sample.listScroll = this.listScroll;
+    }
+    if (this.sample) return panel(this.sample, theme());
     const visible = shown();
     if (visible && (this.stale || !this.wasVisible)) {
       this.stale = false;

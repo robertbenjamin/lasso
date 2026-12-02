@@ -25,6 +25,7 @@ import {
   TEXT,
   SMALL,
   tourVeil,
+  tourStack,
   fadeText,
   sectionAction,
   cardKit,
@@ -778,23 +779,29 @@ function more(view, ui) {
 }
 
 // Always in this order, so the panel never jumps around; what is not linked yet comes after.
+// The panel's sections, as [{ key, el }]: the keys name them for the tour's sparkle.
 function sections(view, ui) {
   const { ticket, pr, slack: slackLink } = view.vm;
   const ticketData = ticket ? view.issues[ticket.key]?.data : null;
   return [
-    next(view, ui, pr, ticketData),
+    ["next", next(view, ui, pr, ticketData)],
     ...(view.agent
       ? [
-          linear(view, ui, ticket),
-          github(view, ui, pr),
-          slack(view, ui, slackLink),
-          addLinks(view, ui),
+          ["linear", linear(view, ui, ticket)],
+          ["github", github(view, ui, pr)],
+          ["slack", slack(view, ui, slackLink)],
+          ["add", addLinks(view, ui)],
         ]
       : []),
-    more(view, ui),
-    conversation(view, ui),
-  ].filter(Boolean);
+    ["more", more(view, ui)],
+    ["chat", conversation(view, ui)],
+  ]
+    .filter(([, el]) => el)
+    .map(([key, el]) => ({ key, el }));
 }
+
+// The panel's header row and the list's padding: where the sections start.
+const HEADER = 42;
 
 export function panel(view, t) {
   const ui = kit(t),
@@ -817,7 +824,7 @@ export function panel(view, t) {
     .text_size(TEXT)
     .child(
       h_flex()
-        .h(42)
+        .h(HEADER)
         .flex_none()
         .px(EDGE)
         .gap(GAP)
@@ -836,9 +843,16 @@ export function panel(view, t) {
         .flex_1()
         .min_h(0)
         .overflow_y_scrollbar()
+        .when(Boolean(view.listScroll), (el) => el.track_scroll(view.listScroll))
         .p(EDGE)
         .gap(SECTION)
-        .children(parts)
+        .children(
+          tourStack("context", parts, {
+            gap: SECTION,
+            top: HEADER + EDGE,
+            scroll: view.listScroll,
+          }),
+        )
         .when(!parts.length, (el) =>
           el.child(div().text_size(SMALL).text_color(t.dim).child(empty)),
         ),

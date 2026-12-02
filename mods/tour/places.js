@@ -11,9 +11,13 @@ const MARGIN = 16;
 // Measured on one screen. Check these first when a card or a sparkle lands off its mark.
 // The Agents list starts below its border and its "Agents" line (mods/tasks/main.js).
 const LIST_TOP = 42;
-// The Context panel's sample sections (mods/context/demo.js), from the panel's top: the next
-// step, then the Linear, GitHub and Slack headers. Change them with those cards' rows.
-const CONTEXT_STOPS = [73, 126, 291, 512];
+// The Context panel's sections the "context" target points at, top to bottom. Where they are
+// comes from the panel itself (tour.anchors, lib/tour.js tourStack).
+const CONTEXT_STOPS = ["next", "linear", "github", "slack"];
+const anchors = (name) => shared("tour.anchors")?.[name] ?? {};
+const contextStops = () => CONTEXT_STOPS.map((key) => anchors("context")[key]).filter(Boolean);
+// A sparkle beside a part's first line.
+const firstLine = (part) => part.y + (Math.min(part.h, AGENT_ROW) - SPARK) / 2;
 // From a pane's top to a scripted agent's first line, and a terminal line's height.
 // shortcut: assumes the default terminal font and padding, read them from settings() if the
 // star lands off the line.
@@ -106,17 +110,14 @@ export const spot = (place) => real(card(place, frame()));
 function locate(target, place) {
   const at = frame(),
     [kind, value] = (target ?? "").split(":"),
-    row = shared("tour.row");
-  // A row the sidebar has not placed yet: the sparkle waits where it is.
+    row = anchors("agents")[value];
+  // A row or section not drawn yet: the sparkle waits where it is.
   if (kind === "row")
-    return row?.address === value
-      ? { x: at.sidebar - SPARK - 2, y: at.agents + LIST_TOP + row.y + (AGENT_ROW - SPARK) / 2 }
-      : null;
-  if (kind === "context")
-    return {
-      x: at.width - at.panel - SPARK + 4,
-      y: at.tabs + CONTEXT_STOPS[value % CONTEXT_STOPS.length],
-    };
+    return row ? { x: at.sidebar - SPARK - 2, y: at.agents + LIST_TOP + firstLine(row) } : null;
+  if (kind === "context") {
+    const stop = contextStops()[value];
+    return stop ? { x: at.width - at.panel - SPARK + 4, y: at.tabs + firstLine(stop) } : null;
+  }
   // The lead's own prompt, while it is the only pane.
   if (kind === "ask") return { x: at.sidebar - SPARK / 2, y: at.tabs + ASK_LINE };
   // herdr-child puts the children in the right column: the first on top, the second below.
@@ -158,7 +159,7 @@ const fanned = ({ x, y }, angle) => ({
 export function points(target, place) {
   const each = (kind, count) =>
     Array.from({ length: count }, (_unused, index) => point(`${kind}:${index}`, place));
-  if (target === "context") return each("context", CONTEXT_STOPS.length);
+  if (target === "context") return each("context", contextStops().length);
   if (target === "kids") return each("kid", 2);
   if (target === "burst") {
     const [center] = points(null, place);

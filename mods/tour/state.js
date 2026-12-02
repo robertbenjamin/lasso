@@ -10,7 +10,7 @@
 //   tour.seen                the welcome dialog has shown once
 //   tour.layout              the layout before the tour (demo.js): restore() reads it before clear()
 //   newwork.draft, newwork.start  what New work types by itself, and its Start (mods/new-work)
-// Others write tour.top and tour.noted (lib/tour.js), tour.row (mods/tasks), and
+// Others write tour.top and tour.noted (lib/tour.js), tour.anchors (lib/tour.js tourStack, from mods/tasks and mods/context), and
 // newwork.open, newwork.say and newwork.resume (mods/new-work).
 import { shared, setShared, notify } from "herdr";
 

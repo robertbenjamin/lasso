@@ -49,7 +49,7 @@ import {
   SHOWN,
 } from "./lib/shared.js";
 export { holdDone, heldRank } from "./work.js";
-export { tourRow } from "./tour.js";
+export { listRows } from "./tour.js";
 export { statusOf, statusMark, forget, tourVeil };
 
 export const KIND_SORT = { id: "kind", label: "By kind", icon: "archive" };
@@ -76,7 +76,7 @@ export function initWork(cx) {
 
 // Only the sidebar copy listens, so a shown board doesn't act twice.
 export function listenKeys(cx, view) {
-  // For the tour's sparkle: it finds a row in a scrolled list (tourRow).
+  // For the tour's sparkle: it finds a row in a scrolled list (listRows).
   view.listScroll = ScrollHandle.new();
   cx.spawn(async () => {
     try {
