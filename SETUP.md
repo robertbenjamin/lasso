@@ -11,7 +11,7 @@ are doing at each step, and keep the person's work safe.
 - **Open a page only when they say so.** Ask first, and wait for their yes. Then `open <url>`.
 - **One thing at a time.** Finish one service, check it, then start the next.
 - **Never see a key, and never make them copy a command.** They copy only the key and tell you
-  it is copied ("done" is enough). Then **you** run `pbpaste | herdr-connect <name>` yourself:
+  it is copied ("done" is enough). Then **you** run `pbpaste | herdr-connect linear` yourself:
   it reads their clipboard, checks the key, saves it and never prints it. Never ask them to
   paste a key into the chat, and never `cat` a key file.
 - **Ask before you install anything** with Homebrew or a download.
@@ -85,14 +85,9 @@ never searches Slack or reads a channel.
    When the button says **Disconnect**, it worked."
 3. No Slack in the list: their plan has no Slack connector, or their admin has not turned it on.
    An admin turns it on in **Organization settings → Connectors**, and a Slack admin may need to
-   add the Claude app in Slack first. Offer the token below instead.
+   add the Claude app in Slack first. Then Slack stays off: say which features that turns off.
 
 **Check:** `herdr-connect` shows `✓ Slack`. It reads `claude mcp list`, which takes a few seconds.
-
-**Or: a Slack token.** Only when the connector is not possible. It needs a Slack app with a user
-token that has `channels:history` (and `groups:history` for private channels), which many company
-workspaces don't allow. They copy the token and say **done**, then you run
-`pbpaste | herdr-connect slack`.
 
 ## 4. Finish
 

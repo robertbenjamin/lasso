@@ -218,8 +218,6 @@ if [[ -n $ask && $connect == *'✗ Slack'* ]]; then
   if read -q "?  Open claude.ai to connect Slack now? [y/N] "; then
     print; open "$($APP/bin/herdr-connect slack-url)"
     read -r "?  Click Connect there, then press Enter. "
-  elif print && read -q "?  Save a Slack token instead? [y/N] "; then
-    print; $APP/bin/herdr-connect slack || true
   else print; fi
 fi
 # Asked: check again, they may have connected one.

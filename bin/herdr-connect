@@ -1,7 +1,7 @@
 #!/bin/zsh
 # herdr-connect: checks that Linear and Slack are connected, and says which features don't work
 # while one is not. Exits 1 then.
-# herdr-connect linear|slack: saves a Linear API key or a Slack token, once it works. It reads the
+# herdr-connect linear: saves a Linear API key, once it works. It reads the
 # key from stdin (`pbpaste | herdr-connect linear`), or asks for it hidden in a terminal. It never
 # prints the key, so an agent can save one without it landing in a transcript.
 emulate -L zsh
@@ -13,9 +13,6 @@ APP=${LASSO_BIN:h}
 linear_ok() {
   curl -s -m 10 https://api.linear.app/graphql -H @- -H 'Content-Type: application/json' \
     -d '{"query":"{ viewer { id } }"}' <<<"Authorization: $(<&0)" | jq -e '.data.viewer.id' >/dev/null
-}
-slack_ok() {
-  curl -s -m 10 https://slack.com/api/auth.test -H @- <<<"Authorization: Bearer $(<&0)" | jq -e '.ok' >/dev/null
 }
 SLACK_URL='https://claude.ai/new#customize/connectors?q=slack'
 # shortcut: only the claude.ai Slack connector is checked, not a custom `slackTool`.
@@ -43,15 +40,13 @@ status() {
     print "  Get a key: Linear → Settings → Account → Security & access → New API key."
     print "  Then run herdr-connect linear and paste it (it stays hidden)."
   fi
-  key=${SLACK_TOKEN:-$(cat $APP/slack-token 2>/dev/null)}
-  if [[ -n $key ]] && slack_ok <<<$key; then print "✓ Slack: token works"
-  elif connector_ok; then print "✓ Slack: Claude's Slack connector is connected"
+  if connector_ok; then print "✓ Slack: Claude's Slack connector is connected"
   else
     off=1
-    print "✗ Slack: not connected (optional). Without it: Inbox briefs and the Context panel can't read the"
-    print "  Slack threads your prompts link."
+    print "✗ Slack: not connected (optional). Without it: your agents can't read the Slack threads"
+    print "  you link, so Inbox briefs and the Context panel have no Slack summary."
     print "  Connect: open $SLACK_URL and click Connect (Team and Enterprise"
-    print "  plans; your admin may need to allow it first). Or save a Slack token: herdr-connect slack"
+    print "  plans; your admin may need to allow it first)."
   fi
   return $off
 }
@@ -60,6 +55,5 @@ case $1 in
   '') status ;;
   slack-url) print $SLACK_URL ;;
   linear) save "Linear API key" linear-key linear ;;
-  slack) save "Slack token" slack-token slack ;;
-  *) usage_error "connect linear or slack, not $1" ;;
+  *) usage_error "connect linear, not $1" ;;
 esac
