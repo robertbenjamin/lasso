@@ -532,9 +532,37 @@ const leaving = (id, start, row) =>
     .transition("opacity", FADE_OUT)
     .child(row);
 
+// A step's dot on the timeline: a hairline runs from the dot above to the dot below, 2 px
+// short of each dot. Each row draws its own half above and below, so the line stays whole
+// while rows open and fold.
+const DOT = 8,
+  NOTCH = 2;
+function timelineDot(ui, color, { first, last }) {
+  const half = ROW / 2 - DOT / 2 - NOTCH;
+  const line = (top) =>
+    div()
+      .absolute()
+      .top(top)
+      .left((SLOT - 1) / 2)
+      .w(1)
+      .h(half)
+      .bg(ui.t.border);
+  return div()
+    .w(SLOT)
+    .h(ROW)
+    .flex_none()
+    .relative()
+    .flex()
+    .items_center()
+    .justify_center()
+    .when(!first, (el) => el.child(line(0)))
+    .when(!last, (el) => el.child(line(ROW - half)))
+    .child(ui.dot(color, DOT));
+}
+
 // One step row: its dot, its text and its time. A click on a prompt scrolls the agent's chat
 // to it and the reply below.
-function stepRow(view, ui, step, { id, last, wipe, motion }) {
+function stepRow(view, ui, step, { id, first = false, last = false, wipe, motion }) {
   const { t } = ui,
     today = new Date().toDateString();
   const when = (ms) =>
@@ -572,7 +600,7 @@ function stepRow(view, ui, step, { id, last, wipe, motion }) {
     );
   return ui
     .row(id, null, jump || null)
-    .child(ui.mark(last ? t.foreground : t.dim))
+    .child(timelineDot(ui, last ? t.foreground : t.dim, { first, last }))
     .child(text)
     .child(ui.small(when(step.at)));
 }
@@ -590,6 +618,7 @@ function conversation(view, ui) {
     const move = motion(step),
       row = stepRow(view, ui, step, {
         id: `step-${i}`,
+        first: i === 0,
         last: i === steps.length - 1,
         wipe,
         motion: move,
@@ -607,7 +636,7 @@ function conversation(view, ui) {
       leaving(
         `leave-${key}`,
         view.posed.has(`leave:${key}`),
-        stepRow(view, ui, step, { id: `leave-row-${key}`, last: false, wipe }),
+        stepRow(view, ui, step, { id: `leave-row-${key}`, wipe }),
       ),
     );
   }
