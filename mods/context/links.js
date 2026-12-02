@@ -69,16 +69,23 @@ export function readiness(pr) {
 
 // The PR's review in one short row: its state ("Changes requested", "Approved", "Needs review")
 // and the one most urgent extra ("Conflicts", "2 to answer"). `all`: every line in full, with
-// names, for the row's hover. Null when there is nothing to say.
+// names, for the row's hover. Null when there is nothing to say. On someone else's PR the state
+// is yours: your latest review, or `requested` (it waits for your review).
+const YOURS = {
+  APPROVED: { text: "You approved", tone: "good" },
+  CHANGES_REQUESTED: { text: "You requested changes", tone: "dim" },
+  COMMENTED: { text: "You commented", tone: "dim" },
+};
 const SHORT = [
   [/^Conflicts/, () => "Conflicts"],
   [/^(\d+) review comments? to answer/, (m) => `${m[1]} to answer`],
   [/^(\d+) answered comments? to resolve/, (m) => `${m[1]} to resolve`],
   [/^Auto-merge on/, () => "Auto-merge"],
 ];
-export function reviewSummary(pr) {
+export function reviewSummary(pr, requested = false) {
   const lines = readiness(pr);
-  if (!lines.length) return null;
+  const theirs = reviewing(pr) && pr.state === "OPEN";
+  if (!lines.length && !theirs) return null;
   const state = lines.find((line) => /^(Changes requested|Approved|Needs review)/.test(line.text));
   let extra = null;
   for (const [re, short] of SHORT) {
@@ -88,10 +95,18 @@ export function reviewSummary(pr) {
       break;
     }
   }
+  const yours = theirs
+    ? (YOURS[pr.viewerLatestReview?.state] ??
+      (requested
+        ? { text: "Your review is requested", tone: "act" }
+        : { text: "Not reviewed by you", tone: "dim" }))
+    : null;
   return {
-    state: state
-      ? { ...state, text: /^(Changes requested|Approved|Needs review)/.exec(state.text)[1] }
-      : { text: pr.isDraft ? "Draft" : "Review", tone: "dim" },
+    state:
+      yours ??
+      (state
+        ? { ...state, text: /^(Changes requested|Approved|Needs review)/.exec(state.text)[1] }
+        : { text: pr.isDraft ? "Draft" : "Review", tone: "dim" }),
     extra,
     url: lines.find((line) => line.url)?.url ?? null,
     all: lines.map((line) => line.text).join("\n"),

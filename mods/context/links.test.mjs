@@ -453,3 +453,20 @@ test("reviewSummary: the state in a word or two, the most urgent extra, the rest
   assert.equal(answer.extra.text, "1 to answer");
   assert.equal(reviewSummary(pr({ state: "MERGED" })), null);
 });
+
+test("reviewSummary on someone else's PR: your own review", () => {
+  const theirs = (x) => pr({ viewerDidAuthor: false, author: { login: "kuba" }, ...x });
+  assert.equal(reviewSummary(theirs({}), true).state.text, "Your review is requested");
+  assert.equal(reviewSummary(theirs({}), true).state.tone, "act");
+  assert.equal(
+    reviewSummary(theirs({ viewerLatestReview: { state: "APPROVED" } })).state.text,
+    "You approved",
+  );
+  assert.equal(reviewSummary(theirs({})).state.text, "Not reviewed by you");
+  assert.equal(reviewSummary(theirs({ state: "MERGED" })), null, "merged: nothing to review");
+  assert.equal(
+    reviewSummary(theirs({ mergeable: "CONFLICTING" })).extra.tone,
+    "dim",
+    "their conflicts are not yours to fix",
+  );
+});

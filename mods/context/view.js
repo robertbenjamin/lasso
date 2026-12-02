@@ -283,7 +283,11 @@ function prRows(view, ui, link) {
       .row(`pr-${link.key}`)
       .child(ui.mark(look?.fill?.fg ?? t.dim))
       .child(div().flex_none().text_color(t.muted).child(`#${link.number}`))
-      .child(ui.fill(look ? look.label.split(",")[0] : link.repo, t.dim)),
+      .child(ui.fill(look ? look.label.split(",")[0] : link.repo, t.dim))
+      // Someone else's PR says whose it is; yours says nothing.
+      .when(prData?.viewerDidAuthor === false && Boolean(prData?.author?.login), (el) =>
+        el.child(ui.small(`by ${prData.author.login}`)),
+      ),
     pr?.title &&
       ui
         .row(`pr-title-${link.key}`)
@@ -293,7 +297,11 @@ function prRows(view, ui, link) {
   const facts = []; // the rows under the title, with their labels in one column
   // Review: the state, and on the right the most urgent extra; the hover has every line with
   // its names. Merged: where its release and deploy stand.
-  const review = reviewSummary(prData),
+  // A PR you were asked to review, or reviewed (your PR list's reviews).
+  const asked = (shared("task.prs")?.reviews ?? []).some(
+      (pr) => pr.url.toLowerCase() === link.url.toLowerCase(),
+    ),
+    review = reviewSummary(prData, asked && !prData?.viewerLatestReview),
     deploy = afterMerge(prData)[0];
   if (review)
     facts.push({
