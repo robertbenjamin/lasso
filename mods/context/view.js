@@ -1,6 +1,6 @@
 import { div, svg } from "gpui-kit";
-import { notify, shared } from "herdr";
-import { v_flex, h_flex } from "gpui-base";
+import { shared } from "herdr";
+import { v_flex, h_flex, Input } from "gpui-base";
 import {
   readiness,
   linearLinks,
@@ -33,7 +33,8 @@ import {
   AIR,
   HOVER,
   SLOT,
-  slotOf,
+  CONTROL,
+  PAD,
 } from "./lib/shared.js";
 
 const LABEL = 68; // the relation labels' column: "Blocked by" and "Stacked on" just fit
@@ -124,26 +125,91 @@ function linkRow(view, ui, link) {
 }
 
 const SLOTS = {
-  ticket: { logo: "linear-logo", empty: "Link a Linear ticket", copy: "a Linear ticket link" },
-  pr: { logo: "github-logo", empty: "Link a GitHub PR", copy: "a GitHub PR link" },
-  slack: { logo: "slack-logo", empty: "Link a Slack thread", copy: "a Slack link" },
+  ticket: { logo: "linear-logo", label: "Linear ticket" },
+  pr: { logo: "github-logo", label: "GitHub PR" },
+  slack: { logo: "slack-logo", label: "Slack thread" },
 };
 
-// An empty slot: one dim row that links the link you copied.
-function emptySlot(view, ui, slot) {
-  const { t } = ui,
-    { logo, empty, copy } = SLOTS[slot];
-  return ui
-    .row(`link-${slot}`, null, (_e, cx) => {
+// A button for each empty slot, in one row that wraps when the panel is narrow.
+function addButtons(view, ui, slots) {
+  const { t } = ui;
+  return h_flex()
+    .id("add-links")
+    .flex_wrap()
+    .gap(GAP)
+    .children(
+      slots.map((slot) =>
+        h_flex()
+          .id(`add-${slot}`)
+          .h(ROW)
+          .px(10)
+          .gap(6)
+          .flex_none()
+          .items_center()
+          .rounded(RADIUS_SM)
+          .border_1()
+          .border_color(t.border)
+          .text_size(SMALL)
+          .text_color(t.muted)
+          .cursor_pointer()
+          .hover((s) => s.bg(t.hover).text_color(t.foreground))
+          .on_click((_e, cx) => {
+            cx.stop_propagation();
+            view.openField(cx, slot);
+          })
+          // Not ui.logo: an svg's own color would stop the hover from lighting it.
+          .child(svg("mods/context/plus.svg").size(12))
+          .child(SLOTS[slot].label),
+      ),
+    );
+}
+
+// The field a button opens: paste a link, Enter links it, Esc or × closes it.
+function linkField(view, ui, slot) {
+  const { t } = ui;
+  return v_flex()
+    .id("link-field")
+    .gap(AIR)
+    .on_key_down((e, cx) => {
+      if (e.key !== "escape") return;
       cx.stop_propagation();
-      const copied = cx.read_from_clipboard()?.trim() ?? "";
-      if (slotOf(copied) === slot) view.link(cx, slot, copied);
-      else notify({ title: `Copy ${copy} first`, body: "Then click here again." });
+      view.closeField(cx);
     })
-    .text_color(t.dim)
-    .tooltip(`Links ${copy} you copied`)
-    .child(ui.slot(ui.logo(logo, t.dim)))
-    .child(ui.fill(empty));
+    .child(
+      h_flex()
+        .h(CONTROL)
+        .pl(PAD)
+        .pr(6)
+        .gap(GAP)
+        .items_center()
+        .rounded(RADIUS_SM)
+        .border_1()
+        .border_color(t.accent)
+        .bg(t.background)
+        .child(ui.logo(SLOTS[slot].logo))
+        .child(
+          Input.new(view.fields[slot]).flex_1().min_w(0).text_size(TEXT).text_color(t.foreground),
+        )
+        .child(
+          sectionAction(t, "link-field-close")
+            .size(20)
+            .text_color(t.dim)
+            .tooltip("Cancel (Esc)")
+            .on_click((_e, cx) => {
+              cx.stop_propagation();
+              view.closeField(cx);
+            })
+            .child(svg("mods/context/close.svg").size(12)),
+        ),
+    )
+    .when(Boolean(view.linkError), (el) => el.child(ui.small(view.linkError, t.muted)));
+}
+
+// What can still be linked: the open field, else a button for each empty slot.
+function addLinks(view, ui) {
+  if (view.adding && view.fields) return linkField(view, ui, view.adding);
+  const empty = Object.keys(SLOTS).filter((slot) => !view.vm[slot]);
+  return empty.length ? addButtons(view, ui, empty) : null;
 }
 
 // The × on a linked section's header: unlinks it, so lasso shows nothing there either.
@@ -159,7 +225,7 @@ const unlink = (view, t, slot) =>
     .child(svg("mods/context/close.svg").size(12));
 
 function linear(view, ui, ticketLink) {
-  if (!ticketLink) return emptySlot(view, ui, "ticket");
+  if (!ticketLink) return null;
   const { t } = ui,
     d = view.issues[ticketLink.key]?.data;
   const rows = [];
@@ -344,7 +410,7 @@ function prRows(view, ui, link) {
 
 // The PR's card, else the empty slot.
 function github(view, ui, pr) {
-  if (!pr) return emptySlot(view, ui, "pr");
+  if (!pr) return null;
   const cards = [prRows(view, ui, pr)];
   return section(ui, "github", {
     opens: [pr.url],
@@ -363,7 +429,7 @@ const slackName = (link) =>
 
 // The Slack link: one row, and a click opens it in Slack (lasso-open).
 function slack(view, ui, link) {
-  if (!link) return emptySlot(view, ui, "slack");
+  if (!link) return null;
   return section(ui, "slack", {
     icon: ui.logo("slack-logo", ui.t.dim),
     name: "Slack",
@@ -526,14 +592,19 @@ function more(view, ui) {
   });
 }
 
-// Always in this order, an empty slot too, so the panel never jumps around.
+// Always in this order, so the panel never jumps around; what is not linked yet comes after.
 function sections(view, ui) {
   const { ticket, pr, slack: slackLink } = view.vm;
   const ticketData = ticket ? view.issues[ticket.key]?.data : null;
   return [
     next(view, ui, pr, ticketData),
     ...(view.agent
-      ? [linear(view, ui, ticket), github(view, ui, pr), slack(view, ui, slackLink)]
+      ? [
+          linear(view, ui, ticket),
+          github(view, ui, pr),
+          slack(view, ui, slackLink),
+          addLinks(view, ui),
+        ]
       : []),
     more(view, ui),
     conversation(view, ui),

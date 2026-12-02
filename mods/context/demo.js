@@ -279,6 +279,8 @@ export function demoView(name) {
     demo: name,
     agent: { cwd: "/demo" },
     link: () => null,
+    openField: () => null,
+    closeField: () => null,
     busy: false,
     open: true,
     othersOpen: new Set(),

@@ -1,12 +1,21 @@
 // The Context panel: what the focused agent works on. main.js holds the state and decides when
 // to read; sources.js reads; view.js draws; links.js has the pure rules.
 import { View } from "gpui-kit";
+import { InputState } from "gpui-base";
 import { terminals, focused, theme, shared, layout, props } from "herdr";
 import { deployFinal } from "./links.js";
 import { fetchPrs, setLink } from "./sources.js";
 import { panel } from "./view.js";
 import { demoView, sampleFor } from "./demo.js";
-import { find, loadConf, focusedTerminal, fetchIssues, linksOf, parse } from "./lib/shared.js";
+import {
+  find,
+  loadConf,
+  focusedTerminal,
+  fetchIssues,
+  linksOf,
+  parse,
+  slotOf,
+} from "./lib/shared.js";
 
 const MINUTE = 60000;
 
@@ -24,6 +33,12 @@ const load = (key, fallback) => {
   }
 };
 
+const PLACEHOLDER = {
+  ticket: "Paste a Linear ticket link or ID",
+  pr: "Paste a GitHub PR link",
+  slack: "Paste a Slack thread link",
+};
+
 const yourPrs = () => shared("task.prs")?.list ?? [];
 
 export default class Context extends View {
@@ -35,6 +50,14 @@ export default class Context extends View {
     }
     this.issues = {}; // ABC-123 -> { data, at }
     this.prs = {}; // url -> { data, at, sig }
+    // Adding a link: the slot whose field is open, and the field of each slot.
+    this.adding = null;
+    this.fields = Object.fromEntries(
+      Object.entries(PLACEHOLDER).map(([slot, placeholder]) => [
+        slot,
+        this.field(InputState.new({ placeholder })),
+      ]),
+    );
     this.open = load("open", false);
     this.othersOpen = new Set();
     this.agent = null;
@@ -69,6 +92,50 @@ export default class Context extends View {
   link(cx, slot, url) {
     const agent = this.agent;
     if (agent) cx.spawn(async () => setLink(agent.address, slot, url));
+  }
+
+  // Enter links what the field holds, in whichever slot it goes in. Left empty, it closes.
+  field(input) {
+    input.on("submit", (_e, cx) => {
+      const typed = input.value().trim();
+      // A ticket ID typed in lowercase ("abc-12") is still one.
+      const url = /^[a-z]{2,6}-\d+$/i.test(typed) ? typed.toUpperCase() : typed;
+      if (!slotOf(url)) {
+        this.linkError = "Not a Linear ticket, GitHub PR or Slack link";
+        return cx.notify();
+      }
+      this.link(cx, slotOf(url), url);
+      this.closeField(cx);
+    });
+    input.on("change", (_e, cx) => {
+      if (!this.linkError) return;
+      this.linkError = null;
+      cx.notify();
+    });
+    input.on("blur", (_e, cx) => {
+      if (!input.value().trim()) this.closeField(cx);
+    });
+    return input;
+  }
+
+  // Opens the slot's field, with the link you copied in it when it is one for this slot.
+  openField(cx, slot) {
+    const input = this.fields[slot],
+      copied = cx.read_from_clipboard()?.trim() ?? "";
+    this.adding = slot;
+    this.linkError = null;
+    input.set_value(slotOf(copied) === slot ? copied : "");
+    input.set_selected_range({ start: 0, end: input.value().length });
+    input.focus();
+    cx.notify();
+  }
+
+  closeField(cx) {
+    if (!this.adding) return;
+    this.fields[this.adding].set_value("");
+    this.adding = null;
+    this.linkError = null;
+    cx.notify();
   }
 
   async linear(agent) {
@@ -147,6 +214,7 @@ export default class Context extends View {
       this.focusKey = agent ? focusKey : null;
       if (agent && agent.address !== this.agent?.address) {
         this.agent = agent;
+        this.adding = null;
         this.stale = true;
         this.sample = sampleFor(agent);
       }
