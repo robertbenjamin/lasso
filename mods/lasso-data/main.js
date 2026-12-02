@@ -4,7 +4,8 @@
 // once; the loops' timers are only the fallback for what changes outside the app (GitHub).
 //
 // Shared state this mod writes, besides what prs.js, prdetails.js, sessions.js, titles.js,
-// recaps.js, briefs.js, screens.js, links.js, issues.js, channels.js and slack.js list:
+// recaps.js, briefs.js, screens.js, links.js, issues.js, prcards.js, channels.js and slack.js
+// list:
 //   task.runs  { [tabId]: [workingSince, ...] }  when each tab's agents started working
 // It reads:
 //   inbox.refreshPrs  a time: fetch the PRs now (the Inbox's refresh button)
@@ -30,6 +31,7 @@ import { refreshSessionPrs } from "./sessions.js";
 import { refreshLinks } from "./links.js";
 import { refreshChannels, linkedChannels } from "./channels.js";
 import { refreshIssues, linkedTickets } from "./issues.js";
+import { refreshPrCards, linkedPrs } from "./prcards.js";
 import { refreshTitles } from "./titles.js";
 import { refreshRecaps, refreshLatest } from "./recaps.js";
 import { refreshBriefs } from "./briefs.js";
@@ -167,6 +169,14 @@ export default class LassoData extends View {
       }
     });
 
+    // The agents' PRs as the Context panel shows them: a PR just linked at once.
+    cx.spawn(async (cx) => {
+      for (;;) {
+        if (shown()) await refreshPrCards().catch(() => null);
+        await nap(cx, "prCards", 15000);
+      }
+    });
+
     // The agents' Linear tickets: a ticket just linked at once, the rest every half minute.
     cx.spawn(async (cx) => {
       for (;;) {
@@ -249,6 +259,11 @@ export default class LassoData extends View {
     const channels = linkedChannels();
     if (channels !== this.channels) wake.channels?.();
     this.channels = channels;
+    const prs = `${linkedPrs()
+      .map((link) => link.url)
+      .join(",")}|${shared("task.prs")?.at}`;
+    if (prs !== this.prs) wake.prCards?.();
+    this.prs = prs;
     const tickets = linkedTickets().join(",");
     if (tickets !== this.tickets) wake.issues?.();
     this.tickets = tickets;

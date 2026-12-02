@@ -1,5 +1,5 @@
 // No Herdr imports here (shared.js is stubbed in tests), so node can test it.
-import { isFeatureBranch, STEPS } from "./lib/shared.js";
+import { isFeatureBranch, STEPS, deployState } from "./lib/shared.js";
 
 // `=== false`: a PR fetched before the field existed reads as yours.
 const reviewing = (pr) => pr?.viewerDidAuthor === false;
@@ -138,33 +138,6 @@ export function checkList(pr) {
   );
 }
 
-// The merge commit's push runs whose workflow name starts with "Release" or "Deploy".
-const RUN_FAILED = new Set(["FAILURE", "TIMED_OUT", "STARTUP_FAILURE", "ACTION_REQUIRED"]);
-export function deployState(pr) {
-  const runs = (pr?.mergeCommit?.checkSuites?.nodes ?? []).filter(
-    (suite) => suite.workflowRun?.event === "push",
-  );
-  const find = (name) =>
-    runs.find((suite) =>
-      suite.workflowRun.workflow?.name?.toLowerCase().startsWith(name.toLowerCase()),
-    );
-  const stateOf = (name) => {
-    const suite = find(name);
-    if (!suite) return null;
-    if (suite.status !== "COMPLETED") return "running";
-    if (suite.conclusion === "SUCCESS") return "done";
-    return RUN_FAILED.has(suite.conclusion) ? "failed" : null;
-  };
-  return {
-    release: stateOf("Release"),
-    deploy: stateOf("Deploy"),
-    urls: {
-      release: find("Release")?.workflowRun.url ?? null,
-      deploy: find("Deploy")?.workflowRun.url ?? null,
-    },
-  };
-}
-
 export function afterMerge(pr) {
   if (pr?.state !== "MERGED") return [];
   const { release, deploy, urls } = deployState(pr);
@@ -175,13 +148,6 @@ export function afterMerge(pr) {
   if (release === "running") return [{ text: "Releasing", tone: "dim", url: urls.release }];
   if (release === "done") return [{ text: "Released", tone: "dim", url: urls.release }];
   return [];
-}
-
-// Nothing more will change: deployed, failed, or no runs 30 minutes after the merge.
-export function deployFinal(pr, now = Date.now()) {
-  const { release, deploy } = deployState(pr);
-  if (deploy === "done" || deploy === "failed" || release === "failed") return true;
-  return !release && !deploy && now - Date.parse(pr?.mergedAt ?? 0) > 30 * 60000;
 }
 
 // `yours`: the tasks mod's PR list. `base` is null when the base PR isn't yours.

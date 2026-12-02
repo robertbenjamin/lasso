@@ -4,14 +4,12 @@ import {
   readiness,
   linearLinks,
   checkList,
-  deployState,
   afterMerge,
-  deployFinal,
   stackLine,
   nextStep,
   withLatest,
 } from "./links.js";
-import { slackTs } from "./lib/shared.js";
+import { slackTs, deployState, deployFinal } from "./lib/shared.js";
 
 // PR data as GitHub returns it, open unless `x` says otherwise. `open` also has the review label.
 const pr = (x) => ({

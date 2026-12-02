@@ -98,6 +98,7 @@ test('linksOf: a label wins, "none" unlinks, and only this agent\'s detected lin
   assert.equal(own.ticket.linked, true);
   assert.equal(own.slack, null, "unlinked: nothing, though lasso found one");
   assert.equal(linksOf(agent({}, 9), detected).ticket, null, "an earlier agent's links");
+  assert.equal(linksOf({ address: "t7" }, detected).pr, null, "no start time, nothing detected");
 });
 
 // A stand-in for hc that writes down its arguments.

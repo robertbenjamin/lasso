@@ -3,13 +3,10 @@
 import { View } from "gpui-kit";
 import { InputState } from "gpui-base";
 import { terminals, focused, theme, shared, layout, props } from "herdr";
-import { deployFinal } from "./links.js";
-import { fetchPrs, setLink } from "./sources.js";
+import { setLink } from "./sources.js";
 import { panel } from "./view.js";
 import { demoView, sampleFor } from "./demo.js";
 import { find, loadConf, focusedTerminal, linksOf, parse, slotOf } from "./lib/shared.js";
-
-const MINUTE = 60000;
 
 const shown = () => {
   const root = layout(),
@@ -41,7 +38,7 @@ export default class Context extends View {
       return;
     }
     this.issues = {}; // task.issues (mods/lasso-data): ABC-123 -> { data }
-    this.prs = {}; // url -> { data, at, sig }
+    this.prs = {}; // task.prCards (mods/lasso-data): url -> { data }
     // Adding a link: the slot whose field is open, and the field of each slot.
     this.adding = null;
     this.fields = Object.fromEntries(
@@ -57,23 +54,18 @@ export default class Context extends View {
     cx.timer.every(15000, (cx) => this.refresh(cx));
   }
 
-  // Reads only while the panel shows, unless `now` (it is just opening).
+  // Reads lasso.json (reviewLabel) while the panel shows, unless `now` (it is just opening).
+  // Everything else comes from mods/lasso-data.
   refresh(cx, now = false) {
-    const agent = this.agent;
-    if (this.busy || !agent || (!now && !shown())) return;
+    if (this.busy || !this.agent || (!now && !shown())) return;
     this.busy = true;
     cx.spawn(async (cx) => {
       try {
         await loadConf();
-        // Show what is known now; the checks come after.
-        this.ver++;
-        cx.notify();
-        await this.github(agent);
       } finally {
         this.busy = false;
         this.ver++;
         cx.notify();
-        if (this.agent !== agent) this.refresh(cx);
       }
     });
   }
@@ -153,36 +145,6 @@ export default class Context extends View {
     cx.notify();
   }
 
-  async github(agent) {
-    const mine = new Map(yourPrs().map((pr) => [pr.url.toLowerCase(), pr]));
-    // The tasks mod refreshes your PRs often: a change there means this PR changed too.
-    const signature = (link) => {
-      const pr = mine.get(link.url.toLowerCase());
-      return pr ? `${pr.updated}|${pr.ci}|${pr.review}|${pr.merged}|${pr.draft}` : null;
-    };
-    const due = (link) => {
-      const cached = this.prs[link.url];
-      if (!cached) return true;
-      const age = Date.now() - cached.at,
-        sig = signature(link);
-      if (!cached.data) return age > MINUTE;
-      if (sig && sig !== cached.sig) return true;
-      if (cached.data.state === "MERGED") return !deployFinal(cached.data) && age > MINUTE;
-      if (cached.data.state === "CLOSED") return false;
-      const checksRun = ["PENDING", "EXPECTED"].includes(
-        cached.data.commits?.nodes?.[0]?.commit?.statusCheckRollup?.state,
-      );
-      return age > (checksRun ? MINUTE : sig ? 5 * MINUTE : 2 * MINUTE);
-    };
-    const { pr } = this.model(agent);
-    const links = pr && due(pr) ? [pr] : [];
-    if (!links.length) return;
-    const got = await fetchPrs(links);
-    links.forEach((link, i) => {
-      this.prs[link.url] = { at: Date.now(), sig: signature(link), data: got[i] };
-    });
-  }
-
   // The agent's ticket, PR and Slack thread (lib/links.js), each a link with `linked` (set by
   // hand) or null. More: its first prompt's other links.
   model(agent) {
@@ -237,11 +199,14 @@ export default class Context extends View {
       latest = ofAgent("task.latest");
     // mods/lasso-data reads every agent's ticket, so another agent's shows at once.
     this.issues = shared("task.issues")?.byId ?? {};
+    this.prs = Object.fromEntries(
+      Object.entries(shared("task.prCards")?.byUrl ?? {}).map(([url, data]) => [url, { data }]),
+    );
     const linkKey = JSON.stringify([
       this.agent && this.withPending(this.agent).labels,
       (shared("task.links") ?? {})[this.agent?.address],
     ]);
-    const vmKey = `${this.ver}|${shared("task.prs")?.at}|${this.agent?.address}|${recap?.at}|${latest?.at}|${linkKey}|${shared("task.issues")?.at}`;
+    const vmKey = `${this.ver}|${shared("task.prs")?.at}|${this.agent?.address}|${recap?.at}|${latest?.at}|${linkKey}|${shared("task.issues")?.at}|${shared("task.prCards")?.at}`;
     if (vmKey !== this.vmKey) {
       this.vmKey = vmKey;
       const mine = new Map(yourPrs().map((pr) => [pr.url.toLowerCase(), pr]));
