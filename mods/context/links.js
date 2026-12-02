@@ -62,13 +62,25 @@ const plainSlack = (text) =>
     .replace(/\s{2,}/g, " ")
     .trim() || null;
 
-// A message's lines as Slack shows them, without quote marks: at most `most`, joined by "\n".
-// lasso-slack-thread writes a line break inside a message as " ⏎ ".
+// A message's lines as Slack shows them, without its markup: quote marks, code fences,
+// *bold*, _italic_ and ~strike~. A line that only holds a link, a divider or Slack's "Sent
+// using <app>" note is left out. At most `most` lines, joined by "\n". lasso-slack-thread
+// writes a line break inside a message as " ⏎ ".
 const shown = (raw, most) =>
   (raw ?? "")
     .split(/\n|\s*⏎\s*/)
-    .map((line) => plainSlack(line.replace(/^(\s*(>|&gt;))+\s?/, "")))
-    .filter(Boolean)
+    .map((line) =>
+      plainSlack(
+        line
+          .replace(/^(\s*(>|&gt;))+\s?/, "")
+          .replace(/```/g, "")
+          .replace(/^Forwarded message from (.+?) \(https?:[^)]*\): ?/, "Forwarded from $1: ")
+          .replace(/(^|[\s(])([*_~])([^*_~\n]+?)\2(?=$|[\s.,:;!?)])/g, "$1$3"),
+      ),
+    )
+    .filter(
+      (line) => line && /[\p{L}\p{N}]/u.test(line) && !/^(Sent using\b|https?:\/\/\S+$)/.test(line),
+    )
     .slice(0, most)
     .join("\n") || null;
 const FIRST_LINES = 3,

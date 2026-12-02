@@ -171,6 +171,13 @@ test("slack", () => {
     replies: 0,
     latest: null,
   });
+  // Slack's markup goes, and so do lines that only hold a link, a divider or "Sent using".
+  assert.equal(
+    parseThread(
+      "Ana: > `drop old columns` ⏎ > *Sent using* Claude ⏎ ┈┈┈┈ ⏎ https://x.dev/a ⏎ We drop *six* columns, _today_\nBo: ok",
+    ).first,
+    "`drop old columns`\nWe drop six columns, today",
+  );
   // lasso-slack-thread's "name: text" lines, its line breaks and Slack's quote marks.
   assert.equal(
     parseThread("Bot: > PR #237 ⏎ > `feat: add it` ⏎ ⏎ Reviewers: Ana\nMo: up").first,
