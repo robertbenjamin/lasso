@@ -2,7 +2,7 @@
 // to read; sources.js reads; view.js draws; links.js has the pure rules.
 import { View } from "gpui-kit";
 import { terminals, focused, theme, shared, layout, props } from "herdr";
-import { parse, deployFinal, parseThread, withLinked } from "./links.js";
+import { parse, deployFinal, parseThread, withLinked, mainLinks } from "./links.js";
 import { readStart, summarize, readBranch, fetchPrs, askToLink, askToUnlink } from "./sources.js";
 import { panel } from "./view.js";
 import { demoView, sampleFor } from "./demo.js";
@@ -192,8 +192,8 @@ export default class Context extends View {
     });
   }
 
-  // The card: the task's main link (the first one in its first prompt), its ticket and the
-  // branch's PRs. More: the first prompt's other links.
+  // The card: the task's main link (the first one in its first prompt that mainLinks allows),
+  // its ticket and the branch's PRs. More: the first prompt's other links.
   model(agent) {
     const card = new Map();
     // A bare ID that Linear doesn't know ("UTF-8", "SHA-256") is no ticket.
@@ -205,16 +205,19 @@ export default class Context extends View {
     const saved = this.starts[agent.address],
       linked = this.linkedOf(agent);
     const starts = withLinked(saved?.created === agent.created_ms ? saved.links : [], linked);
+    const branch = this.git[agent.cwd]?.branch ?? "";
+    const branchPrs = prsOnBranch(yourPrs(), branch, worktreeRepo(agent.cwd)).map((pr) =>
+      parse(pr.url),
+    );
     add(
-      starts.find((link) => !unknown(link)),
+      mainLinks(starts, branchPrs).find((link) => !unknown(link)),
       true,
     );
-    const branch = this.git[agent.cwd]?.branch ?? "";
     const ticket =
       starts.find((link) => link.kind === "issue" && !unknown(link))?.key ??
       (TICKET.test(branch) ? TICKET.exec(branch)[1].toUpperCase() : null);
     if (ticket) add({ kind: "issue", key: ticket, url: null });
-    for (const pr of prsOnBranch(yourPrs(), branch, worktreeRepo(agent.cwd))) add(parse(pr.url));
+    for (const pr of branchPrs) add(pr);
     add(linked);
     const more = starts.filter((link) => !card.has(link.key) && !unknown(link));
     return { ticket, card: [...card.values()], more };

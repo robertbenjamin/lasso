@@ -34,6 +34,13 @@ export function withLinked(links, linked) {
   return at < 0 || !linked ? rest : [...rest.slice(0, at), linked, ...rest.slice(at)];
 }
 
+// The links that can be the task's main link. Once the branch has a PR of its own, another PR
+// in the first prompt is a reference (a template, an example), so it is left out.
+export function mainLinks(links, branchPrs) {
+  if (!branchPrs.length) return links;
+  return links.filter((link) => link.kind !== "pr" || branchPrs.some((pr) => pr.key === link.key));
+}
+
 // Bare ticket IDs count in uppercase only: "ABC-4601", not "utf-8".
 export function startLinks(prompt) {
   const links = new Map();

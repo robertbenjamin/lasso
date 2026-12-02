@@ -16,6 +16,7 @@ import {
   parseThread,
   withLatest,
   withLinked,
+  mainLinks,
 } from "./links.js";
 import { slackTs } from "./lib/shared.js";
 
@@ -555,4 +556,13 @@ test("withLinked puts the connected Slack link where the task's first Slack link
   assert.deepEqual(withLinked([slack("a"), issue], false), [issue], "unlinked: no Slack");
   assert.deepEqual(withLinked([issue], linked), [issue]);
   assert.deepEqual(withLinked([issue, slack("a")], null), [issue, slack("a")]);
+});
+
+test("mainLinks leaves out a reference PR once the branch has its own PR", () => {
+  const issue = { kind: "issue", key: "ABC-1" },
+    reference = { kind: "pr", key: "acme/other#1" },
+    own = { kind: "pr", key: "acme/app#2" };
+  assert.deepEqual(mainLinks([reference, issue], [own]), [issue]);
+  assert.deepEqual(mainLinks([own, issue], [own]), [own, issue], "the branch's PR stays");
+  assert.deepEqual(mainLinks([reference, issue], []), [reference, issue], "no PR yet: as before");
 });
