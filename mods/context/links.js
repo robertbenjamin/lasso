@@ -67,6 +67,37 @@ export function readiness(pr) {
   return lines;
 }
 
+// The PR's review in one short row: its state ("Changes requested", "Approved", "Needs review")
+// and the one most urgent extra ("Conflicts", "2 to answer"). `all`: every line in full, with
+// names, for the row's hover. Null when there is nothing to say.
+const SHORT = [
+  [/^Conflicts/, () => "Conflicts"],
+  [/^(\d+) review comments? to answer/, (m) => `${m[1]} to answer`],
+  [/^(\d+) answered comments? to resolve/, (m) => `${m[1]} to resolve`],
+  [/^Auto-merge on/, () => "Auto-merge"],
+];
+export function reviewSummary(pr) {
+  const lines = readiness(pr);
+  if (!lines.length) return null;
+  const state = lines.find((line) => /^(Changes requested|Approved|Needs review)/.test(line.text));
+  let extra = null;
+  for (const [re, short] of SHORT) {
+    const line = lines.find((l) => re.test(l.text));
+    if (line) {
+      extra = { ...line, text: short(re.exec(line.text)) };
+      break;
+    }
+  }
+  return {
+    state: state
+      ? { ...state, text: /^(Changes requested|Approved|Needs review)/.exec(state.text)[1] }
+      : { text: pr.isDraft ? "Draft" : "Review", tone: "dim" },
+    extra,
+    url: lines.find((line) => line.url)?.url ?? null,
+    all: lines.map((line) => line.text).join("\n"),
+  };
+}
+
 const DONE = new Set(["completed", "canceled"]);
 export function linearLinks(issue) {
   const toLink = (related, blocked) => ({

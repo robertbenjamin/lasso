@@ -2,7 +2,7 @@ import { div, svg } from "gpui-kit";
 import { shared } from "herdr";
 import { v_flex, h_flex, Input } from "gpui-base";
 import {
-  readiness,
+  reviewSummary,
   linearLinks,
   checkList,
   stackLine,
@@ -37,10 +37,9 @@ import {
   STEPS,
 } from "./lib/shared.js";
 
-// A card's label column is as wide as its longest label. Each word is measured once, the first
-// time it shows, and kept: `labelColumn` gives the column for a card's labels.
-const wordWidth = new Map();
-const labelColumn = (labels) => Math.max(0, ...labels.map((label) => wordWidth.get(label) ?? 0));
+// The label column of every card: one width, so values line up across cards and nothing moves
+// when a row comes or goes. The labels are short words that fit it.
+const LABEL = 50;
 
 // Calm: a dot says the state, and nothing is red.
 const TONE = { act: "done", good: "ansi2", dim: "dim" };
@@ -66,27 +65,18 @@ const kit = (t) => ({
 // "Blocked by  ●  ABC-4398  Drop the FK": the label column fits the longest label and no
 // more, so values line up close to it. An open blocker's label is lit.
 // `color` null: no dot, the value starts where a dot would be.
-function property(ui, id, { label, column, strong, color, key, title, url, value, tooltip }) {
+function property(ui, id, { label, strong, color, key, title, url, value, tooltip }) {
   return ui
     .row(id, url)
     .when(Boolean(tooltip), (el) => el.tooltip(tooltip))
     .child(
-      h_flex()
+      div()
+        .w(LABEL)
         .flex_none()
-        .min_w(column ?? 0)
+        .whitespace_nowrap()
         .text_size(SMALL)
         .text_color(strong ? ui.t[TONE.act] : ui.t.dim)
-        .child(
-          div()
-            .id(`label-${label}`)
-            .flex_none()
-            .on_size_change((size, cx) => {
-              if (wordWidth.get(label) === size.width) return;
-              wordWidth.set(label, size.width);
-              cx.notify();
-            })
-            .child(label),
-        ),
+        .child(label),
     )
     .when(color !== null, (el) => el.child(ui.slot(ui.dot(color, 6))))
     .child(value ?? ui.idTitle(key, title));
@@ -301,19 +291,37 @@ function prRows(view, ui, link) {
     BREAK,
   ];
   const facts = []; // the rows under the title, with their labels in one column
-  const merged = prData?.state === "MERGED",
-    lines = merged ? afterMerge(prData) : readiness(prData);
-  if (lines.length) {
-    const text = lines.map((line) => line.text).join(" · ");
+  // Review: the state, and on the right the most urgent extra; the hover has every line with
+  // its names. Merged: where its release and deploy stand.
+  const review = reviewSummary(prData),
+    deploy = afterMerge(prData)[0];
+  if (review)
     facts.push({
       id: `review-${link.key}`,
-      label: merged ? "Deploy" : "Review",
-      color: t[TONE[lines[0].tone]],
-      strong: lines.some((line) => line.tone === "act"),
-      value: fadeText(text, t.surface, `review-${link.key}`, view),
-      url: lines.find((line) => line.url)?.url,
+      label: "Review",
+      color: t[TONE[review.state.tone]],
+      strong: review.state.tone === "act",
+      tooltip: review.all,
+      url: review.url,
+      value: h_flex()
+        .flex_1()
+        .min_w(0)
+        .gap(GAP)
+        .items_center()
+        .child(ui.fill(review.state.text, t.foreground))
+        .when(Boolean(review.extra), (el) =>
+          el.child(ui.small(review.extra.text, t[TONE[review.extra.tone]])),
+        ),
     });
-  }
+  else if (deploy)
+    facts.push({
+      id: `deploy-${link.key}`,
+      label: "Deploy",
+      color: t[TONE[deploy.tone]],
+      strong: deploy.tone === "act",
+      url: deploy.url,
+      value: ui.fill(deploy.text, t.foreground),
+    });
   const checks = checkList(prData);
   if (checks.length) {
     const count = (state) =>
@@ -384,15 +392,14 @@ function prRows(view, ui, link) {
   if (stack)
     facts.push({
       id: `stack-${link.key}`,
-      label: "Stacked on",
+      label: "Stack",
       strong: Boolean(stack.mergedBase),
       color: stack.base?.merged ? t.ansi5 : t.dim,
       key: stack.base ? `#${stack.base.number}` : stack.baseName,
       title: stack.base?.title,
       url: stack.base?.url,
     });
-  const column = labelColumn(facts.map((fact) => fact.label));
-  return [...out, ...facts.map((fact) => property(ui, fact.id, { ...fact, column }))];
+  return [...out, ...facts.map((fact) => property(ui, fact.id, fact))];
 }
 
 // The PR's card, else the empty slot.

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   readiness,
+  reviewSummary,
   linearLinks,
   checkList,
   afterMerge,
@@ -419,4 +420,36 @@ test("withLatest", () => {
     withLatest(five, { at: 9 }).map((step) => step.at),
     [1, 3, 4, 5, 9],
   );
+});
+
+test("reviewSummary: the state in a word or two, the most urgent extra, the rest for the hover", () => {
+  const thread = (login) => ({
+    isResolved: false,
+    comments: { nodes: [{ url: "u", author: { login } }] },
+  });
+  const busy = reviewSummary(
+    pr({
+      reviewDecision: "REVIEW_REQUIRED",
+      mergeable: "CONFLICTING",
+      author: { login: "me" },
+      reviewRequests: {
+        nodes: [{ requestedReviewer: { name: "a-very-long-platform-team-name" } }],
+      },
+      reviewThreads: { nodes: [thread("ana"), thread("ana")] },
+    }),
+  );
+  assert.equal(busy.state.text, "Needs review");
+  assert.equal(busy.extra.text, "Conflicts", "conflicts come before comments");
+  assert.match(busy.all, /a-very-long-platform-team-name/);
+  assert.match(busy.all, /2 review comments to answer/);
+  const answer = reviewSummary(
+    pr({
+      reviewDecision: "CHANGES_REQUESTED",
+      author: { login: "me" },
+      reviewThreads: { nodes: [thread("ana")] },
+    }),
+  );
+  assert.equal(answer.state.text, "Changes requested");
+  assert.equal(answer.extra.text, "1 to answer");
+  assert.equal(reviewSummary(pr({ state: "MERGED" })), null);
 });
