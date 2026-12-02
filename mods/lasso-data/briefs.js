@@ -278,7 +278,7 @@ export async function refreshBriefs() {
       screens,
       ofThread,
       before?.created === root.created_ms ? before : null,
-      await ticketsOf(members),
+      ticketsOf(members),
       slack.threads,
     );
     if (!input) continue;

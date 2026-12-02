@@ -4,7 +4,7 @@
 // once; the loops' timers are only the fallback for what changes outside the app (GitHub).
 //
 // Shared state this mod writes, besides what prs.js, prdetails.js, sessions.js, titles.js,
-// recaps.js, briefs.js, screens.js, links.js, channels.js and slack.js list:
+// recaps.js, briefs.js, screens.js, links.js, issues.js, channels.js and slack.js list:
 //   task.runs  { [tabId]: [workingSince, ...] }  when each tab's agents started working
 // It reads:
 //   inbox.refreshPrs  a time: fetch the PRs now (the Inbox's refresh button)
@@ -29,6 +29,7 @@ import { refreshPrs } from "./prs.js";
 import { refreshSessionPrs } from "./sessions.js";
 import { refreshLinks } from "./links.js";
 import { refreshChannels, linkedChannels } from "./channels.js";
+import { refreshIssues, linkedTickets } from "./issues.js";
 import { refreshTitles } from "./titles.js";
 import { refreshRecaps, refreshLatest } from "./recaps.js";
 import { refreshBriefs } from "./briefs.js";
@@ -166,6 +167,14 @@ export default class LassoData extends View {
       }
     });
 
+    // The agents' Linear tickets: a ticket just linked at once, the rest every half minute.
+    cx.spawn(async (cx) => {
+      for (;;) {
+        if (shown()) await refreshIssues().catch(() => null);
+        await nap(cx, "issues", 30000);
+      }
+    });
+
     // A Slack channel's name: once per channel, soon after it is linked.
     cx.spawn(async (cx) => {
       for (;;) {
@@ -240,6 +249,9 @@ export default class LassoData extends View {
     const channels = linkedChannels();
     if (channels !== this.channels) wake.channels?.();
     this.channels = channels;
+    const tickets = linkedTickets().join(",");
+    if (tickets !== this.tickets) wake.issues?.();
+    this.tickets = tickets;
 
     // A newly focused agent may have a stale recap: it gets a new one now.
     const focus = focusedTerminal()?.address;

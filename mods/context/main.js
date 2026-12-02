@@ -7,15 +7,7 @@ import { deployFinal } from "./links.js";
 import { fetchPrs, setLink } from "./sources.js";
 import { panel } from "./view.js";
 import { demoView, sampleFor } from "./demo.js";
-import {
-  find,
-  loadConf,
-  focusedTerminal,
-  fetchIssues,
-  linksOf,
-  parse,
-  slotOf,
-} from "./lib/shared.js";
+import { find, loadConf, focusedTerminal, linksOf, parse, slotOf } from "./lib/shared.js";
 
 const MINUTE = 60000;
 
@@ -48,8 +40,7 @@ export default class Context extends View {
       this.fixture = demoView(demo);
       return;
     }
-    // Kept across restarts, so a ticket shows at once. ABC-123 -> { data, at }
-    this.issues = load("issues", {});
+    this.issues = {}; // task.issues (mods/lasso-data): ABC-123 -> { data }
     this.prs = {}; // url -> { data, at, sig }
     // Adding a link: the slot whose field is open, and the field of each slot.
     this.adding = null;
@@ -74,10 +65,9 @@ export default class Context extends View {
     cx.spawn(async (cx) => {
       try {
         await loadConf();
-        // Show what is known now; the ticket and the checks come after.
+        // Show what is known now; the checks come after.
         this.ver++;
         cx.notify();
-        await this.linear(agent);
         await this.github(agent);
       } finally {
         this.busy = false;
@@ -163,31 +153,6 @@ export default class Context extends View {
     cx.notify();
   }
 
-  // Every agent's ticket, so another agent's shows at once when you go to it.
-  async linear(agent) {
-    const { ticket, more } = this.model(agent);
-    const everyone = terminals()
-      .filter((t) => t.program?.agent)
-      .map((t) => linksOf(t).ticket?.link);
-    const issueKeys = [ticket, ...more, ...everyone]
-      .filter((link) => link?.kind === "issue")
-      .map((link) => link.key);
-    const ids = [...new Set(issueKeys)].filter(
-      (id) => id && (!this.issues[id] || Date.now() - this.issues[id].at > MINUTE),
-    );
-    if (!ids.length) return;
-    const got = await fetchIssues(ids);
-    if (!got) return;
-    // A failed read (undefined) keeps what was read before.
-    ids.forEach((id, i) => {
-      if (got[i] !== undefined) this.issues[id] = { data: got[i], at: Date.now() };
-    });
-    const week = Date.now() - 7 * 86400000;
-    for (const [id, issue] of Object.entries(this.issues))
-      if (issue.at < week) delete this.issues[id];
-    localStorage.setItem("issues", JSON.stringify(this.issues));
-  }
-
   async github(agent) {
     const mine = new Map(yourPrs().map((pr) => [pr.url.toLowerCase(), pr]));
     // The tasks mod refreshes your PRs often: a change there means this PR changed too.
@@ -270,11 +235,13 @@ export default class Context extends View {
     };
     const recap = ofAgent("task.recaps"),
       latest = ofAgent("task.latest");
+    // mods/lasso-data reads every agent's ticket, so another agent's shows at once.
+    this.issues = shared("task.issues")?.byId ?? {};
     const linkKey = JSON.stringify([
       this.agent && this.withPending(this.agent).labels,
       (shared("task.links") ?? {})[this.agent?.address],
     ]);
-    const vmKey = `${this.ver}|${shared("task.prs")?.at}|${this.agent?.address}|${recap?.at}|${latest?.at}|${linkKey}`;
+    const vmKey = `${this.ver}|${shared("task.prs")?.at}|${this.agent?.address}|${recap?.at}|${latest?.at}|${linkKey}|${shared("task.issues")?.at}`;
     if (vmKey !== this.vmKey) {
       this.vmKey = vmKey;
       const mine = new Map(yourPrs().map((pr) => [pr.url.toLowerCase(), pr]));
@@ -295,9 +262,10 @@ export default class Context extends View {
         cx.notify();
       });
       // The rows that left go once the move is done.
-      if (this.leaving?.length || this.dimming)
+      if (this.leaving?.length || this.dimming || this.summary?.old)
         cx.timer.after(360, (cx) => {
           this.leaving = this.dimming = null;
+          if (this.summary) this.summary.old = null;
           cx.notify();
         });
     }

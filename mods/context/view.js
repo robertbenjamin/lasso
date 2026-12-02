@@ -516,7 +516,8 @@ const dotted = (t, top, left = 0) =>
     .gap(2)
     .bg(t.surface)
     .children([0, 1].map(() => div().w(1).h(2).bg(t.border)));
-function timelineDot(ui, color, { first, last, gap }) {
+// `pulse`: the agent works on this step's prompt. Its dot breathes like the sidebar's working dot.
+function timelineDot(ui, color, { first, last, gap, pulse }) {
   return div()
     .w(SLOT)
     .h(ROW)
@@ -527,12 +528,25 @@ function timelineDot(ui, color, { first, last, gap }) {
     .justify_center()
     .when(!first, (el) => el.child(hairline(ui.t, 0)))
     .when(!last, (el) => el.child((gap ? dotted : hairline)(ui.t, ROW - HALF)))
-    .child(ui.dot(color, DOT));
+    .child(
+      ui
+        .dot(color, DOT)
+        .when(Boolean(pulse), (el) =>
+          el
+            .id("dot-pulse")
+            .loop("opacity", { from: 0.35, to: 1, period: 2100, easing: "ease-in-out" }),
+        ),
+    );
 }
 
 // One step row: its dot, its text and its time. A click on a prompt scrolls the agent's chat
 // to it and the reply below. `dim`: it was the latest, and fades from lit to muted.
-function stepRow(view, ui, step, { id, first = false, last = false, gap, wipe, motion, dim }) {
+function stepRow(
+  view,
+  ui,
+  step,
+  { id, first = false, last = false, gap, wipe, motion, dim, pulse },
+) {
   const { t } = ui,
     today = new Date().toDateString();
   const when = (ms) =>
@@ -588,13 +602,49 @@ function stepRow(view, ui, step, { id, first = false, last = false, gap, wipe, m
       div()
         .relative()
         .flex_none()
-        .child(timelineDot(ui, last ? t.foreground : t.dim, { first, last, gap }))
+        .child(timelineDot(ui, last ? t.foreground : t.dim, { first, last, gap, pulse }))
         .when(Boolean(dim), (el) =>
           el.child(lit(timelineDot(ui, t.foreground, { first, last, gap }))),
         ),
     )
     .child(text)
     .child(ui.small(when(step.at)));
+}
+
+// The summary line: a new one fades in over the old one, which fades out.
+function summaryMotion(view, text) {
+  const agent = view.agent?.address,
+    was = view.summary;
+  view.posed ??= new Set();
+  if (was?.agent !== agent) view.summary = { agent, text, n: 0, old: null };
+  else if (was.text !== text) {
+    view.summary = { agent, text, n: was.n + 1, old: was.text };
+    view.posed.add("summary");
+    view.posing = true;
+  }
+  return { ...view.summary, start: view.posed.has("summary") };
+}
+
+function summaryRow(view, ui, text) {
+  const { n, old, start } = summaryMotion(view, text);
+  const layer = (id, child, shown) =>
+    div()
+      .id(id)
+      .opacity(shown ? 1 : 0)
+      .transition("opacity", MOVE)
+      .child(child);
+  return ui.row("chat-summary").child(
+    div()
+      .flex_1()
+      .min_w(0)
+      .relative()
+      .child(layer(`summary-${n}`, ui.fill(text), !start))
+      .when(Boolean(old), (el) =>
+        el.child(
+          layer(`summary-old-${n}`, ui.fill(old), start).absolute().top(0).left(0).size_full(),
+        ),
+      ),
+  );
 }
 
 // What the agent did, then the prompts that steered the chat, the latest one lit.
@@ -630,6 +680,7 @@ function conversation(view, ui) {
       wipe,
       motion: move,
       dim: view.dimming === move.key && !last ? { start: moving } : null,
+      pulse: last && view.agent?.status === "working",
     });
     const shown = move.kind !== "enter" || !move.start;
     return placed(
@@ -674,9 +725,7 @@ function conversation(view, ui) {
   return section(ui, "chat", {
     icon: ui.logo("chat", t.dim),
     name: "Conversation",
-    cards: [
-      [ui.row("chat-summary").child(ui.fill(recap.summary)), steps.length ? BREAK : null, timeline],
-    ],
+    cards: [[summaryRow(view, ui, recap.summary), steps.length ? BREAK : null, timeline]],
   });
 }
 

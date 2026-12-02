@@ -1,6 +1,7 @@
 // The Linear tickets a thread is about, for its brief.
 
-import { fetchIssues, linksOf } from "./lib/shared.js";
+import { shared } from "herdr";
+import { linksOf } from "./lib/shared.js";
 
 // The tickets a thread is about, at most three: its agents' (lib/links.js), the top one first.
 const threadTickets = (members) =>
@@ -26,18 +27,11 @@ export function ticketLine(issue) {
   };
 }
 
-// The thread's tickets from Linear, as they are now. [] without a key, a network or a ticket.
-export async function ticketsOf(members) {
-  const ids = threadTickets(members);
-  if (!ids.length) return [];
-  // One request per ticket: Linear answers nothing at all when one id in a request is unknown,
-  // and a word like "TECH-1" in a PR title is no ticket.
-  const issues = await Promise.all(
-    ids.map((id) =>
-      fetchIssues([id])
-        .then((found) => found?.[0] ?? null)
-        .catch(() => null),
-    ),
-  );
-  return issues.filter(Boolean).map(ticketLine);
+// The thread's tickets as Linear has them (task.issues, issues.js). [] without a key or a ticket.
+export function ticketsOf(members) {
+  const byId = shared("task.issues")?.byId ?? {};
+  return threadTickets(members)
+    .map((id) => byId[id]?.data)
+    .filter(Boolean)
+    .map(ticketLine);
 }
