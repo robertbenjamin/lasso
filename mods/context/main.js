@@ -75,6 +75,8 @@ export default class Context extends View {
   link(cx, slot, url) {
     const agent = this.agent;
     if (!agent) return;
+    // What you unlink here is not linked again by a button press from the same clipboard.
+    if (!url) this.unlinked = { address: agent.address, slot, url: linksOf(agent)[slot]?.url };
     const pending = { address: agent.address, slot, url, before: agent.labels?.[`link.${slot}`] };
     this.pending = pending;
     this.ver++;
@@ -124,14 +126,23 @@ export default class Context extends View {
     return input;
   }
 
-  // Opens the slot's field, with the link you copied in it when it is one for this slot.
+  // A slot's button: the link you copied, when it is one for this slot, is linked at once.
+  // Else (or it is the one you just unlinked here) the field opens to paste one.
   openField(cx, slot) {
-    const input = this.fields[slot],
-      copied = cx.read_from_clipboard?.()?.trim() ?? "";
+    const copied = cx.read_from_clipboard?.()?.trim() ?? "",
+      gone = this.unlinked,
+      justUnlinked =
+        gone?.address === this.agent?.address &&
+        gone.slot === slot &&
+        parse(gone.url ?? "")?.key === parse(copied)?.key;
+    if (slotOf(copied) === slot && !justUnlinked) {
+      this.link(cx, slot, copied);
+      return;
+    }
+    const input = this.fields[slot];
     this.adding = slot;
     this.linkError = null;
-    input.set_value(slotOf(copied) === slot ? copied : "");
-    input.set_selected_range({ start: 0, end: input.value().length });
+    input.set_value("");
     input.focus();
     cx.notify();
   }
