@@ -48,7 +48,8 @@ export default class Context extends View {
       this.fixture = demoView(demo);
       return;
     }
-    this.issues = {}; // ABC-123 -> { data, at }
+    // Kept across restarts, so a ticket shows at once. ABC-123 -> { data, at }
+    this.issues = load("issues", {});
     this.prs = {}; // url -> { data, at, sig }
     // Adding a link: the slot whose field is open, and the field of each slot.
     this.adding = null;
@@ -89,9 +90,33 @@ export default class Context extends View {
 
   // Link what you copied in `slot`, or unlink it (`url` null): the label changes at once, and
   // the panel with it.
+  // `pending` shows it until the agent's label says the same, and its ticket or PR is read at once.
   link(cx, slot, url) {
     const agent = this.agent;
-    if (agent) cx.spawn(async () => setLink(agent.address, slot, url));
+    if (!agent) return;
+    const pending = { address: agent.address, slot, url, before: agent.labels?.[`link.${slot}`] };
+    this.pending = pending;
+    this.ver++;
+    cx.notify();
+    cx.spawn(async (cx) => {
+      if (await setLink(agent.address, slot, url)) pending.done = true;
+      else if (this.pending === pending) this.pending = null;
+      this.ver++;
+      cx.notify();
+      this.refresh(cx, true);
+    });
+  }
+
+  // The agent as the panel shows it: with the link you just set, until its label has it.
+  withPending(agent) {
+    const pending = this.pending;
+    if (pending?.address !== agent.address) return agent;
+    const label = `link.${pending.slot}`;
+    if (pending.done && agent.labels?.[label] !== pending.before) {
+      this.pending = null;
+      return agent;
+    }
+    return { ...agent, labels: { ...agent.labels, [label]: pending.url ?? "none" } };
   }
 
   // Enter links what the field holds, in whichever slot it goes in. Left empty, it closes.
@@ -138,9 +163,13 @@ export default class Context extends View {
     cx.notify();
   }
 
+  // Every agent's ticket, so another agent's shows at once when you go to it.
   async linear(agent) {
     const { ticket, more } = this.model(agent);
-    const issueKeys = [ticket, ...more]
+    const everyone = terminals()
+      .filter((t) => t.program?.agent)
+      .map((t) => linksOf(t).ticket?.link);
+    const issueKeys = [ticket, ...more, ...everyone]
       .filter((link) => link?.kind === "issue")
       .map((link) => link.key);
     const ids = [...new Set(issueKeys)].filter(
@@ -148,10 +177,15 @@ export default class Context extends View {
     );
     if (!ids.length) return;
     const got = await fetchIssues(ids);
-    if (got)
-      ids.forEach((id, i) => {
-        this.issues[id] = { data: got[i], at: Date.now() };
-      });
+    if (!got) return;
+    // A failed read (undefined) keeps what was read before.
+    ids.forEach((id, i) => {
+      if (got[i] !== undefined) this.issues[id] = { data: got[i], at: Date.now() };
+    });
+    const week = Date.now() - 7 * 86400000;
+    for (const [id, issue] of Object.entries(this.issues))
+      if (issue.at < week) delete this.issues[id];
+    localStorage.setItem("issues", JSON.stringify(this.issues));
   }
 
   async github(agent) {
@@ -190,7 +224,7 @@ export default class Context extends View {
     // A bare ID that Linear doesn't know ("UTF-8", "SHA-256") is no ticket.
     const unknown = (link) =>
       link.kind === "issue" && !link.url && this.issues[link.key] && !this.issues[link.key].data;
-    const links = linksOf(agent);
+    const links = linksOf(this.withPending(agent));
     const [ticket, pr, slack] = ["ticket", "pr", "slack"].map((slot) => {
       const found = links[slot];
       return found && !unknown(found.link) ? { ...found.link, linked: found.linked } : null;
@@ -237,7 +271,7 @@ export default class Context extends View {
     const recap = ofAgent("task.recaps"),
       latest = ofAgent("task.latest");
     const linkKey = JSON.stringify([
-      this.agent?.labels,
+      this.agent && this.withPending(this.agent).labels,
       (shared("task.links") ?? {})[this.agent?.address],
     ]);
     const vmKey = `${this.ver}|${shared("task.prs")?.at}|${this.agent?.address}|${recap?.at}|${latest?.at}|${linkKey}`;

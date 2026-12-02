@@ -160,7 +160,7 @@ function addButtons(view, ui, slots) {
             view.openField(cx, slot);
           })
           // Not ui.logo: an svg's own color would stop the hover from lighting it.
-          .child(svg("mods/context/plus.svg").size(12))
+          .child(svg(`mods/context/${SLOTS[slot].logo}.svg`).size(14))
           .child(SLOTS[slot].label),
       ),
     );

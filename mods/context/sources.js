@@ -48,15 +48,15 @@ export async function scrollToPrompt(address, step) {
   await run("lasso-jump", [address, step.prompt, (step.place ?? 1) < 0.5 ? "top" : "end"]);
 }
 
-// Links `url` in the agent's `slot` (bin/herdr-link), or unlinks it when `url` is null. A
-// failure says why in a note.
+// Links `url` in the agent's `slot` (bin/herdr-link), or unlinks it when `url` is null. True
+// when it worked; a failure says why in a note.
 export async function setLink(address, slot, url) {
   const args = url ? [url] : ["--unlink", slot];
   const done = await exec(bin("herdr-link"), ["--agent", address, ...args]).catch(() => null);
-  if (done?.code !== 0)
-    notify({
-      title: url ? "The link was not saved" : "The link was not removed",
-      body: done?.stderr?.trim() || "herdr-link failed",
-      level: "error",
-    });
+  if (done?.code === 0) return true;
+  notify({
+    title: url ? "The link was not saved" : "The link was not removed",
+    body: done?.stderr?.trim() || "herdr-link failed",
+    level: "error",
+  });
 }
