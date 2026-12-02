@@ -25,6 +25,7 @@ import {
   TEXT,
   SMALL,
   tourVeil,
+  fadeText,
   sectionAction,
   cardKit,
   card,
@@ -221,80 +222,47 @@ const unlink = (view, t, slot) =>
     })
     .child(svg("mods/context/close.svg").size(12));
 
+// The ticket in three rows, whatever it links to: its ID and state (and "Blocked" while an open
+// ticket blocks it), its title on one line, and its parent, else its project. Linear has the rest.
 function linear(view, ui, ticketLink) {
   if (!ticketLink) return null;
   const { t } = ui,
     d = view.issues[ticketLink.key]?.data;
-  const rows = [];
-  rows.push(
-    ui
-      .row("issue")
-      .child(ui.mark(d?.state?.color))
-      .child(ui.fill(ticketLink.key, t.muted))
-      .when(Boolean(d), (el) => el.child(ui.small(d.state?.name))),
-  );
-  if (d) rows.push(ui.text(d.title).font_medium());
-  rows.push(BREAK);
-  const { blocks, subs } = linearLinks(d);
-  if (d?.project)
-    rows.push(
-      property(ui, "project", { label: "Project", key: d.project.name, url: d.project.url }),
+  const blockers = linearLinks(d).blocks.filter((block) => block.blocked && !block.done);
+  const head = ui
+    .row("issue")
+    .child(ui.mark(d?.state?.color))
+    .child(div().flex_none().text_color(t.muted).child(ticketLink.key))
+    .child(ui.fill(d?.state?.name ?? "", t.dim))
+    .when(blockers.length > 0, (el) =>
+      el.child(
+        div()
+          .id("issue-blocked")
+          .flex_none()
+          .text_size(SMALL)
+          .text_color(t[TONE.act])
+          .tooltip(
+            `Blocked by ${blockers.map((block) => `${block.key} (${block.state?.name ?? "open"})`).join(", ")}`,
+          )
+          .child("Blocked"),
+      ),
     );
-  if (d?.parent)
-    rows.push(
-      property(ui, "parent", {
+  const title = d && ui.row("issue-title").child(fadeText(d.title, t.surface, "issue-title", view));
+  const related = d?.parent
+    ? property(ui, "parent", {
         label: "Parent",
         color: d.parent.state?.color,
         key: d.parent.identifier,
         title: d.parent.title,
-        state: d.parent.state?.name,
         url: d.parent.url,
-      }),
-    );
-  for (const block of blocks)
-    rows.push(
-      property(ui, `rel-${block.key}`, {
-        label: block.blocked ? "Blocked by" : "Blocks",
-        strong: block.blocked && !block.done,
-        color: block.state?.color,
-        key: block.key,
-        title: block.title,
-        state: block.state?.name,
-        url: block.url,
-      }),
-    );
-  if (subs)
-    rows.push(
-      property(ui, "subs", {
-        label: "Sub-issues",
-        color: subs.done === subs.total ? t.ansi2 : t.dim,
-        value: h_flex()
-          .flex_auto()
-          .gap(GAP)
-          .items_center()
-          .child(ui.small(`${subs.done} of ${subs.total} done`, t.muted))
-          .child(
-            div()
-              .w(48)
-              .h(4)
-              .flex_none()
-              .rounded(2)
-              .bg(t.raised)
-              .child(
-                div()
-                  .h_full()
-                  .rounded(2)
-                  .bg(t.ansi2)
-                  .w(Math.round((48 * subs.done) / subs.total)),
-              ),
-          ),
-      }),
-    );
+      })
+    : d?.project &&
+      property(ui, "project", { label: "Project", key: d.project.name, url: d.project.url });
   return section(ui, "linear", {
     icon: ui.logo("linear-logo"),
     name: "Linear",
     action: unlink(view, t, "ticket"),
-    cards: [rows],
+    cards: [[head, title, related && BREAK, related]],
     opens: [issueUrl(view, ticketLink)],
   });
 }
