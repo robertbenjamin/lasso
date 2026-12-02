@@ -54,8 +54,7 @@ labels_of() {
       -d "{\"query\":\"{ issue(id: \\\"$1\\\") { labels { nodes { name } } } }\"}" \
       | jq -r '.data.issue.labels.nodes[].name'
   else
-    (cd $WORK && claude -p "Call mcp__claude_ai_Linear__get_issue with id $1 and fields [\"labels\"]. Print the label names, one per line, and nothing else." \
-      --model haiku --allowedTools=mcp__claude_ai_Linear__get_issue 2>/dev/null)
+    lasso-ask --tools mcp__claude_ai_Linear__get_issue "Call mcp__claude_ai_Linear__get_issue with the issue id you are given and fields [\"labels\"]. Print the label names, one per line, and nothing else." $1 2>/dev/null
   fi
 }
 llm_repo() {
@@ -64,11 +63,10 @@ llm_repo() {
   # lasso itself is outside workRoot (repo_dir knows the name).
   [[ -e ${LASSO_BIN:h}/.git && " $repos " != *" lasso "* ]] && { repos+="lasso "; own="
 lasso is the config of Herdr, the terminal app this runs in: its mods, layouts, keys and herdr-* scripts."; }
-  local got=$(cd $WORK && claude -p "Pick the ONE repo that this work starts in. Repos: $repos.$own
+  local got=$(lasso-ask --tools mcp__claude_ai_Linear__get_issue,mcp__claude_ai_Slack__slack_read_thread "Pick the ONE repo that this work starts in. Repos: $repos.$own
 Linear service labels map to repos (label repo pairs): $map.
 If the input has a Linear ticket, call mcp__claude_ai_Linear__get_issue (fields labels, title, description). If it has a Slack link, you may read the thread with mcp__claude_ai_Slack__slack_read_thread.
-Reply with only the repo name, or home if it is not clear, spans several repos, or is not about code.
-<input>$1</input>" --model haiku --allowedTools=mcp__claude_ai_Linear__get_issue,mcp__claude_ai_Slack__slack_read_thread 2>/dev/null | tail -1 | tr -d '[:space:]`')
+Reply with only the repo name, or home if it is not clear, spans several repos, or is not about code." "<input>$1</input>" 2>/dev/null | tail -1 | tr -d '[:space:]`')
   [[ " $repos " == *" $got "* ]] && print -r -- $got || print home
 }
 if [[ $repo == auto ]]; then

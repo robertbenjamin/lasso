@@ -11,6 +11,4 @@ Reply with exactly one line and nothing else: a short title of 2 to 4 words, the
 Example: Verification email resend | Resend lost candidate verification emails
 PROMPT
 )
-# With stdin open, claude waits 3 s for piped input.
-exec claude -p --model haiku --no-session-persistence --setting-sources "" --strict-mcp-config \
-  --tools "" --disable-slash-commands --effort high --system-prompt $prompt $1 </dev/null
+exec lasso-ask --effort high $prompt $1

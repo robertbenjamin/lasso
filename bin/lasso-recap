@@ -14,6 +14,4 @@ PR titles wrap, live config updated
 3 | Pitch polish ideas
 PROMPT
 )
-# With stdin open, claude waits 3 s for piped input.
-exec claude -p --model sonnet --effort medium --no-session-persistence --setting-sources "" --strict-mcp-config \
-  --tools "" --disable-slash-commands --system-prompt $prompt $1 </dev/null
+exec lasso-ask --model sonnet --effort medium $prompt $1

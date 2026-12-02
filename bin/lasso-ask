@@ -1,0 +1,39 @@
+#!/bin/zsh
+# lasso-ask [--model M] [--effort E] [--tools <tool,...>] <system prompt> <input>: one background
+# Claude call, the way every lasso call runs: no window, no saved session, no slash commands, no
+# hooks. Prints Claude's answer. Default model: haiku.
+#   bare (no --tools): no tools, no MCP and none of your settings. About 3 s.
+#   --tools: only these read tools of Claude's connectors (mcp__claude_ai_Slack__...), loaded on
+#     demand. The connectors come with your user settings; the connectors' write tools are
+#     denied even when you allow them, since what they read is untrusted.
+emulate -L zsh
+source ${0:A:h}/lib.zsh
+model=haiku effort= tools=
+while (( $# )); do
+  case $1 in
+    --model|--effort|--tools) (( $# >= 2 )) || usage_error "$1 takes a value"
+      typeset ${1#--}=$2; shift 2 ;;
+    -*) usage_error "no option $1" ;;
+    *) break ;;
+  esac
+done
+(( $# == 2 )) || usage_error "give a system prompt and an input"
+prompt=$1 input=$2
+args=(-p --model $model --no-session-persistence --disable-slash-commands)
+[[ -n $effort ]] && args+=(--effort $effort)
+if [[ -z $tools ]]; then
+  args+=(--setting-sources "" --strict-mcp-config --tools "")
+else
+  slack=mcp__claude_ai_Slack__slack_ linear=mcp__claude_ai_Linear__
+  writes=(${slack}{send_message,send_message_draft,schedule_message,create_canvas,update_canvas,add_reaction}
+    ${linear}{save,delete,create}_{issue,comment,document,project,attachment,milestone,status_update}
+    ${linear}{share_issue,unshare_issue,merge_diff,submit_diff_review,update_diff,resolve_diff_thread})
+  # Deferred tools: without it, every connector's tool list loads into the call (about 40 times
+  # the tokens).
+  export ENABLE_TOOL_SEARCH=true
+  args+=(--setting-sources user --settings '{"disableAllHooks":true}' --permission-mode default
+    --tools ToolSearch --allowedTools "$tools,ToolSearch" --disallowedTools ${(j:,:)writes})
+  prompt="The tools are deferred: first call ToolSearch with the query \"select:$tools\". $prompt"
+fi
+# With stdin open, claude waits 3 s for piped input. LASSO_ASK_CLAUDE: a stand-in, for tests.
+exec ${LASSO_ASK_CLAUDE:-claude} "${args[@]}" --system-prompt $prompt $input </dev/null

@@ -24,8 +24,6 @@ choices: 0 to 3 replies the developer would most likely give, most likely first.
 Offer only replies to what an agent really asked or offered. Never target a blocked agent. Never offer to merge, deploy, delete or force anything.
 PROMPT
 )
-# With stdin open, claude waits 3 s for piped input.
 # Medium effort: on real threads low and default each left out half of what a thread waited
 # for; medium did not, at the same cost.
-exec claude -p --model haiku --effort medium --no-session-persistence --setting-sources "" --strict-mcp-config \
-  --tools "" --disable-slash-commands --system-prompt $prompt $1 </dev/null
+exec lasso-ask --effort medium $prompt $1
