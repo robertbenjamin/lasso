@@ -283,7 +283,6 @@ export function demoView(name) {
     closeField: () => null,
     busy: false,
     open: true,
-    othersOpen: new Set(),
     issues: {},
     prs: {},
     ...fixture,

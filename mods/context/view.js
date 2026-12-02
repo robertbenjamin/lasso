@@ -31,7 +31,6 @@ import {
   card,
   section,
   BREAK,
-  AIR,
   SLOT,
   CONTROL,
   PAD,
@@ -54,7 +53,6 @@ const day = (ms) => {
   const d = new Date(ms);
   return `${d.getDate()} ${MONTHS[d.getMonth()]}`;
 };
-const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
 
 // The shared kit, with this mod's logos.
 const kit = (t) => ({
@@ -64,9 +62,11 @@ const kit = (t) => ({
 
 // "Blocked by  ●  ABC-4398  Drop the FK": the label column fits the longest label and no
 // more, so values line up close to it. An open blocker's label is lit.
-function property(ui, id, { label, strong, color, key, title, url, value }) {
+// `color` null: no dot, the value starts where a dot would be.
+function property(ui, id, { label, strong, color, key, title, url, value, tooltip }) {
   return ui
     .row(id, url)
+    .when(Boolean(tooltip), (el) => el.tooltip(tooltip))
     .child(
       div()
         .w(LABEL)
@@ -75,7 +75,7 @@ function property(ui, id, { label, strong, color, key, title, url, value }) {
         .text_color(strong ? ui.t[TONE.act] : ui.t.dim)
         .child(label),
     )
-    .child(ui.slot(ui.dot(color, 6)))
+    .when(color !== null, (el) => el.child(ui.slot(ui.dot(color, 6))))
     .child(value ?? ui.idTitle(key, title));
 }
 
@@ -267,18 +267,9 @@ function linear(view, ui, ticketLink) {
   });
 }
 
-function checkRow(ui, link, check) {
-  // The theme's ansi2 is olive and close to dim in dark mode: use the PR chips' green.
-  const color = check.state === "passed" ? pastelFill(ui.t, "ansi2").fg : ui.t[CHECK[check.state]];
-  return ui
-    .row(`check-${link.key}-${check.name}-${check.state}`, check.url)
-    .child(ui.slot(ui.dot(color, 6)))
-    .child(ui.fill(check.count > 1 ? `${check.name} ×${check.count}` : check.name, ui.t.muted))
-    .when(check.required, (el) => el.child(ui.small("required")))
-    .when(check.state !== "passed", (el) => el.child(ui.small(check.state, color)));
-}
-
-// One PR's card: the PR and what needs you, its labels, its checks (the quiet ones fold).
+// The PR in rows that never grow with what it has: its number and state, its title on one line,
+// then one row each for its review (or, merged, its deploy), its checks, its labels and the PR
+// it is stacked on, when it has them. The next step above links to the exact comment or check.
 function prRows(view, ui, link) {
   const { t } = ui,
     prData = view.prs[link.url]?.data,
@@ -288,25 +279,99 @@ function prRows(view, ui, link) {
     ui
       .row(`pr-${link.key}`)
       .child(ui.mark(look?.fill?.fg ?? t.dim))
-      .child(
-        pr?.title ? ui.fill(`#${link.number}`, t.muted) : ui.idTitle(`#${link.number}`, link.repo),
-      )
-      // Only the state word ("changes", not "changes, CI failed"): the lines below say the rest.
-      .when(Boolean(look), (el) =>
-        el.child(ui.small(look.label.split(",")[0], look.fill?.fg ?? t.dim)),
-      ),
-    // The title wraps under the number, like the Linear card's.
-    pr?.title && ui.text(pr.title).font_medium(),
+      .child(div().flex_none().text_color(t.muted).child(`#${link.number}`))
+      .child(ui.fill(look ? look.label.split(",")[0] : link.repo, t.dim)),
+    pr?.title &&
+      ui
+        .row(`pr-title-${link.key}`)
+        .child(fadeText(pr.title, t.surface, `pr-title-${link.key}`, view)),
+    BREAK,
   ];
-  // The top group is one link to the PR, so its lines don't link on their own: the next-step
-  // bar above links to the exact comment or check.
-  [...readiness(prData).filter((line) => line.text !== "Approved"), ...afterMerge(prData)].forEach(
-    (line, i) => out.push(status(ui, `ready-${link.key}-${i}`, { ...line, url: null })),
-  );
+  const merged = prData?.state === "MERGED",
+    lines = merged ? afterMerge(prData) : readiness(prData);
+  if (lines.length) {
+    const text = lines.map((line) => line.text).join(" · ");
+    out.push(
+      property(ui, `review-${link.key}`, {
+        label: merged ? "Deploy" : "Review",
+        color: t[TONE[lines[0].tone]],
+        strong: lines.some((line) => line.tone === "act"),
+        value: fadeText(text, t.surface, `review-${link.key}`, view),
+        url: lines.find((line) => line.url)?.url,
+      }),
+    );
+  }
+  const checks = checkList(prData);
+  if (checks.length) {
+    const count = (state) =>
+      checks.filter((check) => check.state === state).reduce((n, check) => n + check.count, 0);
+    const failed = count("failed"),
+      running = count("running"),
+      passed = count("passed") + count("skipped");
+    const names = (state) =>
+      checks.filter((check) => check.state === state).map((check) => check.name);
+    const parts = [
+      failed && `${failed} failing`,
+      running && `${running} running`,
+      passed && `${passed} passed`,
+    ].filter(Boolean);
+    out.push(
+      property(ui, `checks-${link.key}`, {
+        label: "Checks",
+        // The theme's ansi2 is olive and close to dim in dark mode: use the PR chips' green.
+        color: failed ? t[CHECK.failed] : running ? t.dim : pastelFill(t, "ansi2").fg,
+        strong: failed > 0,
+        value: ui.fill(parts.join(" · ") || "none", failed ? t.foreground : t.muted),
+        tooltip:
+          [
+            names("failed").length && `Failing: ${names("failed").join(", ")}`,
+            names("running").length && `Running: ${names("running").join(", ")}`,
+          ]
+            .filter(Boolean)
+            .join("\n") || null,
+        url: checks.find((check) => check.state === "failed")?.url,
+      }),
+    );
+  }
+  const labels = prData?.labels?.nodes ?? [];
+  if (labels.length) {
+    const shown = labels.slice(0, 3);
+    out.push(
+      property(ui, `labels-${link.key}`, {
+        label: "Labels",
+        color: null,
+        tooltip: labels.length > shown.length ? labels.map((label) => label.name).join(", ") : null,
+        value: h_flex()
+          .flex_1()
+          .min_w(0)
+          .gap(4)
+          .overflow_hidden()
+          .children(
+            shown.map((label) =>
+              h_flex()
+                .h(LINE)
+                .px(6)
+                .gap(5)
+                .flex_none()
+                .items_center()
+                .rounded(RADIUS_SM)
+                .border_1()
+                .border_color(t.border)
+                .text_size(SMALL)
+                .text_color(t.muted)
+                .child(ui.dot(`#${label.color}`, 6))
+                .child(label.name),
+            ),
+          )
+          .when(labels.length > shown.length, (el) =>
+            el.child(ui.small(`+${labels.length - shown.length}`)),
+          ),
+      }),
+    );
+  }
   const stack = stackLine(prData, [...view.vm.mine.values()], link.repo);
   if (stack)
     out.push(
-      BREAK,
       property(ui, `stack-${link.key}`, {
         label: "Stacked on",
         strong: Boolean(stack.mergedBase),
@@ -316,60 +381,6 @@ function prRows(view, ui, link) {
         url: stack.base?.url,
       }),
     );
-  out.push(BREAK);
-  const labels = prData?.labels?.nodes ?? [];
-  if (labels.length)
-    out.push(
-      h_flex()
-        .flex_wrap()
-        .gap(4)
-        .py(AIR)
-        .children(
-          labels.map((label) =>
-            h_flex()
-              .h(LINE)
-              .px(6)
-              .gap(5)
-              .items_center()
-              .rounded(RADIUS_SM)
-              .border_1()
-              .border_color(t.border)
-              .text_size(SMALL)
-              .text_color(t.muted)
-              .child(ui.dot(`#${label.color}`, 6))
-              .child(label.name),
-          ),
-        ),
-      BREAK,
-    );
-  const checks = checkList(prData);
-  // A skipped check counts as passed on GitHub, so only a running or cancelled required one waits.
-  const needs = (check) =>
-    check.state === "failed" ||
-    (check.required && (check.state === "running" || check.state === "cancelled"));
-  out.push(...checks.filter(needs).map((check) => checkRow(ui, link, check)));
-  const others = checks.filter((check) => !needs(check));
-  if (!others.length) return out;
-  const open = view.othersOpen.has(link.url),
-    count = (list) => list.reduce((n, check) => n + check.count, 0);
-  const running = count(others.filter((check) => check.state === "running"));
-  out.push(
-    ui
-      .row(`others-${link.key}`, null, (_e, cx) => {
-        cx.stop_propagation();
-        if (open) view.othersOpen.delete(link.url);
-        else view.othersOpen.add(link.url);
-        cx.notify();
-      })
-      .child(ui.chevron(open))
-      .child(
-        ui.fill(
-          `${plural(count(others), "other check")}${running ? ` · ${running} running` : ""}`,
-          t.dim,
-        ),
-      ),
-  );
-  if (open) out.push(...others.map((check) => checkRow(ui, link, check)));
   return out;
 }
 

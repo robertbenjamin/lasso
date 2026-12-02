@@ -48,7 +48,6 @@ export default class Context extends View {
       ]),
     );
     this.open = load("open", false);
-    this.othersOpen = new Set();
     this.agent = null;
     this.ver = 0;
     cx.timer.every(15000, (cx) => this.refresh(cx));
