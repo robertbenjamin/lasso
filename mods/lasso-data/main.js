@@ -37,6 +37,7 @@ import { runJobs } from "./jobs.js";
 
 const MINUTE = 60000;
 const LATEST_EVERY = 5000; // a transcript read only filters lines: a few ms
+const FIRST_PROMPT_TRIES = 10;
 const SCREENS_EVERY = 10000; // one `hc read` per blocked agent
 
 // No gh or claude calls while the window is hidden; the next tick catches up.
@@ -144,13 +145,20 @@ export default class LassoData extends View {
       }
     });
 
+    // A new agent's transcript gets its first prompt a moment after the agent starts working:
+    // until then this looks every second, FIRST_PROMPT_TRIES times (an agent may have no transcript).
     cx.spawn(async (cx) => {
+      let waiting = "",
+        tries = 0;
       for (;;) {
+        let unread = "";
         if (shown()) {
           await refreshSessionPrs().catch(() => null);
-          await refreshLinks().catch(() => null);
+          unread = await refreshLinks().catch(() => "");
         }
-        await nap(cx, "sessionPrs", MINUTE);
+        tries = unread && unread === waiting ? tries + 1 : 0;
+        waiting = unread;
+        await nap(cx, "sessionPrs", unread && tries < FIRST_PROMPT_TRIES ? 1000 : MINUTE);
       }
     });
 

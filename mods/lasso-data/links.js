@@ -56,4 +56,9 @@ export async function refreshLinks() {
     };
   }
   if (JSON.stringify(next) !== JSON.stringify(old)) setShared("task.links", next);
+  // The working agents whose first prompt is not in a transcript yet: read again soon.
+  return terminals()
+    .filter((t) => t.status === "working" && next[t.address] && !next[t.address].start)
+    .map((t) => t.address)
+    .join(",");
 }

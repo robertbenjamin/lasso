@@ -16,6 +16,7 @@ import {
   worktreeRepo,
   prForBranch,
   KINDS,
+  AUTO,
   linksOf,
 } from "./lib/shared.js";
 
@@ -40,6 +41,16 @@ export function setKind(tab, kind) {
 }
 
 export const kindOf = (tab, info) => info.get(tab) ?? { kind: SIDE, manual: false };
+
+// A local agent whose first prompt lasso has not read yet (task.links): its work is not known.
+// Another machine's agent has no transcript here, so it never counts.
+export const unread = (agent, detected) =>
+  !agent.address.includes("/") &&
+  !(detected[agent.address]?.created === agent.created_ms && detected[agent.address].start);
+
+// The guessed kind. Auto: no sign of a review or a PR, and no prompt read to tell it is neither.
+export const autoKind = ({ reviewing, shipping, waiting }) =>
+  reviewing ? REVIEW : shipping ? SHIP : waiting ? AUTO : SIDE;
 
 // An agent's PR (lib/links.js), from your PR list so it has its status.
 const prOf = (agent, prs) => {
@@ -73,6 +84,7 @@ export function context(allPanes = panes()) {
   const prOfPane = (pane) => prForBranch(prs, pane?.branch, worktreeRepo(pane?.cwd));
   const manual = shared("sidebar.kind") ?? {};
   const titles = shared("task.titles") ?? {};
+  const detected = shared("task.links") ?? {};
   const info = new Map();
   for (const tab of spaces().flatMap((s) => s.tabs)) {
     const branchPane = tabBranchPane.get(tab.id);
@@ -100,7 +112,11 @@ export function context(allPanes = panes()) {
       links.some((own) => reviewUrls.has(own.pr?.url.toLowerCase())) ||
       REVIEWING.test(title?.text ?? "") ||
       (tab.named && REVIEWING.test(tab.name));
-    const auto = reviewing ? REVIEW : pr || kidPrs.length || hasTicket ? SHIP : SIDE;
+    const auto = autoKind({
+      reviewing,
+      shipping: Boolean(pr || kidPrs.length || hasTicket),
+      waiting: leads.length > 0 && leads.every((agent) => unread(agent, detected)),
+    });
     const set = KINDS.find((k) => k.id === manual[tab.id]);
 
     info.set(tab.id, {
