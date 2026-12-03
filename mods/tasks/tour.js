@@ -28,10 +28,17 @@ export function listRows(view, collapsed, list, groups, withKids, header) {
     scroll: view.listScroll,
   });
   const from = handoffs(view, list, new Set(starting.map((part) => part.key)));
+  // An agent's row or sub-row that went (its group folded), drawn again to fade out.
+  const rebuild = (key) => {
+    const [, address, j = 0] = /^(.*?)(?:\/(\d+))?$/.exec(key);
+    const i = list.findIndex((a) => a.address === address);
+    return i < 0 ? null : (withKids(list[i], i)[j] ?? null);
+  };
   return slide(
     view,
     collapsed,
     parts.map((part, i) => ({ key: part.key, el: measured[i] })),
     from,
+    rebuild,
   );
 }

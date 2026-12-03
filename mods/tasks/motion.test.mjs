@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { listMotion } from "./motion.js";
+import { listMotion, leavers } from "./motion.js";
 import { inJob } from "../../lib/jobs.js";
 
 const ROW = () => 32;
@@ -50,4 +50,19 @@ test("an opened group's rows come out from under its header, fading in", () => {
 test("the first draw moves nothing", () => {
   const { moves, enters } = listMotion(new Map(), ["a", "b"], ROW);
   assert.equal(moves.size + enters.size, 0);
+});
+
+test("a folded group's rows fade out under its header; a taken-over Starting row doesn't", () => {
+  const was = listMotion(new Map(), ["job:1", "group:review", "r1", "r2", "group:ship"], ROW).at;
+  const at = listMotion(was, ["group:review", "group:ship", "t9"], ROW).at;
+  assert.deepEqual(leavers(was, at, new Map([["t9", "job:1"]])), [
+    { key: "r1", anchor: "group:review", by: 32 },
+    { key: "r2", anchor: "group:review", by: 64 },
+  ]);
+  // Gone from the top: drawn above the row below it.
+  assert.deepEqual(leavers(was, at), [
+    { key: "job:1", anchor: "group:review", by: -32 },
+    { key: "r1", anchor: "group:review", by: 32 },
+    { key: "r2", anchor: "group:review", by: 64 },
+  ]);
 });
