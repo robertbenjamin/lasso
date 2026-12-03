@@ -1,6 +1,6 @@
 ---
 name: lasso-release
-description: Cut a lasso release. Rewrites release-please's open release PR into short readable notes (a few headed sections, most important first, then a short list of smaller things, with an emoji per area), then merges it so the tag, CHANGELOG.md and GitHub Release go out. Use when the user says "release lasso", "cut a release", "/lasso-release" or asks for lasso's release notes.
+description: Cut a lasso release. Rewrites release-please's open release PR into short readable notes (a few headed sections, most important first, then a short list of smaller things, with an emoji per area, and every commit folded away), shows the user that draft, and on a yes merges it so the tag, CHANGELOG.md and GitHub Release go out. Use when the user says "release lasso", "cut a release", "/lasso-release", asks for lasso's release notes, or asks to rewrite the release PR's notes without releasing.
 ---
 
 # Cut a lasso release
@@ -12,17 +12,33 @@ rewrites them into something a person reads, then merges.
 
 ## Steps
 
-1. Find the release PR: `gh pr list -R robertbenjamin/lasso --label "autorelease: pending" --json number,title,headRefName,body`.
+1. Find the release PR: `gh pr list -R robertbenjamin/lasso --label "autorelease: pending" --json number,title,headRefName,url`.
    None open: say there is nothing to release yet and stop.
-2. Read what changed: the PR body, and `git log <last tag>..origin/main --format='%h %s'`
-   (last tag: `git describe --tags --abbrev=0 origin/main`; no tag yet: the whole PR body).
-3. Write the notes in the format below. Show them to the user and wait for a yes.
-4. Put them in both places, then merge at once (release-please rewrites the PR on the next push to main):
-   - PR body: `gh pr edit <n> --body-file <notes>`. Keep release-please's first line (`:robot: I have created a release *beep* *boop*`), its `---` lines and its footer; replace only the notes between them.
-   - `CHANGELOG.md` on the PR branch: replace the new version's section with the notes (keep its `## [x.y.z](compare link) (date)` heading). Commit with `fix: release notes for x.y.z` and push to the PR branch.
+2. Read what changed: `git fetch origin --tags`, then
+   `git log <last tag>..origin/main --no-merges --format='%h %s'` (last tag:
+   `git describe --tags --abbrev=0 origin/main`).
+3. Write the notes in the format below, then the whole PR body in a temp file:
+   - release-please's first line (`:robot: I have created a release *beep* *boop*`) and its `---`;
+   - its `## [x.y.z](compare link) (date)` heading, as the PR has it now;
+   - the notes;
+   - every commit, folded:
+     `git log <last tag>..origin/main --no-merges --format='- [%h](https://github.com/robertbenjamin/lasso/commit/%H) %s'`;
+   - its closing `---` and footer line, as the PR has it now.
+4. Put the body on the PR at once, so the user can read it there too. Use the API: a release body is
+   long, and checks on PR descriptions may refuse `gh pr edit` for it:
+   `jq -Rs '{body: .}' <body> | gh api -X PATCH repos/robertbenjamin/lasso/pulls/<n> --input -`.
+5. Show the draft in chat: the notes as they read, the number of commits folded below them,
+   and the PR's link. Ask for a yes, or changes (then back to 3).
+   **Asked only for the notes, not a release:** stop here. Say that the next push to main resets
+   the PR's notes (release-please rewrites it on every push), so they are written again at release.
+6. On a yes, release at once, before another push can reset the notes:
+   - `CHANGELOG.md` on the PR branch: replace the new version's section with the notes (keep
+     its heading). Commit with `fix: release notes for x.y.z` and push to the PR branch.
+   - Read the PR body again. Without the notes (a push came in): new commits since step 2 go
+     back to step 3 and a new yes; none, put the body back as in step 4.
    - `gh pr merge <n> --squash`.
-5. Check the Release: `gh release view v<x.y.z> -R robertbenjamin/lasso`. If its body is still the raw list, `gh release edit v<x.y.z> --notes-file <notes>`.
-6. Link the user to the Release.
+7. Check the Release: `gh release view v<x.y.z> -R robertbenjamin/lasso`. If its body is still the
+   raw list, `gh release edit v<x.y.z> --notes-file <notes>`. Link the user to the Release.
 
 ## Notes format
 
