@@ -9,7 +9,7 @@
 //   inbox.from        tab id  the tab the page opened from (lib/board.js)
 //   inbox.refreshPrs  a time: mods/lasso-data fetches the PRs now (the refresh button)
 
-import { spaces, panes, terminals, shared } from "herdr";
+import { spaces, panes, terminals, agents as agentInfos, shared } from "herdr";
 import {
   leadPanes,
   repoAlias,
@@ -151,6 +151,7 @@ export function inboxRows() {
   const allPanes = panes(),
     allSpaces = spaces();
   const agents = terminals().filter((k) => k.state === "live" && k.program?.agent);
+  const sinceOf = new Map(agentInfos().map((a) => [a.address, a.since ?? 0]));
   const paneOf = new Map(allPanes.filter((p) => p.terminal).map((p) => [p.terminal, p]));
   const placeOf = new Map(
     allSpaces.flatMap((space) => space.tabs.map((tab) => [tab.id, { tab, space }])),
@@ -187,6 +188,7 @@ export function inboxRows() {
     const current = saved?.print === print ? saved : null;
     const brief = current && !current.failed ? current : null;
     const statuses = members.map((member) => member.status);
+    const changed = Math.max(0, ...members.map((member) => sinceOf.get(member.agent.address) ?? 0));
     const found = attention({ statuses, prs: ofThread, brief });
     const mark = `${print}#${found}`;
     // After your answer the thread is the agent's until it has dealt with it; and a thread
@@ -202,7 +204,7 @@ export function inboxRows() {
               .filter((member) => member.status === "blocked")
               .map((member) => screens[member.agent.address]?.at ?? 0),
           ),
-          restedAt: found === "blocked" ? 0 : (tab?.changed_at ?? 0),
+          restedAt: found === "blocked" ? 0 : changed,
           briefed: Boolean(current),
           now,
         });
@@ -225,7 +227,7 @@ export function inboxRows() {
       // The thread's dot. Working comes before done, so a thread under "Working" shows as
       // working even when one of its agents has finished.
       status: ["blocked", "working", "done"].find((s) => statuses.includes(s)) ?? "idle",
-      changed: tab?.changed_at ?? root.created_ms ?? 0,
+      changed: changed || root.created_ms || 0,
       screens,
     };
     // A rule's own reply fits its reason exactly; a brief's replies are for what it found.
