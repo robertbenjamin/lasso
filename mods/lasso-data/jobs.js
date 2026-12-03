@@ -26,9 +26,9 @@ function fail(job, error, stderr = "") {
 export function runJobs(running, cx) {
   const now = Date.now();
   for (const job of jobs()) {
-    // The Spaces list hides a done row once its space shows; this cap clears it either way.
+    // Spaces and Agents hide a done row once its space or agent shows; this cap clears it anyway.
     if (job.dir) {
-      if (now - job.done > 5000) saveJob(job.id, null);
+      if (now - job.done > 15000) saveJob(job.id, null);
     } else if (job.started && !job.error && !running.has(job.id)) {
       fail(job, "Stopped: Herdr restarted while it ran.");
     } else if (!job.started) {

@@ -10,6 +10,10 @@ import {
   sectionHeader,
   sectionFolded,
   SECTION_HEADER,
+  newWorkJobs,
+  dismissJob,
+  jobStatus,
+  jobTip,
 } from "./lib/shared.js";
 export {
   pastelFill,
@@ -73,21 +77,10 @@ export const newWorkButton = (space, t) =>
     })
     .child(svg("mods/workspace-chrome/plus.svg").size(12));
 
-// New work jobs: mods/lasso-data runs them, this draws a row for each until its space shows.
-const jobs = () => shared("newwork.jobs") ?? [];
-const dismiss = (id) =>
-  setShared(
-    "newwork.jobs",
-    jobs().filter((j) => j.id !== id),
-  );
-
+// New work jobs: a row for each until its space shows (lib/jobs.js).
 function jobRow(job, t, collapsed) {
   const failed = Boolean(job.error);
-  const status = failed
-    ? "failed"
-    : job.repo && job.repo !== "auto"
-      ? `${job.repo} · starting…`
-      : "finding repo…";
+  const status = jobStatus(job);
   return h_flex()
     .id(`job-${job.id}`)
     .h(ROW)
@@ -101,8 +94,8 @@ function jobRow(job, t, collapsed) {
     .when(failed, (el) =>
       el
         .cursor_pointer()
-        .tooltip(`${job.error} The "New work failed" space has the details. Click to dismiss.`)
-        .on_click(() => dismiss(job.id)),
+        .tooltip(jobTip(job))
+        .on_click(() => dismissJob(job.id)),
     )
     .child(
       h_flex()
@@ -133,7 +126,7 @@ function jobRow(job, t, collapsed) {
 export function jobRows(t, collapsed, shown, place) {
   const ps = panes();
   const shows = (dir) => spaces().some((s) => shown.has(s.id) && place(s, ps)?.startsWith(dir));
-  return jobs()
+  return newWorkJobs()
     .filter((job) => !job.dir || !shows(job.dir))
     .map((job) => jobRow(job, t, collapsed));
 }
