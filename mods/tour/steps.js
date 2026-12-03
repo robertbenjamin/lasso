@@ -36,8 +36,8 @@ const busy = (text) => ({ tone: "busy", text });
 // open, `starting` it is starting the agent, `typed` / `ready` the step whose prompt is typed
 // and waits for your Enter / the agents have answered):
 //   id, title, body   what the card says; its entry work is ENTER[id] (demo.js)
-//   card              where the card sits (places.js). "above:<n>" / "below:<n>": in the
-//                     parent's pane, a few lines above or below its line n
+//   card              where the card sits (places.js). "below:<n>": in the lead's pane,
+//                     below its line n, the last line the step's text reaches
 //   focus             the sections that stay clear while the others fade ("main" is the
 //                     terminals). Empty: the whole app fades, as under a dialog
 //   spark(world)      what the sparkle points at (places.js), else beside the card's button.
@@ -71,7 +71,7 @@ export const STEPS = [
   },
   {
     id: "title",
-    card: "agents",
+    card: "below:10",
     focus: ["agents", "main"],
     spark: (world) => (world.title ? `row:${world.lead.address}` : null),
     title: "Work is automatically named",
@@ -89,8 +89,7 @@ export const STEPS = [
   },
   {
     id: "children",
-    // Below the parent's answer: the tour types at its line 9, and it answers down to line 20.
-    card: "below:20",
+    card: "below:21",
     focus: ["agents", "main"],
     // The prompt the tour types, then the first child's pane, then both.
     spark: (world) =>
@@ -119,7 +118,7 @@ export const STEPS = [
   // have answered (`world.ready`).
   {
     id: "steer",
-    card: "agents",
+    card: "below:21",
     focus: ["agents", "main"],
     spark: () => "type:0",
     title: "Talk to any child",
@@ -132,7 +131,7 @@ export const STEPS = [
   {
     id: "status",
     quiet: true,
-    card: "above:21",
+    card: "below:31",
     focus: ["agents", "main"],
     title: "Ask the parent for a status",
     body: "No need to check every pane. Ask the parent, and it reads its children for you.",
@@ -144,7 +143,7 @@ export const STEPS = [
   {
     id: "tell",
     quiet: true,
-    card: "above:31",
+    card: "below:40",
     focus: ["agents", "main"],
     // Once it is sent: both children, where the parent's message lands.
     spark: (world) => (world.lead?.status === "working" ? "kids" : null),

@@ -73,20 +73,20 @@ const dialog = (at) => ({
   y: (at.height - NEW_WORK_SIZE.height) / 2,
 });
 
-// The coach card's top left: beside the Agents list, beside the Context panel, beside where
-// the New work dialog opens (Herdr draws a dialog over every window), or the middle.
+// The coach card's top left: below the lead agent's line n, beside the Context panel, beside
+// where the New work dialog opens (Herdr draws a dialog over every window), or the middle.
 function card(place, at) {
-  // shortcut: counts the scripted parent's lines (lasso-tour-agent) at their width in a
-  // wide window. In a narrow one more lines wrap, and the gap to the typing grows.
-  if (place?.startsWith("above:") || place?.startsWith("below:")) {
-    const [side, n] = place.split(":");
-    const line = at.tabs + FIRST_LINE + Number(n) * TERMINAL_LINE;
+  // shortcut: counts the scripted lead's lines (lasso-tour-agent) at their width in a wide
+  // window. In a narrow one more lines wrap, and the card can touch the last ones.
+  if (place?.startsWith("below:")) {
+    const y = at.tabs + FIRST_LINE + (Number(place.split(":")[1]) + 2) * TERMINAL_LINE;
     // Not the card's real height: that is known only after it opens, and would move it.
-    const y = side === "above" ? line - 2 * TERMINAL_LINE - CARD_HEIGHT : line + 2 * TERMINAL_LINE;
-    return { x: at.sidebar + MARGIN, y };
+    if (y + CARD_HEIGHT + MARGIN <= at.height - at.status || !at.panel)
+      return { x: at.sidebar + MARGIN, y };
+    // A short window: over the Context panel, which these steps fade, not over the agent's text.
+    return { x: at.width - at.inset - at.panel + (at.panel - CARD_WIDTH) / 2, y: at.tabs + MARGIN };
   }
   if (place === "panel") return { x: at.width - at.panel - CARD_WIDTH - 3 * MARGIN, y: 6 * MARGIN };
-  if (place === "agents") return { x: at.sidebar + MARGIN, y: at.agents + MARGIN };
   if (place === "dialog")
     return { x: Math.max(MARGIN, dialog(at).x - CARD_WIDTH - MARGIN), y: dialog(at).y };
   return { x: (at.width - CARD_WIDTH) / 2, y: (at.height - CARD_HEIGHT) / 2 };
