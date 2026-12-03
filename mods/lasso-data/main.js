@@ -207,14 +207,16 @@ export default class LassoData extends View {
 
     // Auto update (bin/lasso-pull): when Herdr starts, then every hour. Exit 3: your edits
     // stop it, said once per reason, so lasso doesn't go stale without anyone knowing.
+    // cx.sleep stops counting while the Mac sleeps: the hour is read from the wall clock.
     cx.spawn(async (cx) => {
       let said = null;
       for (;;) {
+        const pulled = Date.now();
         const result = await exec(bin("lasso-pull")).catch(() => null);
         const stuck = result?.code === 3 ? result.stdout.trim() : null;
         if (stuck && stuck !== said) notifyStuck(stuck);
         said = stuck;
-        await cx.sleep(60 * MINUTE);
+        while (Date.now() - pulled < 60 * MINUTE) await cx.sleep(5 * MINUTE);
       }
     });
   }
