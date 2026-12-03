@@ -39,7 +39,15 @@ kept=${APP}.lasso-$(date +%Y%m%d-%H%M%S)
 mv $APP $kept
 # Backups before this script started at the config folder's parent, later ones at your home.
 first=$(tar -tzf $backup | head -1) || true
-if [[ $first == ${APP:t}/* ]]; then tar -xzf $backup -C ${APP:h}
-else tar -xzf $backup -C ~; fi
+dest=~; [[ $first == ${APP:t}/* ]] && dest=${APP:h}
+mkdir -p $APP
+# -P: extract through a symlinked ~/.config or config folder (dotfiles). It is our own backup.
+if ! tar -xzPf $backup -C $dest; then
+  mv $APP ${kept/.lasso-/.failed-restore-}
+  mv $kept $APP
+  print -u2 "lasso-uninstall: could not restore ${backup/#$HOME/~}: lasso is back in place"
+  [[ -z $running ]] || open -a Herdr
+  exit 1
+fi
 print "✓ Your Herdr setup from before lasso is back. lasso's folder is kept in ${kept/#$HOME/~}."
 [[ -z $running ]] || open -a Herdr

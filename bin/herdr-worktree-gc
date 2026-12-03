@@ -3,7 +3,8 @@
 #
 # 1. Closes finished child agents: a live hc terminal with an hc parent (herdr-child), in a
 #    worktree under ~/.herdr/worktrees, whose PR is merged, whose agent is idle or done (not
-#    working, not blocked at a question or permission prompt) and whose worktree is clean.
+#    working, not blocked at a question or permission prompt), whose worktree is clean and has
+#    no commit after the PR's last one.
 #    Only worktrees herdr-worktree made: Herdr's own dialog uses the same folder.
 #    It tells the parent why, then closes the Herdr pane (or kills the terminal if it has
 #    no pane). Top-level sessions, side-task children outside a worktree, busy agents and
@@ -11,7 +12,7 @@
 # 2. Removes worktrees under ~/.herdr/worktrees/<repo>/<branch> that herdr-worktree made and
 #    nobody uses any more, with their local branch. A worktree goes when no live hc terminal is in it (its tab,
 #    pane or space was closed) AND one of these is true:
-#    - its PR is merged, or
+#    - its PR is merged and it has no commit after the PR's last one, or
 #    - every commit on it is on the remote (nothing would be lost) and its last commit or
 #      checkout is older than a day.
 #    It always keeps: uncommitted or untracked files, a worktree younger than 5 minutes
@@ -25,11 +26,11 @@ dry=0; [[ $1 == --dry-run ]] && dry=1
 ROOT=~/.herdr/worktrees LOG=~/.herdr/worktree-gc.log
 log() { print -r -- "$(date '+%F %T') $*" | tee -a $LOG; }
 
-merged() {  # merged <worktree dir> <branch>: is the branch's PR merged?
-  local slug n
+merged() {  # merged <worktree dir> <branch>: is the branch's PR merged, with no commit after it?
+  local slug heads
   slug=$(gh_slug $(main_checkout $1))
-  n=$(gh pr list --repo $slug --head $2 --state merged --json number --jq length 2>/dev/null)
-  [[ $n == <1-> ]]
+  heads=$(gh pr list --repo $slug --head $2 --state merged --json headRefOid --jq '.[].headRefOid' 2>/dev/null) || return 1
+  (( ${${(f)heads}[(Ie)$(git -C $1 rev-parse HEAD)]} ))
 }
 
 closed=()
