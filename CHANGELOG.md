@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.3.0](https://github.com/robertbenjamin/lasso/compare/v0.2.0...v0.3.0) (2026-12-03)
+
+### 📦 Claude can install lasso for you
+
+Paste the one line from the README and Claude walks you through setup, with Linear and Slack optional. Install keeps your own keys, settings, mods and scripts, backs up all it replaces, and **Undo lasso** in the command palette puts your old setup back.
+
+### 🧠 Link a ticket, PR and Slack thread to each agent
+
+The Context panel has a link button for each one: it links the link you copied at once, or opens a field to paste it. Its cards show the Linear ticket, whose PR it is with its reviews and checks, and the Slack thread's start and latest reply.
+
+### 📌 Pin replaces the Recurring kind
+
+Pin to top is the first row of an agent's menu, and agents in tabs you had set to Recurring are pinned for you. The Side kind is now called Other.
+
+### 🔄 Updates keep your changes
+
+Updates keep the panels you added to lasso's layout and never overwrite your own mods. When your own edit or commit blocks an update, Herdr tells you why, and lasso now updates within minutes after your Mac wakes.
+
+### Smaller things
+
+- 🆕 New work shows a Starting row at the top of Agents
+- 🧠 The Context panel's conversation is a timeline that breathes while the agent works
+- 🤖 Agents groups open and close like a drawer, and rows slide to their new place
+- 🧭 Scrolling the Spaces list no longer snaps back to the active space
+- 📦 Worktree cleanup keeps commits you made after a PR merged
+
+
 ## [0.2.0](https://github.com/robertbenjamin/lasso/compare/v0.1.0...v0.2.0) (2026-11-30)
 
 ### 🗂️ Work is now an Inbox
@@ -90,4 +117,3 @@ Fold Spaces (⌘⇧B) and Agents. The Work row counts what needs you.
 - [fb3cac2](https://github.com/robertbenjamin/lasso/commit/fb3cac2f9598de41829e25d6e58a971cfa9240b4) feat: lasso has releases: release-please keeps a release PR, and /lasso-release turns it into readable notes
 
 </details>
-
