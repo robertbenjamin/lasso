@@ -56,3 +56,6 @@ Node is needed only for these (`npm install` first).
 | `npm run lint`                                    | oxlint, with its default rules.                                                                   |
 | `npm run fmt:check`                               | oxfmt formatting. `npm run fmt` fixes it. The stock `main.js` files are left as Herdr wrote them. |
 | `herdr-new-work-test`                             | The New work flow, end to end. Herdr must be running.                                             |
+
+Run `herdr-new-work-test` after a change to the New work flow: `mods/new-work`, `mods/tasks-spaces`,
+`herdr-open-work` or `herdr-worktree`.
