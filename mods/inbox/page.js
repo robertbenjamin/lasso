@@ -468,14 +468,16 @@ function oneView(ui, view, needs, rest, now) {
       {
         id: "peek",
         keys: ["P"],
-        does: view.peeking ? "close peek" : "peek",
+        does: "peek",
         run: (cx) => togglePeek(cx, view, row),
-        tip: "Look at the agent over this page",
+        tip: view.peeking ? "Close the peek" : "Look at the agent over this page",
       },
+      // Fixed words, the PR's name on hover: a long name must not wrap the line.
       reason.pr && {
         id: "pr",
-        does: `open ${prName(reason.pr)}`,
+        does: "open PR",
         run: (cx) => openUrl(cx, reason.pr.url),
+        tip: `Open ${prName(reason.pr)}`,
       },
       row.canDismiss && {
         id: "dismiss",
