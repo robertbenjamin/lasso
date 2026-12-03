@@ -9,7 +9,7 @@ import { AGENT_ROW, stackHeight } from "./lib/shared.js";
 const MOVE = { duration: 240, easing: "ease-in-out" }, // a row unfolding or folding away
   FADE = { duration: 160, easing: "ease-out" },
   // A row changing place: a touch quicker, and it settles with a barely-there overshoot.
-  SWAP = { response: 270, damping: 0.8 };
+  SWAP = { response: 243, damping: 0.76 };
 // Less is a row measured for the first time (a guessed height corrected), not a move.
 const SMALLEST = 8;
 
