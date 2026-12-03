@@ -20,11 +20,15 @@ zsystem flock -t 0 $LOCK 2>/dev/null || exit 0
 
 git_() { git -C $APP "$@"; }
 
-# Returns 3, with the reason in $stuck, when your edits stop the update. Else git's status.
+# Returns 3, with the reason in $stuck, when your edits or commits stop the update. Else git's status.
 stuck=
 update() {
   git_ fetch -q || return
-  [[ $(git_ rev-parse HEAD) == $(git_ rev-parse @{u}) ]] && return 0
+  git_ merge-base --is-ancestor @{u} HEAD && return 0
+  if ! git_ merge-base --is-ancestor HEAD @{u}; then
+    stuck="lasso's folder has its own commits or is on another branch: push or drop them"
+    return 3
+  fi
   local f blocked=() changed=(${(f)"$(git_ diff --name-only HEAD @{u})"}) yours=(${(f)"$(git_ diff --name-only)"})
   local added=(${(f)"$(git_ diff --name-only --diff-filter=A HEAD @{u})"})
   typeset -A merged kept
