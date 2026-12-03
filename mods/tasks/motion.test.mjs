@@ -37,3 +37,17 @@ test("a job's agent is one in the job's new folder", () => {
   assert.ok(!inJob(job, "/w/repo/oslo2"));
   assert.ok(!inJob({}, "/w/repo/oslo"));
 });
+
+test("an opened group's rows come out from under its header, fading in", () => {
+  const was = listMotion(new Map(), ["group:review", "group:ship", "s1"], ROW).at;
+  const { moves, enters } = listMotion(was, ["group:review", "r1", "r2", "group:ship", "s1"], ROW);
+  assert.deepEqual([...enters], ["r1", "r2"]);
+  assert.ok(!moves.has("r1")); // r1 starts right under the header, its place
+  assert.equal(moves.get("r2"), -32); // r2 starts there too, 32 px above its place
+  assert.equal(moves.get("group:ship"), -64); // the rows below make room
+});
+
+test("the first draw moves nothing", () => {
+  const { moves, enters } = listMotion(new Map(), ["a", "b"], ROW);
+  assert.equal(moves.size + enters.size, 0);
+});
