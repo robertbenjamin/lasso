@@ -3,10 +3,8 @@
 // block of the layout. Herdr calls render() on every change in the app, so render() reacts at
 // once; the loops' timers are only the fallback for what changes outside the app (GitHub).
 //
-// Shared state this mod writes, besides what prs.js, prdetails.js, sessions.js, titles.js,
-// recaps.js, briefs.js, screens.js, links.js, issues.js, prcards.js, channels.js and slack.js
-// list:
-//   task.runs  { [tabId]: [workingSince, ...] }  when each tab's agents started working
+// Shared state: prs.js, prdetails.js, sessions.js, titles.js, recaps.js, briefs.js, screens.js,
+// links.js, issues.js, prcards.js, channels.js and slack.js list what they write.
 // It reads:
 //   inbox.refreshPrs  a time: fetch the PRs now (the Inbox's refresh button)
 
@@ -16,7 +14,6 @@ import {
   spaces,
   terminals,
   shared,
-  setShared,
   exec,
   checking,
   setBadge,
@@ -50,18 +47,6 @@ const wake = {}; // job name → wakes that job's loop
 // Sleeps `ms`, or less when render() wakes this job.
 const nap = (cx, job, ms) =>
   Promise.race([cx.sleep(ms), new Promise((resolve) => (wake[job] = resolve))]);
-
-function trackRuns() {
-  const runs = shared("task.runs") ?? {};
-  let next = null;
-  for (const tab of spaces().flatMap((space) => space.tabs)) {
-    const since = tab.working_since;
-    if (!since || (runs[tab.id] ?? []).includes(since)) continue;
-    next ??= { ...runs };
-    next[tab.id] = [...(runs[tab.id] ?? []), since].slice(-30);
-  }
-  if (next) setShared("task.runs", next);
-}
 
 // Herdr names a space after its folder, which for a worktree is the branch. Name it after
 // its repo; the sidebar shows the branch after the name. A space you named keeps its name.
@@ -223,7 +208,6 @@ export default class LassoData extends View {
 
   render() {
     if (!this.ready) return div();
-    trackRuns();
     nameWorktreeSpaces();
     // An agent that got blocked, or that you unblocked: its screen is stale, and then its
     // thread's brief (the screens loop wakes the briefs).

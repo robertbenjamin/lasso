@@ -1,5 +1,5 @@
 // Shared state the sidebar writes (mods/lasso-data writes task.*):
-//   sidebar.kind    { [tabId]: "ship" | "review" | "loop" | "side" }  kinds you set (they win over auto)
+//   sidebar.kind    { [tabId]: "ship" | "review" | "side" }  kinds you set (they win over auto)
 //   sidebar.short   { [tabId]: short title }  for the tab bar and pane headers (lasso.js)
 //   sidebar.child   { [address]: label }  each child agent's name, for its pane header (lasso.js)
 //   sidebar.labels  { [address]: label }  each row's name, so the Inbox names a thread the same (lasso.js)
@@ -19,15 +19,9 @@ import {
   linksOf,
 } from "./lib/shared.js";
 
-const [LOOP, SHIP, REVIEW, SIDE] = KINDS;
+const [SHIP, REVIEW, SIDE] = KINDS;
 // Titles start with a verb: "Review data#7420", not "Address review comments".
 const REVIEWING = /^review\b/i;
-
-const MINUTE = 60000,
-  DAY = 24 * 60 * MINUTE;
-// A run after this much quiet starts a new session. Two sessions in a day on the default
-// branch make a tab recurring.
-const SESSION_GAP = 45 * MINUTE;
 
 // Kinds you set were task.kind until lasso moved its UI state out of task.*: kept once.
 // shortcut: carries them over on the first start, drop it a release later.
@@ -78,9 +72,7 @@ export function context(allPanes = panes()) {
   const { list: prs = [], reviews = [] } = shared("task.prs") ?? {};
   const prOfPane = (pane) => prForBranch(prs, pane?.branch, worktreeRepo(pane?.cwd));
   const manual = shared("sidebar.kind") ?? {};
-  const runs = shared("task.runs") ?? {};
   const titles = shared("task.titles") ?? {};
-  const now = Date.now();
   const info = new Map();
   for (const tab of spaces().flatMap((s) => s.tabs)) {
     const branchPane = tabBranchPane.get(tab.id);
@@ -96,10 +88,6 @@ export function context(allPanes = panes()) {
       ...new Set((kidAgents.get(tab.id) ?? []).map((a) => prOf(agentOf.get(a), prs))),
     ].filter((p) => p && p !== pr);
 
-    const starts = runs[tab.id] ?? [];
-    const sessionsToday = starts
-      .filter((at, i) => i === 0 || at - starts[i - 1] >= SESSION_GAP)
-      .filter((at) => now - at < DAY);
     const title = titles[tab.id];
     const hasTicket =
       links.some((own) => own.ticket) ||
@@ -112,20 +100,13 @@ export function context(allPanes = panes()) {
       links.some((own) => reviewUrls.has(own.pr?.url.toLowerCase())) ||
       REVIEWING.test(title?.text ?? "") ||
       (tab.named && REVIEWING.test(tab.name));
-    const auto = reviewing
-      ? REVIEW
-      : pr || kidPrs.length || hasTicket
-        ? SHIP
-        : !feature && sessionsToday.length >= 2
-          ? LOOP
-          : SIDE;
+    const auto = reviewing ? REVIEW : pr || kidPrs.length || hasTicket ? SHIP : SIDE;
     const set = KINDS.find((k) => k.id === manual[tab.id]);
 
     info.set(tab.id, {
       branch,
       pr,
       kidPrs,
-      lastRun: starts.at(-1) ?? null,
       kind: set ?? auto,
       manual: Boolean(set),
       summary: title?.text ?? null,

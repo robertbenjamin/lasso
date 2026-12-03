@@ -63,6 +63,32 @@ export const kindGroup = (id, kind, agent) => ({
   members: [agent],
 });
 
+// A pin keeps an agent at the top of the list, whatever its kind.
+const PIN_SVG = "mods/workspace-chrome/pin.svg";
+export const pinMark = (t) => svg(PIN_SVG).size(11).flex_none().text_color(t.dim);
+
+function togglePin(address) {
+  const agent = address && terminals().find((x) => x.address === address);
+  if (agent) run("terminal.pin", { terminal: address, pinned: !agent.labels?.["herdr.pinned"] });
+}
+
+// A pinned row's pin: always shown, so you see why the row is on top. A click unpins.
+const unpinButton = (t, agent) =>
+  div()
+    .id(`unpin-${agent.address}`)
+    .flex_none()
+    .p(2)
+    .rounded(4)
+    .text_color(t.dim)
+    .cursor_pointer()
+    .hover((s) => s.bg(t.hover).text_color(t.foreground))
+    .tooltip("Unpin")
+    .on_click((_e, cx) => {
+      cx.stop_propagation();
+      run("terminal.pin", { terminal: agent.address, pinned: false });
+    })
+    .child(svg(PIN_SVG).size(11));
+
 function cycleKind(tab) {
   const { kind, manual } = kindOf(tab, context().info);
   setKind(tab, manual ? (KINDS[KINDS.indexOf(kind) + 1]?.id ?? AUTO.id) : KINDS[0].id);
@@ -91,6 +117,7 @@ export function listenKeys(cx, view) {
     for (;;) {
       const command = await nextCommand();
       if (command === "cycle") cycleKind(focused()?.tab);
+      if (command === "pin") togglePin(focused()?.agent);
       if (command === "spaces") toggleSection("spaces");
       if (command === "agents") toggleSection("agents");
     }
@@ -497,7 +524,8 @@ export function row(
       el.child(div().flex_none().text_size(10).text_color(t.dim).child(machine)),
     )
     .when(subs.length > 0, (el) => el.child(fold(agent, subs)))
-    .when(Boolean(pr), (el) => el.child(prChip(t, pr)));
+    .when(Boolean(pr), (el) => el.child(prChip(t, pr)))
+    .when(Boolean(agent.pinned), (el) => el.child(unpinButton(t, agent)));
 }
 
 // `sub` is the stock { t: terminal, lines: tree lines }.

@@ -425,6 +425,7 @@ export default class Agents extends View {
           open ? this.folded.add(g.id) : this.folded.delete(g.id);
           cx.notify();
         })
+        .when(g.id === "pinned", (el) => el.child(L.pinMark(t))) // lasso: the Pinned header's pin
         .child(div().truncate().text_color(t[g.status] ?? t[g.color] ?? t.dim).child(g.label))
         .when(byPriority || state.byKind || !open, (el) => el.child(div().text_color(t.dim).child(String(g.members.length))))
         .child(div().flex_1())

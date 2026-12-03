@@ -9,7 +9,12 @@
     {
       "title": "Cycle the tab's kind",
       "command": "tasks.cycle",
-      "words": "recurring ship side lasso"
+      "words": "ship review other lasso"
+    },
+    {
+      "title": "Pin or unpin the agent",
+      "command": "tasks.pin",
+      "words": "pin top keep lasso"
     },
     {
       "title": "Fold the Spaces list",
