@@ -1,115 +1,148 @@
-// Rows that change place in the list slide there, as the Context panel's timeline does: each is
-// drawn where it belongs, shifted back to where it was, and eases to its place.
+// Rows in the list move as the Context panel's timeline does:
+// - a row that changes place slides there: drawn where it belongs, shifted back to where it
+//   was, then eased home;
+// - a new row unfolds where it belongs (its height grows from 0) as it fades in, and a row that
+//   goes folds away the same way, so the rows around it are pushed, never crossed.
 import { div } from "gpui-kit";
 import { AGENT_ROW, stackHeight } from "./lib/shared.js";
 
-const MOVE = { duration: 300, easing: "ease-in-out" },
-  FADE = { duration: 200, easing: "ease-out" };
+const MOVE = { duration: 300, easing: "ease-in-out" }, // a row unfolding or folding away
+  FADE = { duration: 200, easing: "ease-out" },
+  // A row changing place: a touch quicker, and it settles with a barely-there overshoot.
+  SWAP = { response: 270, damping: 0.8 };
 // Less is a row measured for the first time (a guessed height corrected), not a move.
 const SMALLEST = 8;
 
-// `was`: each key's y last time. `from`: a new key → the old key whose place it takes. Returns
-// each key's y now, how far each one that moved is drawn from its place, and the new ones. A
-// new row (a group opened) comes out from under the row above it, as the rows below make room.
-export function listMotion(was, keys, heightOf, from = new Map()) {
+// `was`: each key's y last time, top to bottom. `keys`: the rows now. `from`: a new key → the
+// old key whose place it takes. `kept(key)`: a row that went can still be drawn, to fold away.
+// Returns `at` (each key's y once settled), `moves` (key → px it starts from its place), `enters`
+// (the rows that unfold) and `leaves` ([{ key, after }]: the rows that fold away, each under the
+// row `after`, null on top).
+export function listMotion(was, keys, heightOf, { from = new Map(), kept = () => false } = {}) {
+  const old = [...was.keys()],
+    here = new Set(keys),
+    taken = new Set(from.values()),
+    leaves = [];
+  old.forEach((key, i) => {
+    if (here.has(key) || taken.has(key) || !kept(key)) return;
+    leaves.push({ key, after: old.slice(0, i).findLast((k) => here.has(k)) ?? null });
+  });
+  // At the start the new rows have no height yet, and the rows that go still have theirs.
   const at = new Map(),
     moves = new Map(),
     enters = new Set();
   let y = 0,
-    under = 0; // the old bottom of the last row that was there before
+    settled = 0;
+  const folding = (after) => {
+    for (const leave of leaves) if (leave.after === after) y += heightOf(leave.key);
+  };
+  folding(null);
   for (const key of keys) {
-    at.set(key, y);
-    let before = was.get(key) ?? was.get(from.get(key));
-    if (before !== undefined) under = before + heightOf(key);
-    else if (was.size) {
-      before = under;
-      enters.add(key);
+    at.set(key, settled);
+    settled += heightOf(key);
+    const before = was.get(key) ?? was.get(from.get(key));
+    if (before === undefined && was.size) enters.add(key);
+    else {
+      if (before !== undefined && Math.abs(before - y) >= SMALLEST) moves.set(key, before - y);
+      y += heightOf(key);
     }
-    if (before !== undefined && Math.abs(before - y) >= SMALLEST) moves.set(key, before - y);
-    y += heightOf(key);
+    folding(key);
   }
-  return { at, moves, enters };
+  return { at, moves, enters, leaves };
 }
 
-// The rows that went, each to fade out where it was: drawn under the nearest row that stays
-// (above it, else below), `by` px from that row's old place. A row taken over (`from`) goes at once.
-export function leavers(was, at, from = new Map()) {
-  const old = [...was.keys()],
-    taken = new Set(from.values()),
-    out = [];
-  old.forEach((key, i) => {
-    if (at.has(key) || taken.has(key)) return;
-    const anchor =
-      old.slice(0, i).findLast((k) => at.has(k)) ?? old.slice(i + 1).find((k) => at.has(k));
-    if (anchor) out.push({ key, anchor, by: was.get(key) - was.get(anchor) });
-  });
-  return out;
-}
-
-// `parts`: [{ key, el }] top to bottom. `rebuild(key)`: a row that went, drawn again for its
-// fade, or null. A change draws its row under a new id in its start pose (where it was, or
-// faded), then 30 ms later eases it to its end pose.
+// `parts`: [{ key, el }] top to bottom. `rebuild(key)`: a row that went, drawn again to fold
+// away, or null. A change draws its row under a new id in its start pose, then 30 ms later
+// eases it to its end pose; once settled, a row has its own height again.
 export function slide(view, collapsed, parts, from, rebuild) {
-  const motion = (view.motion ??= { was: new Map(), n: new Map(), seq: 0, ghosts: new Map() });
-  // The icon rail and the full list place rows differently: no slide between them.
+  const motion = (view.motion ??= {
+    was: new Map(),
+    n: new Map(),
+    seq: 0,
+    growing: new Map(),
+    folding: new Map(),
+  });
+  // The icon rail and the full list place rows differently: no motion between them.
   if (motion.collapsed !== collapsed) {
     motion.was = new Map();
-    motion.ghosts.clear();
+    motion.growing.clear();
+    motion.folding.clear();
   }
   motion.collapsed = collapsed;
-  const { at, moves, enters } = listMotion(
+  const heightOf = (key) => stackHeight("agents", key) ?? AGENT_ROW;
+  const built = new Map();
+  const kept = (key) => {
+    const el = rebuild(key);
+    if (el) built.set(key, el);
+    return Boolean(el);
+  };
+  const { at, moves, enters, leaves } = listMotion(
     motion.was,
     parts.map((part) => part.key),
-    (key) => stackHeight("agents", key) ?? AGENT_ROW,
-    from,
+    heightOf,
+    { from, kept },
   );
-  const now = Date.now();
-  for (const gone of leavers(motion.was, at, from))
-    motion.ghosts.set(gone.key, { ...gone, n: ++motion.seq, since: now });
   motion.was = at;
+
+  const now = Date.now(),
+    done = (since) => now - since > MOVE.duration + 60;
   for (const key of motion.n.keys()) if (!at.has(key)) motion.n.delete(key);
-  for (const key of new Set([...moves.keys(), ...enters])) motion.n.set(key, ++motion.seq);
-
-  // Each anchor's fading rows, drawn again while they fade.
-  const ghosts = new Map();
-  for (const [key, ghost] of motion.ghosts) {
-    const el =
-      now - ghost.since < FADE.duration + 60 &&
-      !at.has(key) &&
-      at.has(ghost.anchor) &&
-      rebuild(key);
-    if (!el) {
-      motion.ghosts.delete(key);
-      continue;
-    }
-    const fresh = ghost.since === now;
-    if (!ghosts.has(ghost.anchor)) ghosts.set(ghost.anchor, []);
-    ghosts.get(ghost.anchor).push(
-      div()
-        .id(`gh-${key}-${ghost.n}`)
-        .absolute()
-        .left(0)
-        .w_full()
-        .top(ghost.by)
-        .opacity(fresh ? 1 : 0)
-        .transition("opacity", FADE)
-        .child(el),
-    );
+  for (const key of [...moves.keys(), ...enters]) motion.n.set(key, ++motion.seq);
+  for (const key of enters) motion.growing.set(key, now);
+  for (const { key, after } of leaves)
+    motion.folding.set(key, { after, h: heightOf(key), n: ++motion.seq, since: now });
+  for (const [key, since] of motion.growing)
+    if (done(since) || !at.has(key)) motion.growing.delete(key);
+  for (const [key, fold] of motion.folding)
+    if (done(fold.since) || at.has(key) || (fold.after && !at.has(fold.after)))
+      motion.folding.delete(key);
+  if (moves.size || enters.size || leaves.length) {
+    view.redrawIn?.(30);
+    view.redrawIn?.(MOVE.duration + 90); // then the rows settle
   }
-  const started = [...motion.ghosts.values()].some((ghost) => ghost.since === now);
-  if (moves.size || enters.size || started) view.redrawIn?.(30);
-  if (started) view.redrawIn?.(FADE.duration + 90); // then the faded rows go
 
-  return parts.map(({ key, el }) =>
-    div()
+  const row = (key, el) => {
+    const since = motion.growing.get(key);
+    return div()
       .id(`mv-${key}-${motion.n.get(key) ?? 0}`)
       .flex_none()
       .relative()
       .top(moves.get(key) ?? 0)
-      .opacity(enters.has(key) ? 0 : 1)
-      .transition("top", MOVE)
-      .transition("opacity", FADE)
-      .child(el)
-      .children(ghosts.get(key) ?? []),
-  );
+      .spring("top", SWAP)
+      .when(since !== undefined, (box) =>
+        box
+          .overflow_hidden()
+          .h(since === now ? 0 : heightOf(key))
+          .opacity(since === now ? 0 : 1)
+          .transition("height", MOVE)
+          .transition("opacity", FADE),
+      )
+      .child(el);
+  };
+  const out = [];
+  const foldingUnder = (after) => {
+    for (const [key, fold] of motion.folding) {
+      if (fold.after !== after) continue;
+      const el = built.get(key) ?? rebuild(key);
+      if (!el) continue;
+      const start = fold.since === now;
+      out.push(
+        div()
+          .id(`fold-${key}-${fold.n}`)
+          .flex_none()
+          .overflow_hidden()
+          .h(start ? fold.h : 0)
+          .opacity(start ? 1 : 0)
+          .transition("height", MOVE)
+          .transition("opacity", FADE)
+          .child(el),
+      );
+    }
+  };
+  foldingUnder(null);
+  for (const { key, el } of parts) {
+    out.push(row(key, el));
+    foldingUnder(key);
+  }
+  return out;
 }
