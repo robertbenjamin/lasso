@@ -2,86 +2,30 @@
 
 ## [0.3.0](https://github.com/robertbenjamin/lasso/compare/v0.2.0...v0.3.0) (2026-12-03)
 
+### 📦 Claude can install lasso for you
 
-### Features
+Paste the one line from the README and Claude walks you through setup, with Linear and Slack optional. Install keeps your own keys, settings, mods and scripts, backs up all it replaces, and **Undo lasso** in the command palette puts your old setup back.
 
-* a calmer Slack card with code formatting, a shorter summary, and an unlink action ([2ef73d0](https://github.com/robertbenjamin/lasso/commit/2ef73d04a8cf0c95b96b37e681d5df71bd6b42b7))
-* a Context link button links the matching link you copied at once, with no field ([7c79c51](https://github.com/robertbenjamin/lasso/commit/7c79c517ab9b36492e21f9c173b62df5ef4b0ed5))
-* a new prompt in the Context panel's conversation opens in place of the one it pushes out, rises in and glows briefly ([cfcd04a](https://github.com/robertbenjamin/lasso/commit/cfcd04a534e540b621015f7497a1a0b79e11bac7))
-* a new prompt slides the Context panel's timeline up as one piece, below the first prompt, on one 300 ms curve ([e19507e](https://github.com/robertbenjamin/lasso/commit/e19507efeb7ae53a344d08e519632e2a328021b8))
-* connect one Slack thread to an agent's work by asking it, from New work or with Link Slack in the Context panel ([d88bdb0](https://github.com/robertbenjamin/lasso/commit/d88bdb0e025d90d5f7d37e4bb8b0faa0a0a82358))
-* instant Slack link and unlink from the Context panel, and the card shows the thread's start and latest reply instead of a summary ([60a905d](https://github.com/robertbenjamin/lasso/commit/60a905da05ec841ecc8c36c642ff4ab332cca6e7))
-* Linear and Slack are optional in setup, and the tour's Context panel shows a Slack thread too ([98498b2](https://github.com/robertbenjamin/lasso/commit/98498b222547c4222e26ce11fccf56c7c5285cbe))
-* Linear and Slack are part of setup, and herdr-connect says which features don't work without them ([797802e](https://github.com/robertbenjamin/lasso/commit/797802e4137d0b744e5704c86aa607b2c5964fda))
-* New work shows a Starting row at the top of Agents, and rows slide to their new place ([f1f8201](https://github.com/robertbenjamin/lasso/commit/f1f820194e43a248553c03b1f54f458fc9f95f56))
-* one Linear reader for every agent's ticket, and the Context timeline breathes while the agent works ([afcbda4](https://github.com/robertbenjamin/lasso/commit/afcbda4b2a49661ceaf194941fddc8339cfb3196))
-* one link system for each agent's Linear ticket, GitHub PR and Slack thread ([9c314b7](https://github.com/robertbenjamin/lasso/commit/9c314b7598cd718f8339e49d5ca7c69b8257d798))
-* pin replaces the Recurring kind, and Side is called Other ([ae27625](https://github.com/robertbenjamin/lasso/commit/ae27625cd3e4c299d7f5a4efb23586bf23b24834))
-* SETUP.md lets Claude install lasso, herdr-extras checks and saves the Linear key and Slack token, and a shorter README ([ec99ca4](https://github.com/robertbenjamin/lasso/commit/ec99ca4eee33ef6af01139241a1ae911cbf9863a))
-* Slack reads go through your own Slack token and Slack's API, no Claude call ([ac1f383](https://github.com/robertbenjamin/lasso/commit/ac1f3830be3f9d931b8fc20500f4e4fe668c17c4))
-* the Context panel links a ticket, PR or Slack thread from a button that opens a field to paste it in ([3c7895c](https://github.com/robertbenjamin/lasso/commit/3c7895c5ea9484acf9c1b3e1fbb8ccab18f3dcb6))
-* the Context panel shows a linked Slack thread's channel name, read once per channel through Claude's Slack connector ([a011c2a](https://github.com/robertbenjamin/lasso/commit/a011c2a163ca61062dc2dc241657853877b152a5))
-* the Context panel's conversation is a timeline, a hairline joining its dots ([f8582c5](https://github.com/robertbenjamin/lasso/commit/f8582c52ea18db6b88db030a56b1b60088132257))
-* the Context panel's GitHub card says whose PR it is, and on someone else's PR shows your own review ([1a5f764](https://github.com/robertbenjamin/lasso/commit/1a5f7643ae9e16ae861a598c28c98170d3b34e83))
-* the Context panel's Slack thread shows its channel and latest reply, and stays up to date ([35d6c7e](https://github.com/robertbenjamin/lasso/commit/35d6c7ea3ec72197e105395537296af1ae5d5c11))
-* Undo lasso in the command palette quits Herdr, restores your setup from before lasso and opens Herdr again ([74d3f4a](https://github.com/robertbenjamin/lasso/commit/74d3f4acb1dc7b5ca15adae7c3ee0c1d2dea9804))
+### 🧠 Link a ticket, PR and Slack thread to each agent
 
+The Context panel has a link button for each one: it links the link you copied at once, or opens a field to paste it. Its cards show the Linear ticket, whose PR it is with its reviews and checks, and the Slack thread's start and latest reply.
 
-### Bug Fixes
+### 📌 Pin replaces the Recurring kind
 
-* a folded group's agents fade out where they were, and the list's fades are quicker ([6820dd5](https://github.com/robertbenjamin/lasso/commit/6820dd5a414b77fbd523b50ae99b701cd05e631c))
-* a fresh install skips old migrations, and update and uninstall clean up links to renamed scripts ([38ca7c3](https://github.com/robertbenjamin/lasso/commit/38ca7c37bc4efeca8e65563b9210bf5a4d7aee38))
-* a PR named in the first prompt is not the Context panel's main link once the branch has its own PR ([56e40e5](https://github.com/robertbenjamin/lasso/commit/56e40e5f7145fd819117217c32e357a4384376ad))
-* a Slack link is a plain link again, and Slack and Linear links open straight in their apps ([8f9ef82](https://github.com/robertbenjamin/lasso/commit/8f9ef82c9290a7e35659731e1400ec673dd1d243))
-* Agents groups open and close 20% quicker ([fd3a421](https://github.com/robertbenjamin/lasso/commit/fd3a421fcf7e4e42ba2204e2240f4096bda19b40))
-* Agents groups open and close like a drawer, and rows swap places a bit quicker with a soft spring ([5f00cb4](https://github.com/robertbenjamin/lasso/commit/5f00cb475a2653a72bd0453e288a74cbc14316b7))
-* an opened group's agents slide out from under its header and fade in, instead of popping in ([9a851d9](https://github.com/robertbenjamin/lasso/commit/9a851d9e080c8462a5e2d7712933de916f0f36cd))
-* an update never overwrites a mod of yours, a symlinked config folder gets a real backup, and running install again updates lasso instead of copying over your edits ([b3a8dd7](https://github.com/robertbenjamin/lasso/commit/b3a8dd78aabbb3eef02d5ed2a3389f28ac220d66))
-* auto-update says when local commits stop it, and Undo lasso drops the symlinked-config restore ([e9455f8](https://github.com/robertbenjamin/lasso/commit/e9455f8783b1471b37a0907b28c0c4c1423252fd))
-* every background Claude call goes through one script, lasso-ask ([135b9df](https://github.com/robertbenjamin/lasso/commit/135b9df65773e482bac6d8afdd80b2abba00e475))
-* find repos next to workRoot, and open a missing repo's work in home instead of failing ([5bf43ba](https://github.com/robertbenjamin/lasso/commit/5bf43baebe8e5eb5680349f2ba5c7351a521c047))
-* format the release skill's notes template ([f49d4e8](https://github.com/robertbenjamin/lasso/commit/f49d4e8e10668f4c04d8c5a7886ad30632d9632a))
-* install and the setup guide show where your backup is and how to undo lasso ([1a3e37f](https://github.com/robertbenjamin/lasso/commit/1a3e37f9f87e5d7b9ef2c830d89299724ecf19ac))
-* install keeps your own keys, settings, mods and scripts, adds only lasso's shortcuts, and offers to install Herdr ([5cf76fb](https://github.com/robertbenjamin/lasso/commit/5cf76fb8becdc842e5f6636a0843cd4a29e79636))
-* lasso never touches your own mods, asks before replacing any file of yours, backs up all it replaces, and lasso-uninstall puts your setup back ([70a5a08](https://github.com/robertbenjamin/lasso/commit/70a5a08efb2edae30d12629aed2e4b82439526be))
-* lasso updates itself within minutes after the Mac wakes, not an hour of awake time later ([2b49c92](https://github.com/robertbenjamin/lasso/commit/2b49c92415f3fe7f43e982440bff3232aa70f758))
-* Link Slack is a quiet Slack icon in the Context header, like the sidebar's header actions ([c8b1d18](https://github.com/robertbenjamin/lasso/commit/c8b1d182ecb74bd843dd9b0aa30a31077b802e2a))
-* link straight to the Slack connector on claude.ai ([c074ef1](https://github.com/robertbenjamin/lasso/commit/c074ef1d8d73e0960a41d92186fbcb6fa56daf0f))
-* linking shows at once, Linear tickets show at once when you switch agents, and the link buttons show each logo ([06859ba](https://github.com/robertbenjamin/lasso/commit/06859ba1c717b75f91435f6bdfc7bc14648a1d9f))
-* one Slack link pattern and one transcript grep for the Slack code, and clearer names ([ed92da0](https://github.com/robertbenjamin/lasso/commit/ed92da03410666c3e5f80e543a0787c2bf2e0d22))
-* README puts setup first as one paste line, with the rest folded away ([0331357](https://github.com/robertbenjamin/lasso/commit/0331357e24aa026f417fc5eed177f62596a279af))
-* release notes are a few headed sections and a short list, most important first, not a Features and Fixes split ([aae4b28](https://github.com/robertbenjamin/lasso/commit/aae4b28090086751159affb2db760642c466171d))
-* remove the Slack token: Claude's Slack connector is the one way lasso reads Slack ([cb46683](https://github.com/robertbenjamin/lasso/commit/cb466830221352a28db87e95bc96abee8b772dc9))
-* repoRoots in lasso.json lists the folders that hold your repos, apart from workRoot (home) ([a8f7fcb](https://github.com/robertbenjamin/lasso/commit/a8f7fcb70dfa2a3ff1835d793fbcabfb2bdb524d))
-* rows in the Agents list swap places 10% quicker, with a little more bounce ([ad2e4dc](https://github.com/robertbenjamin/lasso/commit/ad2e4dcd4ca47303df2e530ed0474b112531ad0f))
-* scrolling the Spaces list no longer snaps back to the active space while the pointer moves over rows ([176b9f0](https://github.com/robertbenjamin/lasso/commit/176b9f08d0a35bb9930433bddcf8ac501f750b0d))
-* the Context cards keep one fixed label column, and the review row says its state and one extra, with the rest on hover ([36da65e](https://github.com/robertbenjamin/lasso/commit/36da65e258affd3dc4020c12c46ba2219e30745b))
-* the Context cards' label column is as wide as its longest label ([dd88569](https://github.com/robertbenjamin/lasso/commit/dd88569538277b561913e471d8b972a1e7bb3967))
-* the Context panel leaves out the branch card ([05b881f](https://github.com/robertbenjamin/lasso/commit/05b881f86ba9ef993dfad95a2092f19af1ee7fd9))
-* the Context panel's GitHub card keeps one row each for review, checks, labels and stack, in the Linear card's shape ([38db26d](https://github.com/robertbenjamin/lasso/commit/38db26d5c943c109a856d59eadb30b16b2ad27da))
-* the Context panel's Linear card is three calm rows: ID and state, the title on one line, the parent or project ([06765bb](https://github.com/robertbenjamin/lasso/commit/06765bbcba9ab6cc8fb66a725a517e1b57de6efc))
-* the Context panel's link buttons and the field they open keep one height, so nothing jumps ([c49ecc3](https://github.com/robertbenjamin/lasso/commit/c49ecc3896830d4abab4802aee9d018f9d65e860))
-* the Context panel's link field opens on a Herdr without clipboard reads, and the README says where Slack channel names come from ([f8eeee8](https://github.com/robertbenjamin/lasso/commit/f8eeee88e6a64975b443fd5adda5219ccb2d48c0))
-* the Context panel's next step and PR card show at once on any agent ([19c1549](https://github.com/robertbenjamin/lasso/commit/19c15496fd45bb8b51473e77eb765f4f261d9d53))
-* the Context panel's review row says what reviews a PR has instead of a bare "Review", and checks count cancelled ones ([f2c424e](https://github.com/robertbenjamin/lasso/commit/f2c424e66aa361d245b42df9595ce6de6e46d8e3))
-* the Context panel's timeline rows glide to their places, so a prompt that replaces the latest no longer jumps ([b5b96b1](https://github.com/robertbenjamin/lasso/commit/b5b96b1439b9514afcf142613ac34815988f939d))
-* the Context timeline's newest dot breathes again while the agent works, slower and shallower ([246818e](https://github.com/robertbenjamin/lasso/commit/246818e2a27922eec06de401962e52e2bcd0595d))
-* the Context timeline's newest dot shows the working color while the agent works, in place of a pulse ([5f18567](https://github.com/robertbenjamin/lasso/commit/5f18567a9b00903a4d92702a2e80b2b4fa7a0e32))
-* the release skill writes the release PR's notes and shows the draft first, and still releases only on a yes ([58e6d77](https://github.com/robertbenjamin/lasso/commit/58e6d7763fe9c90ed57daded114d76590b5dd6d1))
-* the setup guide lists the pages first, opens each only when you say so, one at a time, and saves the key from your clipboard without you copying a command ([160fca1](https://github.com/robertbenjamin/lasso/commit/160fca14bcff5309513f95bf716d13925cb9a8fe))
-* the Slack card keeps a message's lines and code, without quote marks, and no longer reflows between reads ([bb69f74](https://github.com/robertbenjamin/lasso/commit/bb69f74b71ddd636b28e9229514e5169788f746b))
-* the Slack card leaves out Slack's markup, dividers, bare links and "Sent using" lines ([0c153de](https://github.com/robertbenjamin/lasso/commit/0c153de74802df870c6840d864888eb93602e368))
-* the tour waits until you are in Herdr, and install starts Herdr and switches it to lasso ([5e62493](https://github.com/robertbenjamin/lasso/commit/5e62493c7fab73694e9b314342fd112b504a466e))
-* the tour's New work dialog types about 20% faster ([d870ce6](https://github.com/robertbenjamin/lasso/commit/d870ce68872bdc86b12be3b4f4dc2ab4224a17b0))
-* the tour's sample Context panel draws again, and its sparkle finds the agent row with Spaces folded ([26baaa0](https://github.com/robertbenjamin/lasso/commit/26baaa00c462e4e54748ddd8192b3b5d2c9984bc))
-* the tour's sparkle finds sidebar rows and Context sections from their measured sizes, and the tour agent always shows sample data ([18f373b](https://github.com/robertbenjamin/lasso/commit/18f373b29a57500ac8e7cb0c00bd6131dc614654))
-* the tour's sparkle lands on the right row at any zoom: measured heights are unzoomed before use ([c086e69](https://github.com/robertbenjamin/lasso/commit/c086e69d62b85712655fde609629382fc9bd3e30))
-* the tour's sparkle points at the Context panel's GitHub and Slack sections again, after their new layout ([08d92ea](https://github.com/robertbenjamin/lasso/commit/08d92ea1ede40093491673f4c5fc50a6c81d41c3))
-* the Work inbox's shortcut line keeps one line: the PR hint says open PR, with the PR's name on hover ([6813db4](https://github.com/robertbenjamin/lasso/commit/6813db4a9fa0fd94157e0a89ae33f143d6e08cfb))
-* Undo lasso says up front that Herdr will quit and restart ([34c96fd](https://github.com/robertbenjamin/lasso/commit/34c96fd475f744751a4efb6c63e8958629cf1416))
-* updates keep the panels you add to lasso's layout, and Herdr tells you when your own edit blocks an update ([3a25f3f](https://github.com/robertbenjamin/lasso/commit/3a25f3fc4f3d6d1cfae5e7cccc3319abb43b0cbb))
-* with a repo's main space closed, Agents and the Inbox color its worktree agents like the Spaces list, one color for the repo ([49eec1a](https://github.com/robertbenjamin/lasso/commit/49eec1aab27f9e7a0bb4774a0caf2f8e6149a7e5))
-* worktree cleanup keeps commits made after a merged PR, and Undo lasso restores through a symlinked config folder ([f64fa50](https://github.com/robertbenjamin/lasso/commit/f64fa50b886280137d449c44cc7b62c65417388c))
+Pin to top is the first row of an agent's menu, and agents in tabs you had set to Recurring are pinned for you. The Side kind is now called Other.
+
+### 🔄 Updates keep your changes
+
+Updates keep the panels you added to lasso's layout and never overwrite your own mods. When your own edit or commit blocks an update, Herdr tells you why, and lasso now updates within minutes after your Mac wakes.
+
+### Smaller things
+
+- 🆕 New work shows a Starting row at the top of Agents
+- 🧠 The Context panel's conversation is a timeline that breathes while the agent works
+- 🤖 Agents groups open and close like a drawer, and rows slide to their new place
+- 🧭 Scrolling the Spaces list no longer snaps back to the active space
+- 📦 Worktree cleanup keeps commits you made after a PR merged
+
 
 ## [0.2.0](https://github.com/robertbenjamin/lasso/compare/v0.1.0...v0.2.0) (2026-11-30)
 
