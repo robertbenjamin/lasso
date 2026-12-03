@@ -36,8 +36,8 @@ const busy = (text) => ({ tone: "busy", text });
 // open, `starting` it is starting the agent, `typed` / `ready` the step whose prompt is typed
 // and waits for your Enter / the agents have answered):
 //   id, title, body   what the card says; its entry work is ENTER[id] (demo.js)
-//   card              where the card sits (places.js). "above:<n>": in the parent's pane, a
-//                     few lines above its line n, where that step types
+//   card              where the card sits (places.js). "above:<n>" / "below:<n>": in the
+//                     parent's pane, a few lines above or below its line n
 //   focus             the sections that stay clear while the others fade ("main" is the
 //                     terminals). Empty: the whole app fades, as under a dialog
 //   spark(world)      what the sparkle points at (places.js), else beside the card's button.
@@ -89,7 +89,8 @@ export const STEPS = [
   },
   {
     id: "children",
-    card: "agents",
+    // Below the parent's answer: the tour types at its line 9, and it answers down to line 20.
+    card: "below:20",
     focus: ["agents", "main"],
     // The prompt the tour types, then the first child's pane, then both.
     spark: (world) =>

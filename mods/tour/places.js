@@ -78,10 +78,12 @@ const dialog = (at) => ({
 function card(place, at) {
   // shortcut: counts the scripted parent's lines (lasso-tour-agent) at their width in a
   // wide window. In a narrow one more lines wrap, and the gap to the typing grows.
-  if (place?.startsWith("above:")) {
-    const line = at.tabs + FIRST_LINE + Number(place.split(":")[1]) * TERMINAL_LINE;
+  if (place?.startsWith("above:") || place?.startsWith("below:")) {
+    const [side, n] = place.split(":");
+    const line = at.tabs + FIRST_LINE + Number(n) * TERMINAL_LINE;
     // Not the card's real height: that is known only after it opens, and would move it.
-    return { x: at.sidebar + MARGIN, y: line - 2 * TERMINAL_LINE - CARD_HEIGHT };
+    const y = side === "above" ? line - 2 * TERMINAL_LINE - CARD_HEIGHT : line + 2 * TERMINAL_LINE;
+    return { x: at.sidebar + MARGIN, y };
   }
   if (place === "panel") return { x: at.width - at.panel - CARD_WIDTH - 3 * MARGIN, y: 6 * MARGIN };
   if (place === "agents") return { x: at.sidebar + MARGIN, y: at.agents + MARGIN };
