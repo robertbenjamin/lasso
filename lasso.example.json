@@ -14,6 +14,5 @@
   "reviewLabel": "",
   "ticketWord": "",
   "autoUpdate": true,
-  "agentStatus": true,
-  "slackTool": "mcp__claude_ai_Slack__slack_read_thread"
+  "agentStatus": true
 }

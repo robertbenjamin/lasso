@@ -129,6 +129,8 @@ if [[ $SRC != ${APP:A} ]]; then
     done
     ok "mods, layout and scripts"
     mv $SRC/.git $APP/.git
+    # Already at HEAD: a migration here would restore old files from git history.
+    print -l $APP/migrations/*.zsh(N:t) > $APP/.migrated
     ok "moved .git here: ${B}git -C $(home $APP) pull${N} updates lasso"
   fi
 else

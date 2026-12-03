@@ -3,7 +3,8 @@
 # (not committed). The git hooks, lasso-pull and install.sh run it. A migration exits 0 when
 # done, anything else to retry next time. It also points lasso's hooks at .githooks, and
 # copies lib/ as the hooks would have, when they point anywhere else, links new herdr-* scripts
-# into ~/.local/bin and adds new lasso shortcuts to your keys.json (lasso-keys).
+# into ~/.local/bin, drops links to renamed ones, and adds new lasso shortcuts to your keys.json
+# (lasso-keys).
 emulate -L zsh
 setopt null_glob
 source ${0:A:h}/lib.zsh
@@ -25,6 +26,9 @@ done
 if [[ -d ~/.local/bin ]]; then
   for f in $APP/bin/herdr-*; do
     [[ -e ~/.local/bin/${f:t} || -L ~/.local/bin/${f:t} ]] || ln -s $f ~/.local/bin/
+  done
+  for l in ~/.local/bin/herdr-*(@); do
+    [[ -e $l || ${$(readlink $l):h:A} != ${APP:A}/bin ]] || rm $l
   done
 fi
 # New lasso shortcuts into your keys.json. Quiet: install.sh shows what it did.

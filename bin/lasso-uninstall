@@ -30,7 +30,7 @@ if [[ -n $running ]]; then
 fi
 
 for link in ~/.local/bin/herdr-*(@N) ~/.claude/rules/herdr-agents.md(@N); do
-  if [[ ${link:A} == $APP/* ]]; then rm $link; fi
+  if [[ ${$(readlink $link):h:A}/ == $APP/* ]]; then rm $link; fi
 done
 claude plugin uninstall lasso-jump@lasso >/dev/null 2>&1 || true
 claude plugin marketplace remove lasso >/dev/null 2>&1 || true
