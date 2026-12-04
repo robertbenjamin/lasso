@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.4.0](https://github.com/robertbenjamin/lasso/compare/v0.3.0...v0.4.0) (2026-12-04)
+
+
+### Features
+
+* a lasso-herdr-update skill brings lasso up to date with a new Herdr, and only the maintainer ("maintainer": true in lasso.json) gets the behind-Herdr toast and install warning ([36a1a47](https://github.com/robertbenjamin/lasso/commit/36a1a47da3c18ef2aca9ae1cd429612a199024bd))
+* any agent with sub-agents folds in the sidebar, at every depth, not only the top parent ([2e6b3eb](https://github.com/robertbenjamin/lasso/commit/2e6b3eb4de6b85108c2b0dcbcda8140b5fb6501d))
+* GitHub tells lasso when an agent's PR changes, so its checks and reviews show at once ([888f4a6](https://github.com/robertbenjamin/lasso/commit/888f4a6f5aff84e06b093cb7dd8ca151b04668c0))
+* herdr-child opens each child in its own background tab, and --inline (the tour, or when you ask) puts it beside the parent as before ([4b8bc51](https://github.com/robertbenjamin/lasso/commit/4b8bc515f06116c2c4228c4d936ed0c5c3cd22f6))
+* lasso-herdr-update also reads herdr-core's changelog and API docs, and reports what lasso could simplify or improve without changing it ([71efcf1](https://github.com/robertbenjamin/lasso/commit/71efcf19c27c1b497c3ec388e3ddcc57e9b110c6))
+* lasso-herdr-update reads the source diff of Herdr and herdr-core: every commit, the typed mod API, hc's schema and the code ([a8e7377](https://github.com/robertbenjamin/lasso/commit/a8e7377c5e4c6b761b0319677a03764d638237b9))
+
+
+### Bug Fixes
+
+* a new agent's tab shows Auto until its first prompt is read, not Other, and the prompt is read within a second ([bea0e78](https://github.com/robertbenjamin/lasso/commit/bea0e78fb21c77d99de65c94cfabdf05be53fd7b))
+* every PR lives in one store, task.pr, with one poll and one full read ([41eb4c0](https://github.com/robertbenjamin/lasso/commit/41eb4c0844953919c276bae5a37a6af76a0d1de2))
+* every tour card in the lead's pane sits below the agent's text, or over the faded Context panel in a short window ([0a8232d](https://github.com/robertbenjamin/lasso/commit/0a8232d5a62fe5875920ba1b8f63cd6833367752))
+* herdr-agents.md keeps only runtime rules for agents, names herdr-open-work --pr, and wraps at 100 columns ([0e3f1bc](https://github.com/robertbenjamin/lasso/commit/0e3f1bc6664abffd8e15f54adaac06d69d68f3eb))
+* herdr-child takes its per-parent lock and reads sibling panes only for --inline, so children in their own tabs start in parallel ([2931a93](https://github.com/robertbenjamin/lasso/commit/2931a93e2d85ef97a5792621bd470200f21c6d84))
+* lasso-herdr-update is half as long with the same steps, and the behind-Herdr toast drops its stale terminal button ([40fc772](https://github.com/robertbenjamin/lasso/commit/40fc772877ac8375589ce1faa8f7f58330d6168e))
+* lasso-herdr-update keeps its report-only rule as its own line ([2fa595a](https://github.com/robertbenjamin/lasso/commit/2fa595a79403a8245cc8b2796f201ca2debda5de))
+* the behind-Herdr toast moves from the usage footer to lasso-data, next to the other lasso update toast ([97fd91b](https://github.com/robertbenjamin/lasso/commit/97fd91b07f52cdd69bc8b43d72189f244765e2ab))
+* the Context panel's Linear and GitHub titles fade into the card's hover color, so hovering shows no dark block at their end ([d75fbc5](https://github.com/robertbenjamin/lasso/commit/d75fbc5cea7b183944f67165323c34d786060747))
+* the Herdr clones follow Herdr 0.1.19, which changed none of their stock code ([878c092](https://github.com/robertbenjamin/lasso/commit/878c092be450bdf18cdbb93a21c729b89b7b0385))
+* the Herdr clones follow Herdr 0.1.20, which changed none of their stock code ([99e47fc](https://github.com/robertbenjamin/lasso/commit/99e47fc63aba8cccc4f7801f43810e0bb78da06b))
+* the Inbox dates each thread by when its agents last changed status in Herdr's core, so a Herdr restart no longer resets every row's age ([2a88432](https://github.com/robertbenjamin/lasso/commit/2a8843273476e8d5b2d547644460c0dcc44990ee))
+* the tour's Agents can bring in help card sits below the parent's answer, so it no longer covers the prompt the tour types ([ed8913e](https://github.com/robertbenjamin/lasso/commit/ed8913e24a287a3675dd7b2eaee0b1ebb2ad3a96))
+
 ## [0.3.0](https://github.com/robertbenjamin/lasso/compare/v0.2.0...v0.3.0) (2026-12-03)
 
 ### 📦 Claude can install lasso for you
