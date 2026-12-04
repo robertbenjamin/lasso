@@ -22,7 +22,7 @@ import {
   notify,
   appHome,
 } from "herdr";
-import { bin, worktreeRepo, focusedTerminal } from "./lib/shared.js";
+import { bin, worktreeRepo, focusedTerminal, loadConf } from "./lib/shared.js";
 import { refreshPrs } from "./prs.js";
 import { refreshSessionPrs } from "./sessions.js";
 import { refreshLinks } from "./links.js";
@@ -77,6 +77,17 @@ function notifyStuck(reason) {
         place: "tab",
       },
     },
+  });
+}
+
+async function notifyBehind() {
+  if ((await loadConf()).maintainer !== true) return;
+  const result = await exec(bin("herdr-mods-sync"), ["status", "--quiet"]).catch(() => null);
+  if (result?.code !== 1 || !result.stdout.trim()) return;
+  notify({
+    title: "lasso mods are behind Herdr",
+    body: `${result.stdout.trim()}\nAsk Claude in lasso to update lasso for Herdr.`,
+    level: "warning",
   });
 }
 
@@ -212,6 +223,7 @@ export default class LassoData extends View {
         while (Date.now() - pulled < 60 * MINUTE) await cx.sleep(5 * MINUTE);
       }
     });
+    cx.spawn(notifyBehind);
   }
 
   render() {
