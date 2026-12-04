@@ -53,16 +53,18 @@ if [[ -n $name ]]; then
   n=$name i=2; while [[ " $taken " == *" $n "* ]]; do n=$name-$i; (( i++ )); done; name=$n
 fi
 
-# One child of this parent at a time: each reads the last child's pane to go below it.
+# Inline, one child of this parent at a time: each reads the last child's pane to go below it.
 # A lock older than 30 s is from a call that was killed: take it.
-lock=${TMPDIR:-/tmp}/herdr-child-$PARENT.lock
-until mkdir $lock 2>/dev/null; do
-  (( $(date +%s) - $(stat -f %m $lock 2>/dev/null || print 0) > 30 )) && rmdir $lock 2>/dev/null || true
-  sleep 0.1
-done
-trap 'rmdir $lock 2>/dev/null' EXIT
-
-parents=$(hc ls --json | jq '[.terminals[] | {(.address): .parent}] | add // {}')
+parents='{}'
+if [[ -n $inline ]]; then
+  lock=${TMPDIR:-/tmp}/herdr-child-$PARENT.lock
+  until mkdir $lock 2>/dev/null; do
+    (( $(date +%s) - $(stat -f %m $lock 2>/dev/null || print 0) > 30 )) && rmdir $lock 2>/dev/null || true
+    sleep 0.1
+  done
+  trap 'rmdir $lock 2>/dev/null' EXIT
+  parents=$(hc ls --json | jq '[.terminals[] | {(.address): .parent}] | add // {}')
+fi
 eval "$(herdr-app ls | jq -r --arg p $PARENT --arg want "$space" --argjson parent $parents '
   (.spaces[] as $s | $s.tabs[] as $t | $t.terminals[] | select(.terminal == $p)
     | [$t.terminals[] | select($parent[.terminal] == $p and .pane) | .pane] as $kids
