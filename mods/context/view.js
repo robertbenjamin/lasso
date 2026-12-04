@@ -36,6 +36,7 @@ import {
   CONTROL,
   PAD,
   STEPS,
+  solid,
 } from "./lib/shared.js";
 
 // The label column of every card: one width, so values line up across cards and nothing moves
@@ -62,6 +63,14 @@ const kit = (t) => ({
   ...cardKit(t),
   logo: (file, color = t.muted) => svg(`mods/context/${file}.svg`).size(SLOT).text_color(color),
 });
+
+// The card a title fades in lights up on hover, so its fade must know (lib/fade-text.js).
+const cardBg = (view, t, id) => solid(view.hoverCard === id ? t.hover : t.surface, t.surface);
+const hoverCard = (view, id) => (over, cx) => {
+  if (over) view.hoverCard = id;
+  else if (view.hoverCard === id) view.hoverCard = null;
+  cx.notify();
+};
 
 // "Blocked by  ●  ABC-4398  Drop the FK": the label column fits the longest label and no
 // more, so values line up close to it. An open blocker's label is lit.
@@ -251,7 +260,9 @@ function linear(view, ui, ticketLink) {
           .child("Blocked"),
       ),
     );
-  const title = d && ui.row("issue-title").child(fadeText(d.title, t.surface, "issue-title", view));
+  const title =
+    d &&
+    ui.row("issue-title").child(fadeText(d.title, cardBg(view, t, "linear"), "issue-title", view));
   const related = d?.parent
     ? property(ui, "parent", {
         label: "Parent",
@@ -266,6 +277,7 @@ function linear(view, ui, ticketLink) {
     icon: ui.logo("linear-logo"),
     name: "Linear",
     action: unlink(view, t, "ticket"),
+    onHover: hoverCard(view, "linear"),
     cards: [[head, title, related && BREAK, related]],
     opens: [issueUrl(view, ticketLink)],
   });
@@ -292,7 +304,7 @@ function prRows(view, ui, link) {
     pr?.title &&
       ui
         .row(`pr-title-${link.key}`)
-        .child(fadeText(pr.title, t.surface, `pr-title-${link.key}`, view)),
+        .child(fadeText(pr.title, cardBg(view, t, "github"), `pr-title-${link.key}`, view)),
     BREAK,
   ];
   const facts = []; // the rows under the title, with their labels in one column
@@ -422,6 +434,7 @@ function github(view, ui, pr) {
     icon: ui.logo("github-logo", ui.t.dim),
     name: "GitHub",
     action: unlink(view, ui.t, "pr"),
+    onHover: hoverCard(view, "github"),
     cards,
   });
 }
