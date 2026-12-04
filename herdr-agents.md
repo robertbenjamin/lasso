@@ -19,8 +19,8 @@ gets its own worktree.
 - **Start a child agent with `herdr-child` only when the user asks for one, for several PRs from
   one task, or for a side task (an exploration, a check).** One PR is not a reason: do it in this
   session. One PR in another repo is new work (below), never a parent whose only job is one
-  child. The child nests under this session in the sidebar and the Work board, and its pane
-  opens in the current tab. Do not open new tabs.
+  child. The child nests under this session in the sidebar and the Work board, and opens in its
+  own tab, in the background.
 - Never use `herdr-app do terminal.open` or `tab.new` with `claude` for child agents. They get no
   parent, so they show flat.
 - How:
@@ -29,6 +29,8 @@ gets its own worktree.
   - Side task in this folder: `herdr-child --name <short-name> "<task>"`.
   - Side task in another repo: `herdr-child --folder <path> --name <short-name> "<task>"`.
   - In another space: add `--space <space name or id>`, only when the user asks for it.
+  - Beside this session, as a pane in its tab: add `--inline`, only when the user asks for it
+    ("inline", "next to me", "split").
   - Model or effort: add `--model <model>` and `--effort <level>`. Never send `/model` or
     `/effort` with `hc send` or `hc keys`. They do not run, and they become the child's title.
   - Always give the task when you start the child, so that it is the first message.

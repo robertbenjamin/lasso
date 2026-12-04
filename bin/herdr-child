@@ -2,8 +2,10 @@
 # herdr-child [options] [task]
 #
 # Start a Claude agent as a child of the agent that runs this (its hc parent), so the
-# sidebar and the Work page nest it. By default its pane goes in the caller's tab, in
-# columns of two on the right: odd children start a new column, even ones go below. Your focus stays put.
+# sidebar and the Work page nest it. It opens in its own tab, last in the caller's space, in
+# the background. Your focus stays put.
+#   --inline                 a pane in the caller's tab instead, in columns of two on the
+#                            right: odd children start a new column, even ones go below
 #   --folder DIR             work in DIR (default: the current folder)
 #   --worktree REPO BRANCH   work in a fresh worktree (herdr-worktree REPO BRANCH)
 #   --name NAME              hc name, the label until Claude names the session
@@ -21,13 +23,14 @@ setopt err_exit pipe_fail
 source ${0:A:h}/lib.zsh
 
 PARENT=${HC_TERMINAL_ID:?herdr-child: run it from a Herdr terminal (no HC_TERMINAL_ID)}
-folder=$PWD name= space= resume= model= effort= task=()
+folder=$PWD name= space= inline= resume= model= effort= task=()
 while (( $# )); do
   case $1 in
     --folder) folder=${2:a}; shift 2 ;;
     --worktree) folder=$(herdr-worktree $2 $3); [[ -n $name ]] || name=$3; shift 3 ;;
     --name) name=$2; shift 2 ;;
     --space) space=$2; shift 2 ;;
+    --inline) inline=1; shift ;;
     --resume) resume=$2; shift 2 ;;
     --model) model=$2; shift 2 ;;
     --effort) effort=$2; shift 2 ;;
@@ -37,6 +40,7 @@ while (( $# )); do
   esac
 done
 [[ -d $folder ]] || { print -u2 "herdr-child: no folder $folder"; exit 1; }
+[[ -z $space ]] || inline=
 
 # hc names: 1-32 of a-z 0-9 - _, unique among live terminals.
 if [[ -z $name ]]; then
@@ -66,12 +70,13 @@ eval "$(herdr-app ls | jq -r --arg p $PARENT --arg want "$space" --argjson paren
   (select($want != "") | "OTHER=\(first(.spaces[] | select(.id == $want or .name == $want) | .id) // "")")')"
 [[ -n $SP ]] || { print -u2 "herdr-child: $PARENT is not in the Herdr window"; exit 1; }
 
-# Another space: a new tab there, in the background. A tab id that Herdr does not know
-# becomes a new tab, and the focus stays (tab.new would focus it).
 if [[ -n $space ]]; then
   [[ -n $OTHER ]] || { print -u2 "herdr-child: no space $space"; exit 1; }
-  SP=$OTHER TB=tb$(openssl rand -hex 16)
+  SP=$OTHER
 fi
+# A tab id that Herdr does not know becomes a new tab, and the focus stays (tab.new would
+# focus it).
+[[ -n $inline ]] || TB=tb$(openssl rand -hex 16)
 
 cmd=($LASSO_CLAUDE)
 [[ -n $resume ]] && cmd+=(--resume $resume)
@@ -80,7 +85,7 @@ cmd=($LASSO_CLAUDE)
 (( $#task )) && cmd+=("${task[*]}")
 args=(--bg --json --outlive-parent --cwd $folder --label herdr.space=$SP --label herdr.tab=$TB)
 # With its tab's labels and --keep, Herdr gives the child a pane in that tab, with no focus change.
-[[ -z $space ]] && args+=(--keep)
+[[ -n $inline ]] && args+=(--keep)
 [[ -n $name ]] && args+=(--name $name)
 addr=$(hc run $args $cmd | jq -r .address)
 
@@ -135,14 +140,14 @@ new_column() {
 # Wait for Herdr to give the child its pane, even the first one: the next call (still locked
 # out) finds the last child by its pane, and without one it starts a new column.
 pane=
-if [[ -z $space ]]; then
+if [[ -n $inline ]]; then
   for i in {1..40}; do
     pane=$(pane_of $addr)
     [[ -n $pane ]] && break; sleep 0.1
   done
 fi
 # The child runs either way: a failure here must not hide its address.
-if [[ -z $space ]] && (( $#KIDS )); then
+if [[ -n $inline ]] && (( $#KIDS )); then
   read -r shown you <<<$(herdr-app status | jq -r '"\(.tab // "-") \(.focused_pane // "")"')
   you=${you:-$PANE}
   if (( $#KIDS % 2 )); then stack_below $KIDS[-1]; else new_column; fi ||

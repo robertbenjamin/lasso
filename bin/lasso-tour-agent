@@ -64,10 +64,10 @@ lead() {
   export LASSO_AGENT=${ZSH_ARGZERO:A}
   # Slowly, so you can watch each child land in its pane and in the sidebar. The scene shows
   # --worktree, as a real parent would use; the demo has one repo, so the children share it.
-  local api=$(herdr-child --name api "SHOP-43 api: back off between payment retries")
+  local api=$(herdr-child --inline --name api "SHOP-43 api: back off between payment retries")
   does "herdr-child --worktree api SHOP-43 → $api"
   sleep 1.8
-  local web=$(herdr-child --name web "SHOP-44 web: show the retry at checkout")
+  local web=$(herdr-child --inline --name web "SHOP-44 web: show the retry at checkout")
   does "herdr-child --worktree web SHOP-44 → $web"
   sleep 1
   status working "Waiting for 2 children"

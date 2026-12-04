@@ -74,7 +74,7 @@ You never type these commands. Talk to the parent in plain words, and the rules 
 ```
 parent agent                              child agent (t7)
 ────────────                              ────────────────
-herdr-child "fix the flaky test"    ──▶   starts in a split pane
+herdr-child "fix the flaky test"    ──▶   starts in its own tab
 hc wait --children all              ◀──   done, or blocked
 hc read t7                          ◀──   its screen and history
 hc send t7 "also update the docs"   ──▶   typed into its prompt
