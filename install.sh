@@ -221,8 +221,9 @@ if [[ $connect == *✗* ]] && { [[ -z $ask ]] || ! $APP/bin/herdr-connect >/dev/
   print "  ${D}Not connected yet, so those features are off. Connect any time: ${B}herdr-connect${N}"
 fi
 
-$APP/bin/herdr-mods-sync status --quiet >/dev/null 2>&1 \
-  || warn "some lasso mods are based on an older Herdr: run ${B}herdr-mods-sync merge${N}"
+if [[ $($APP/bin/herdr-conf maintainer) == true ]] && ! $APP/bin/herdr-mods-sync status --quiet >/dev/null 2>&1; then
+  warn "some lasso mods are based on an older Herdr: ask Claude in lasso to update lasso for Herdr"
+fi
 [[ :$PATH: == *:$HOME/.local/bin:* ]] \
   || warn "put ~/.local/bin in your PATH ${D}(fish: fish_add_path ~/.local/bin, zsh: add it in ~/.zshrc)${N}"
 

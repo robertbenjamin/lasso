@@ -103,6 +103,7 @@ See [`lasso.example.json`](lasso.example.json).
 | `autoUpdate`  | `false` stops Herdr pulling lasso by itself.                                                                                                     |
 | `ticketWord`  | The word your PR titles use when there is no ticket (for example `TECH`). The inbox leaves it out.                                               |
 | `agentStatus` | `false` stops lasso asking its agents to end a turn with a status ([`agent-status.md`](agent-status.md)).                                        |
+| `maintainer`  | `true` warns when lasso's Herdr clones are behind Herdr. Only for whoever merges Herdr updates into lasso.                                       |
 
 </details>
 

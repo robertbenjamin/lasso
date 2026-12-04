@@ -1,7 +1,7 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { theme, run, exec, layout, updates, notify, appHome } from "herdr";
-import { bin, find, tourVeil } from "./lib/shared.js";
+import { bin, find, tourVeil, loadConf } from "./lib/shared.js";
 
 // The layout gives this block 141px: 1 border + 4 top + 4 rows of 32 + 8 bottom.
 
@@ -43,11 +43,12 @@ export default class ClaudeFooter extends View {
     const sync = `${appHome()}/bin/herdr-mods-sync`;
     cx.spawn(async () => {
       try {
+        if ((await loadConf()).maintainer !== true) return;
         const result = await exec(sync, ["status", "--quiet"]);
         if (result.code !== 1 || !result.stdout.trim()) return;
         notify({
           title: "lasso mods are behind Herdr",
-          body: `${result.stdout.trim()}\nRun herdr-mods-sync merge.`,
+          body: `${result.stdout.trim()}\nAsk Claude in lasso to update lasso for Herdr.`,
           level: "warning",
           action: {
             name: "terminal.open",
