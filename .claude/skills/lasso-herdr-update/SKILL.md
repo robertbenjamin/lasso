@@ -1,6 +1,6 @@
 ---
 name: lasso-herdr-update
-description: Bring lasso up to date with a new Herdr or herdr-core release. Merges Herdr's stock mod changes into lasso's clones, then reads both changelogs and API doc diffs and reports what lasso could use to get simpler or better, without changing it. Use when the user says "herdr updated", "herdr-core updated", "update lasso for Herdr", "lasso mods are behind Herdr", or "/lasso-herdr-update".
+description: Bring lasso up to date with a new Herdr or herdr-core release. Merges Herdr's stock mod changes into lasso's clones, then reads both changelogs and source diffs and reports what lasso could use to get simpler or better, without changing it. Use when the user says "herdr updated", "herdr-core updated", "update lasso for Herdr", "lasso mods are behind Herdr", or "/lasso-herdr-update".
 ---
 
 # Update lasso for a new Herdr
@@ -29,12 +29,19 @@ there, whatever folder Claude runs in. Its `mods/` must be clean, or the merge r
    - Conflict markers: resolve as Herdr's new code plus lasso's one-line hooks (CLAUDE.md,
      "Stock clones"). Keep lasso's edits in its own files, not in `main.js`.
    - A check fails: fix it before going on.
-3. Read every change between the old and new versions:
-   - Herdr notes: `~/.config/herdr-app/update-notes-cache.md`, every section above the old
-     version. API docs: `git -C ~/.cache/lasso/herdr-app diff v<old> v<new> -- defaults/AGENTS.md docs/`.
-   - herdr-core notes: the new sections of its `CHANGELOG.md`. API docs: clone or fetch
-     `https://github.com/herdrdev/herdr-core` into `~/.cache/lasso/herdr-core`, then
-     `git diff v<old> v<new> -- AGENTS.md docs/ skills/ schema/`.
+3. Read every change between the old and new versions, from the source of both parts. Herdr
+   is in `~/.cache/lasso/herdr-app` (the merge fetched it). Clone or fetch
+   `https://github.com/herdrdev/herdr-core` into `~/.cache/lasso/herdr-core`. In each repo:
+   - Notes: Herdr's are in `~/.config/herdr-app/update-notes-cache.md` (every section above the
+     old version), herdr-core's in its `CHANGELOG.md`.
+   - Every commit: `git log --format='%h %s' v<old>..v<new>`. It shows what the notes leave out.
+   - The API, exactly: Herdr `api/herdr.d.ts api/gpui-kit.d.ts` (the mod API), herdr-core
+     `schema/hc.openrpc.json` (what `hc` and apps can call). Plus the docs: Herdr
+     `defaults/AGENTS.md docs/`, herdr-core `AGENTS.md docs/ skills/`.
+   - The code: `git diff --stat v<old>..v<new>`, then the diffs of the commits that touch what
+     lasso uses. Skip tests, lockfiles, `vendor/` and other platforms' code.
+   - A diff over about 5,000 lines: give each part to a subagent with step 4's search list,
+     and use its findings.
 4. Look for what lasso could use. For each new feature or fix, search lasso (`bin/`, `lib/`,
    `mods/`, `herdr-agents.md`) for code it would replace or improve:
    - polling, timers or retries that a new event, subscription or wait could replace;
