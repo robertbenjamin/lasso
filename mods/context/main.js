@@ -6,7 +6,16 @@ import { terminals, focused, theme, shared, layout, props } from "herdr";
 import { setLink } from "./sources.js";
 import { panel } from "./view.js";
 import { demoView, sampleFor } from "./demo.js";
-import { find, loadConf, focusedTerminal, linksOf, parse, slotOf } from "./lib/shared.js";
+import {
+  find,
+  loadConf,
+  focusedTerminal,
+  linksOf,
+  parse,
+  slotOf,
+  yourPrs,
+  fullPrs,
+} from "./lib/shared.js";
 
 const shown = () => {
   const root = layout(),
@@ -28,8 +37,6 @@ const PLACEHOLDER = {
   slack: "Paste a Slack thread link",
 };
 
-const yourPrs = () => shared("task.prs")?.list ?? [];
-
 export default class Context extends View {
   init(_props, cx) {
     const demo = props()?.demo;
@@ -39,7 +46,7 @@ export default class Context extends View {
     }
     this.issues = {}; // task.issues (mods/lasso-data): ABC-123 -> { data }
     this.listScroll = ScrollHandle.new(); // the list's scroll, for the tour's sparkle
-    this.prs = {}; // task.prCards (mods/lasso-data): url -> { data }
+    this.prs = {}; // task.pr (lib/prs.js fullPrs): lowercase url -> GitHub's full answer
     // Adding a link: the slot whose field is open, and the field of each slot.
     this.adding = null;
     this.fields = Object.fromEntries(
@@ -217,17 +224,16 @@ export default class Context extends View {
       latest = ofAgent("task.latest");
     // mods/lasso-data reads every agent's ticket, so another agent's shows at once.
     this.issues = shared("task.issues")?.byId ?? {};
-    this.prs = Object.fromEntries(
-      Object.entries(shared("task.prCards")?.byUrl ?? {}).map(([url, data]) => [url, { data }]),
-    );
     const linkKey = JSON.stringify([
       this.agent && this.withPending(this.agent).labels,
       (shared("task.links") ?? {})[this.agent?.address],
     ]);
-    const vmKey = `${this.ver}|${shared("task.prs")?.at}|${this.agent?.address}|${recap?.at}|${latest?.at}|${linkKey}|${shared("task.issues")?.at}|${shared("task.prCards")?.at}`;
+    const store = shared("task.pr");
+    const vmKey = `${this.ver}|${store?.at}|${this.agent?.address}|${recap?.at}|${latest?.at}|${linkKey}|${shared("task.issues")?.at}`;
     if (vmKey !== this.vmKey) {
       this.vmKey = vmKey;
-      const mine = new Map(yourPrs().map((pr) => [pr.url.toLowerCase(), pr]));
+      this.prs = fullPrs(store);
+      const mine = new Map(yourPrs(store).map((pr) => [pr.url.toLowerCase(), pr]));
       this.vm = {
         ...(this.agent
           ? this.model(this.agent)

@@ -16,7 +16,7 @@ import {
   threadsOf,
   threadPrs,
   threadPrint,
-  withDetails,
+  yourPrs,
   statusOf,
   title,
   liveTitle,
@@ -157,7 +157,7 @@ export function inboxRows() {
     allSpaces.flatMap((space) => space.tabs.map((tab) => [tab.id, { tab, space }])),
   );
   const leads = leadPanes(allPanes);
-  const prs = withDetails(shared("task.prs")?.list ?? [], shared("task.prDetails") ?? {});
+  const prs = yourPrs();
   const titles = shared("task.titles") ?? {};
   const briefs = shared("task.briefs") ?? {},
     screens = shared("task.screens") ?? {};

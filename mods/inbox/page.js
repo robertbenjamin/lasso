@@ -563,7 +563,7 @@ export function inbox(view, t) {
 }
 
 export function bar(t) {
-  const fetched = shared("task.prs") ?? {};
+  const fetched = shared("task.prPoll") ?? {};
   const { needs, total } = summary();
   return h_flex()
     .size_full()

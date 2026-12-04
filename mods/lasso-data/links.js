@@ -5,7 +5,7 @@
 // with it.
 
 import { panes, terminals, shared, setShared, exec } from "herdr";
-import { detectLinks, startLinks, worktreeRepo } from "./lib/shared.js";
+import { detectLinks, startLinks, worktreeRepo, yourPrs } from "./lib/shared.js";
 
 const USER_MESSAGE = '"message":{"role":"user","content":"';
 
@@ -27,7 +27,7 @@ async function readStart(path) {
 
 export async function refreshLinks() {
   const old = shared("task.links") ?? {};
-  const prs = shared("task.prs")?.list ?? [];
+  const prs = yourPrs();
   const made = shared("task.sessionPrs") ?? {};
   const titles = shared("task.titles") ?? {};
   const transcripts = shared("task.transcripts") ?? {};

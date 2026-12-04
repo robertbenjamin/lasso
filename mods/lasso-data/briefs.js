@@ -15,10 +15,10 @@ import {
   threadPrs,
   threadPrint,
   settled,
-  withDetails,
+  yourPrs,
 } from "./lib/shared.js";
 import { readSession, oneLine } from "./titles.js";
-import { refreshPrDetails } from "./prdetails.js";
+import { readInFull } from "./pr.js";
 import { threadSlack, forgetGone } from "./slack.js";
 import { ticketsOf } from "./tickets.js";
 import { parseHandoff } from "./handoff.js";
@@ -210,12 +210,13 @@ export async function refreshBriefs() {
   const agents = liveAgents();
   const screens = shared("task.screens") ?? {};
   const paths = shared("task.transcripts") ?? {};
-  const { list = [] } = shared("task.prs") ?? {};
   const focus = focusedTerminal()?.address;
   const inFocus = (members) => members.some(({ agent }) => agent.address === focus);
   const threads = threadsOf(agents).sort((a, b) => inFocus(b) - inFocus(a));
-  const inThreads = threads.flatMap((members) => threadPrs(members, list));
-  const prs = withDetails(list, await refreshPrDetails(inThreads).catch(() => ({})));
+  // A brief names a PR's failed checks and open review threads: only a full read has them.
+  const inThreads = threads.flatMap((members) => threadPrs(members, yourPrs()));
+  await readInFull(inThreads.map((pr) => pr.url)).catch(() => null);
+  const prs = yourPrs();
 
   const saved = shared("task.briefs") ?? {};
   const roots = new Set(threads.map((members) => members[0].agent.address));

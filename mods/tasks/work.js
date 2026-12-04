@@ -18,6 +18,8 @@ import {
   KINDS,
   AUTO,
   linksOf,
+  yourPrs,
+  reviewPrs,
 } from "./lib/shared.js";
 
 const [SHIP, REVIEW, SIDE] = KINDS;
@@ -80,7 +82,8 @@ export function context(allPanes = panes()) {
     if (!current || (feature && !isFeatureBranch(current.branch)))
       tabBranchPane.set(pane.tab, pane);
   }
-  const { list: prs = [], reviews = [] } = shared("task.prs") ?? {};
+  const prs = yourPrs(),
+    reviews = reviewPrs();
   const prOfPane = (pane) => prForBranch(prs, pane?.branch, worktreeRepo(pane?.cwd));
   const manual = shared("sidebar.kind") ?? {};
   const titles = shared("task.titles") ?? {};

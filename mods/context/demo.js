@@ -114,31 +114,29 @@ const DEMOS = {
       },
     },
     prs: {
-      [prLink(571).url]: {
-        data: pr(571, "fix: approve automerge PRs with the bot-approver app", {
-          reviewDecision: "CHANGES_REQUESTED",
-          latestReviews: {
-            nodes: [
-              { state: "CHANGES_REQUESTED", url: "https://github.com", author: { login: "ana" } },
-            ],
-          },
-          reviewThreads: {
-            nodes: [thread("https://github.com", "ana"), thread("https://github.com", "bo")],
-          },
-          labels: {
-            nodes: [
-              { name: "ready-for-review", color: "2da44e" },
-              { name: "backend", color: "5e6ad2" },
-            ],
-          },
-          commits: rollup("FAILURE", [
-            check("test", "FAILURE", true),
-            check("lint", "SUCCESS", true),
-            check("build", "SUCCESS"),
-            check("e2e", null, false, "IN_PROGRESS"),
-          ]),
-        }),
-      },
+      [prLink(571).url]: pr(571, "fix: approve automerge PRs with the bot-approver app", {
+        reviewDecision: "CHANGES_REQUESTED",
+        latestReviews: {
+          nodes: [
+            { state: "CHANGES_REQUESTED", url: "https://github.com", author: { login: "ana" } },
+          ],
+        },
+        reviewThreads: {
+          nodes: [thread("https://github.com", "ana"), thread("https://github.com", "bo")],
+        },
+        labels: {
+          nodes: [
+            { name: "ready-for-review", color: "2da44e" },
+            { name: "backend", color: "5e6ad2" },
+          ],
+        },
+        commits: rollup("FAILURE", [
+          check("test", "FAILURE", true),
+          check("lint", "SUCCESS", true),
+          check("build", "SUCCESS"),
+          check("e2e", null, false, "IN_PROGRESS"),
+        ]),
+      }),
     },
     recap: {
       summary: "PR open, smaller token scope asked",
@@ -160,16 +158,14 @@ const DEMOS = {
     },
     issues: { "API-130": { data: issue("API-130", "Create drafts in an async job", S.review) } },
     prs: {
-      [prLink(590).url]: {
-        data: pr(590, "feat: create drafts in an async job", {
-          reviewDecision: "APPROVED",
-          baseRefName: "api-129-queue",
-          commits: rollup("PENDING", [
-            check("test", null, true, "IN_PROGRESS"),
-            check("lint", "SUCCESS", true),
-          ]),
-        }),
-      },
+      [prLink(590).url]: pr(590, "feat: create drafts in an async job", {
+        reviewDecision: "APPROVED",
+        baseRefName: "api-129-queue",
+        commits: rollup("PENDING", [
+          check("test", null, true, "IN_PROGRESS"),
+          check("lint", "SUCCESS", true),
+        ]),
+      }),
     },
     mine: [
       {
@@ -193,42 +189,40 @@ const DEMOS = {
       },
     },
     prs: {
-      [prLink(1182).url]: {
-        data: pr(1182, "fix: drop the html to markdown conversion", {
-          state: "MERGED",
-          reviewDecision: "APPROVED",
-          mergedAt: new Date(NOW - 3600000).toISOString(),
-          labels: { nodes: [{ name: "ready-for-review", color: "2da44e" }] },
-          mergeCommit: {
-            checkSuites: {
-              nodes: [
-                {
-                  status: "COMPLETED",
-                  conclusion: "SUCCESS",
-                  workflowRun: {
-                    url: "https://github.com",
-                    event: "push",
-                    workflow: { name: "Release" },
-                  },
+      [prLink(1182).url]: pr(1182, "fix: drop the html to markdown conversion", {
+        state: "MERGED",
+        reviewDecision: "APPROVED",
+        mergedAt: new Date(NOW - 3600000).toISOString(),
+        labels: { nodes: [{ name: "ready-for-review", color: "2da44e" }] },
+        mergeCommit: {
+          checkSuites: {
+            nodes: [
+              {
+                status: "COMPLETED",
+                conclusion: "SUCCESS",
+                workflowRun: {
+                  url: "https://github.com",
+                  event: "push",
+                  workflow: { name: "Release" },
                 },
-                {
-                  status: "COMPLETED",
-                  conclusion: "SUCCESS",
-                  workflowRun: {
-                    url: "https://github.com",
-                    event: "push",
-                    workflow: { name: "Deploy" },
-                  },
+              },
+              {
+                status: "COMPLETED",
+                conclusion: "SUCCESS",
+                workflowRun: {
+                  url: "https://github.com",
+                  event: "push",
+                  workflow: { name: "Deploy" },
                 },
-              ],
-            },
+              },
+            ],
           },
-          commits: rollup("SUCCESS", [
-            check("test", "SUCCESS", true),
-            check("lint", "SUCCESS", true),
-          ]),
-        }),
-      },
+        },
+        commits: rollup("SUCCESS", [
+          check("test", "SUCCESS", true),
+          check("lint", "SUCCESS", true),
+        ]),
+      }),
     },
   }),
   empty: () => ({ vm: { ticket: null, pr: null, slack: null, more: [] } }),
@@ -249,17 +243,15 @@ const DEMOS = {
       },
     },
     prs: {
-      [prLink(128).url]: {
-        data: pr(128, "fix: back off between payment retries", {
-          labels: { nodes: [{ name: "ready-for-review", color: "2da44e" }] },
-          reviewThreads: { nodes: [thread("https://github.com", "ana")] },
-          commits: rollup("PENDING", [
-            check("test", "SUCCESS", true),
-            check("lint", "SUCCESS", true),
-            check("e2e", null, false, "IN_PROGRESS"),
-          ]),
-        }),
-      },
+      [prLink(128).url]: pr(128, "fix: back off between payment retries", {
+        labels: { nodes: [{ name: "ready-for-review", color: "2da44e" }] },
+        reviewThreads: { nodes: [thread("https://github.com", "ana")] },
+        commits: rollup("PENDING", [
+          check("test", "SUCCESS", true),
+          check("lint", "SUCCESS", true),
+          check("e2e", null, false, "IN_PROGRESS"),
+        ]),
+      }),
     },
     recap: {
       summary: "Checkout test fixed, backoff PR open",

@@ -37,6 +37,7 @@ import {
   PAD,
   STEPS,
   solid,
+  reviewPrs,
 } from "./lib/shared.js";
 
 // The label column of every card: one width, so values line up across cards and nothing moves
@@ -102,7 +103,7 @@ function status(ui, id, { text, tone, url }) {
 
 // GitHub's answer when we have it (fresher), else the tasks mod's list.
 function prOf(view, link) {
-  const prData = view.prs[link.url]?.data;
+  const prData = view.prs[link.url.toLowerCase()];
   if (!prData) return view.vm.mine.get(link.url.toLowerCase()) ?? null;
   return {
     title: prData.title,
@@ -288,7 +289,7 @@ function linear(view, ui, ticketLink) {
 // it is stacked on, when it has them. The next step above links to the exact comment or check.
 function prRows(view, ui, link) {
   const { t } = ui,
-    prData = view.prs[link.url]?.data,
+    prData = view.prs[link.url.toLowerCase()],
     pr = prOf(view, link),
     look = pr && prLook(t, pr);
   const out = [
@@ -311,9 +312,7 @@ function prRows(view, ui, link) {
   // Review: the state, and on the right the most urgent extra; the hover has every line with
   // its names. Merged: where its release and deploy stand.
   // A PR you were asked to review, or reviewed (your PR list's reviews).
-  const asked = (shared("task.prs")?.reviews ?? []).some(
-      (pr) => pr.url.toLowerCase() === link.url.toLowerCase(),
-    ),
+  const asked = reviewPrs().some((pr) => pr.url.toLowerCase() === link.url.toLowerCase()),
     review = reviewSummary(prData, asked && !prData?.viewerLatestReview),
     deploy = afterMerge(prData)[0];
   if (review)
@@ -753,7 +752,7 @@ function conversation(view, ui) {
 }
 
 function next(view, ui, pr, ticketData) {
-  const prData = pr ? view.prs[pr.url]?.data : null;
+  const prData = pr ? view.prs[pr.url.toLowerCase()] : null;
   const step = nextStep({
     pr: prData,
     stack: pr && stackLine(prData, [...view.vm.mine.values()], pr.repo),

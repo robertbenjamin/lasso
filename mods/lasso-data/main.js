@@ -3,8 +3,8 @@
 // block of the layout. Herdr calls render() on every change in the app, so render() reacts at
 // once; the loops' timers are only the fallback for what changes outside the app (GitHub).
 //
-// Shared state: prs.js, prdetails.js, sessions.js, titles.js, recaps.js, briefs.js, screens.js,
-// links.js, issues.js, prcards.js, channels.js and slack.js list what they write.
+// Shared state: pr.js, sessions.js, titles.js, recaps.js, briefs.js, screens.js, links.js,
+// issues.js, channels.js and slack.js list what they write.
 // It reads:
 //   inbox.refreshPrs  a time: fetch the PRs now (the Inbox's refresh button)
 
@@ -14,6 +14,7 @@ import {
   spaces,
   terminals,
   shared,
+  setShared,
   exec,
   checking,
   setBadge,
@@ -23,12 +24,11 @@ import {
   appHome,
 } from "herdr";
 import { bin, worktreeRepo, focusedTerminal, loadConf } from "./lib/shared.js";
-import { refreshPrs } from "./prs.js";
+import { pollPrs, refreshPr, refreshDue, linkedPrs } from "./pr.js";
 import { refreshSessionPrs } from "./sessions.js";
 import { refreshLinks } from "./links.js";
 import { refreshChannels, linkedChannels } from "./channels.js";
 import { refreshIssues, linkedTickets } from "./issues.js";
-import { refreshPrCards, linkedPrs } from "./prcards.js";
 import { refreshTitles } from "./titles.js";
 import { refreshRecaps, refreshLatest } from "./recaps.js";
 import { refreshBriefs } from "./briefs.js";
@@ -98,13 +98,16 @@ export default class LassoData extends View {
     if (!this.ready) return;
     this.asked = shared("inbox.refreshPrs") ?? 0;
     this.working = new Set();
+    // What task.pr replaced: gone from the saved state too.
+    for (const key of ["task.prs", "task.prCards", "task.prDetails"])
+      if (shared(key) != null) setShared(key, null);
 
     // Each job is a loop that awaits its run before it sleeps, so a slow run never overlaps
     // the next one.
 
     // PRs first: a tab with a PR uses its title, so it needs no title call.
     cx.spawn(async (cx) => {
-      await refreshPrs();
+      await pollPrs();
       for (;;) {
         if (shown()) {
           await refreshTitles().catch(() => null);
@@ -150,7 +153,7 @@ export default class LassoData extends View {
       for (;;) {
         await nap(cx, "prs", 15000);
         if (shown()) {
-          await refreshPrs();
+          await refreshPr(await pollPrs()).catch(() => null);
           await refreshLinks().catch(() => null);
         }
       }
@@ -173,11 +176,11 @@ export default class LassoData extends View {
       }
     });
 
-    // The agents' PRs as the Context panel shows them: a PR just linked at once.
+    // The agents' PRs in full: a PR just linked at once.
     cx.spawn(async (cx) => {
       for (;;) {
-        if (shown()) await refreshPrCards().catch(() => null);
-        await nap(cx, "prCards", 15000);
+        if (shown()) await refreshDue().catch(() => null);
+        await nap(cx, "prData", 15000);
       }
     });
 
@@ -267,8 +270,8 @@ export default class LassoData extends View {
     this.channels = channels;
     const prs = `${linkedPrs()
       .map((link) => link.url)
-      .join(",")}|${shared("task.prs")?.at}`;
-    if (prs !== this.prs) wake.prCards?.();
+      .join(",")}|${shared("task.prPoll")?.at}`;
+    if (prs !== this.prs) wake.prData?.();
     this.prs = prs;
     const tickets = linkedTickets().join(",");
     if (tickets !== this.tickets) wake.issues?.();
