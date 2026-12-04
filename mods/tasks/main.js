@@ -191,7 +191,6 @@ export default class Agents extends View {
   }
 
   subRow(t, s, shown, compact) {
-    return L.subRow(this, t, s, shown); // lasso: its own sub-agent row
     const k = s.t;
     const st = kidStatus(k, this.listed);
     const pic = icon(k.program, 14, t.foreground);
@@ -266,6 +265,7 @@ export default class Agents extends View {
       const subs = collapsed ? [] : this.tree(all, a.address);
       const r = row(a, i, subs);
       if (this.folded.has(a.address)) return [r];
+      return [r, ...L.subRows(this, t, subs, shown, fold)]; // lasso: a sub-agent with sub-agents folds too
       return [r, ...subs.map((s) => this.subRow(t, s, shown, byPriority))];
     };
 

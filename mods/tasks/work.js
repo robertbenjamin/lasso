@@ -150,6 +150,21 @@ export const spaceLabel = (spaceName, cwd) => {
   return repoAlias(folder === spaceName ? repo : spaceName);
 };
 
+// The sub-rows that no folded row above hides, each with its own sub-agents for its chevron.
+export function openSubs(subs, folded) {
+  const byAddress = new Map(subs.map((s) => [s.t.address, s.t]));
+  const above = new Map(
+    subs.map((s) => {
+      const up = [];
+      for (let p = byAddress.get(s.t.parent); p; p = byAddress.get(p.parent)) up.push(p.address);
+      return [s.t.address, up];
+    }),
+  );
+  return subs
+    .filter((s) => !above.get(s.t.address).some((a) => folded.has(a)))
+    .map((s) => ({ ...s, kids: subs.filter((d) => above.get(d.t.address).includes(s.t.address)) }));
+}
+
 export const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
 
 // Never the PR's title: the PR shows as a chip.

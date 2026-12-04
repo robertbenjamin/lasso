@@ -18,7 +18,16 @@ import {
   shared,
   setShared,
 } from "herdr";
-import { RANK, setKind, carryKinds, kindOf, context, childLabel, spaceLabel } from "./work.js";
+import {
+  RANK,
+  setKind,
+  carryKinds,
+  kindOf,
+  context,
+  childLabel,
+  spaceLabel,
+  openSubs,
+} from "./work.js";
 import { shortTitle } from "./titles.js";
 import { spaceCard, statusIcon, icon, forget } from "./look.js";
 import {
@@ -528,8 +537,11 @@ export function row(
     .when(Boolean(agent.pinned), (el) => el.child(unpinButton(t, agent)));
 }
 
-// `sub` is the stock { t: terminal, lines: tree lines }.
-export function subRow(view, t, sub, shown) {
+export const subRows = (view, t, subs, shown, fold) =>
+  openSubs(subs, view.folded).map((s) => subRow(view, t, s, shown, fold));
+
+// `sub` is the stock { t: terminal, lines: tree lines }, plus `kids`: its own sub-agents.
+function subRow(view, t, sub, shown, fold) {
   const kid = sub.t;
   const pane = view.paneOf?.get(kid.address);
   const status = statusOf({ status: view.listed.get(kid.address) }, kid);
@@ -588,6 +600,7 @@ export function subRow(view, t, sub, shown) {
         .tooltip(kid.name || kid.address)
         .child(own.text || kid.name || kid.template || kid.program?.name || kid.address),
     )
+    .when(sub.kids.length > 0, (el) => el.child(fold(kid, sub.kids)))
     .when(Boolean(own.pr), (el) => el.child(div().mx(6).child(prChip(t, own.pr))));
 }
 
