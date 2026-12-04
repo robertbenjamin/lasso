@@ -34,7 +34,7 @@ The repo is `~/.config/herdr-app` itself. Its `.gitignore` lets in only lasso's 
   `herdr-mods-sync share` copies `lib/` into each mod as `mods/<mod>/lib/` (git ignores the
   copies; `install.sh` and `npm test` make them). Edit `lib/`, never a copy.
 - **After a Herdr update.** Ask Claude in lasso to update lasso for Herdr: the
-  `lasso-herdr-update` skill merges the stock changes, reads Herdr's notes and pushes. With
+  `lasso-herdr-update` skill merges the stock changes and reports what lasso could use. With
   `"maintainer": true` in `lasso.json`, Herdr shows a toast when the clones are behind.
 - **Breaking changes.** When a change would break an existing install (a renamed layout, mod,
   key section or `lasso.json` key), add `migrations/<next number>-<what>.zsh` in the same
