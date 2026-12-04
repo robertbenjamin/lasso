@@ -7,6 +7,7 @@
 
 import { terminals, shared, setShared, exec } from "herdr";
 import { fetchPrs, deployFinal, linksOf, focusedTerminal, isFull, parse } from "./lib/shared.js";
+import { hears, MAX_HEARD } from "./prevents.js";
 
 const MINUTE = 60000;
 const SUMMARY = `number title url headRefName isDraft reviewDecision mergeable updatedAt state repository { name }
@@ -129,9 +130,9 @@ export async function refreshPr(urls, now = Date.now()) {
   }
 }
 
-// When a PR an agent works on is read again. The poll says when one of yours changed, so
-// those wait longer. Running checks, sooner; a merged one until its deploy settles; a closed
-// one, never.
+// When a PR an agent works on is read again. A merged one until its deploy settles; a closed
+// one, never. An open one GitHub tells us about (prevents.js) only as a safety net. Else on
+// a timer: running checks, sooner; one of yours later, as the poll says when it changed.
 function due(link, entry, now, focused) {
   const last = read.get(lower(link.url));
   if (!last) return true;
@@ -140,6 +141,7 @@ function due(link, entry, now, focused) {
   if (!isFull(data)) return age > MINUTE;
   if (data.state === "MERGED") return !deployFinal(data) && age > MINUTE;
   if (data.state === "CLOSED") return false;
+  if (hears(link.url)) return age > 5 * MINUTE;
   const checksRun = ["PENDING", "EXPECTED"].includes(checks(data));
   if (focused) return age > (checksRun ? 30000 : MINUTE);
   return age > (checksRun ? MINUTE : entry.mine ? 5 * MINUTE : 2 * MINUTE);
@@ -157,6 +159,16 @@ export async function refreshDue(now = Date.now()) {
       todo.map((link) => link.url),
       now,
     );
+}
+
+// The open PRs the agents work on: the ones worth a listener (prevents.js).
+export function openLinked() {
+  const byUrl = shared("task.pr")?.byUrl ?? {};
+  const closed = (url) => ["MERGED", "CLOSED"].includes(byUrl[keyIn(byUrl, url)]?.data?.state);
+  return linkedPrs()
+    .map((link) => link.url)
+    .filter((url) => !closed(url))
+    .slice(0, MAX_HEARD);
 }
 
 // Before a brief reads these PRs: the ones not read in full yet.

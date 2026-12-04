@@ -24,7 +24,8 @@ import {
   appHome,
 } from "herdr";
 import { bin, worktreeRepo, focusedTerminal, loadConf } from "./lib/shared.js";
-import { pollPrs, refreshPr, refreshDue, linkedPrs } from "./pr.js";
+import { pollPrs, refreshPr, refreshDue, linkedPrs, openLinked } from "./pr.js";
+import { hearPrs, hearsAny } from "./prevents.js";
 import { refreshSessionPrs } from "./sessions.js";
 import { refreshLinks } from "./links.js";
 import { refreshChannels, linkedChannels } from "./channels.js";
@@ -149,9 +150,10 @@ export default class LassoData extends View {
       }
     });
 
+    // Which PRs exist. Slower while GitHub tells us about the agents' PRs.
     cx.spawn(async (cx) => {
       for (;;) {
-        await nap(cx, "prs", 15000);
+        await nap(cx, "prs", hearsAny() ? MINUTE : 15000);
         if (shown()) {
           await refreshPr(await pollPrs()).catch(() => null);
           await refreshLinks().catch(() => null);
@@ -179,7 +181,15 @@ export default class LassoData extends View {
     // The agents' PRs in full: a PR just linked at once.
     cx.spawn(async (cx) => {
       for (;;) {
-        if (shown()) await refreshDue().catch(() => null);
+        if (shown()) {
+          await refreshDue().catch(() => null);
+          // A hidden window listens to nothing: what it missed is read when it shows again.
+          hearPrs(
+            cx,
+            () => (shown() ? openLinked() : []),
+            (url) => refreshPr([url]).catch(() => null),
+          );
+        }
         await nap(cx, "prData", 15000);
       }
     });
