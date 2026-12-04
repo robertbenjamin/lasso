@@ -23,7 +23,7 @@ there, whatever folder Claude runs in. Its `mods/` must be clean, or the merge r
    - Herdr: `herdr-mods-sync status`. Old version: the clones' `cloned_from.version`.
    - herdr-core: releases dated after the last check, in
      `gh api repos/herdrdev/herdr-core/contents/CHANGELOG.md -H "Accept: application/vnd.github.raw"`.
-     Neither has anything new: say so and stop.
+   - Neither has anything new: say so and stop.
 2. Herdr behind: `herdr-mods-sync merge`. It fetches Herdr's source into
    `~/.cache/lasso/herdr-app` and runs `herdr-app check` on each clone.
    - Conflict markers: resolve as Herdr's new code plus lasso's one-line hooks (CLAUDE.md,
@@ -41,7 +41,7 @@ there, whatever folder Claude runs in. Its `mods/` must be clean, or the merge r
    - a workaround for a bug Herdr or herdr-core now fixed;
    - something lasso builds by hand that Herdr now offers (an API, a setting, an `hc` flag);
    - a new feature that would make a lasso feature nicer for the person using it.
-     **Report only. Change nothing for these**, not even a small one.
+   - **Report only. Change nothing for these**, not even a small one.
 5. Herdr merged: run the checks in CONTRIBUTING.md, "Test". Commit only the clone files, by
    name (a glob like `mods/*/mod.json` also catches Herdr's own ignored mods). Message:
    `fix: the Herdr clones follow Herdr <new>, <what changed in a few words>`. Push to `main`.
