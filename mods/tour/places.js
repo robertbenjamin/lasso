@@ -60,7 +60,8 @@ function frame() {
     // The panel sits this far in from the window's edge (the margin right of the sheet).
     inset: px("panel") ? px("sheet-right-margin") : 0,
     tabs: px("tabs"),
-    status: px("work-bottom"),
+    // The margin under the work.
+    foot: px("work-bottom"),
     // A folded section is its header's px (lib/section.js); the open ones share the rest.
     agents: top + spacesHeight(node, weight, lists),
   };
@@ -80,7 +81,7 @@ function card(place, at) {
   if (place?.startsWith("below:")) {
     const y = at.tabs + FIRST_LINE + (Number(place.split(":")[1]) + 2) * TERMINAL_LINE;
     // Not the card's real height: that is known only after it opens, and would move it.
-    if (y + CARD_HEIGHT + MARGIN <= at.height - at.status || !at.panel)
+    if (y + CARD_HEIGHT + MARGIN <= at.height - at.foot || !at.panel)
       return { x: at.sidebar + MARGIN, y };
     // A short window: over the Context panel, which these steps fade, not over the agent's text.
     return { x: at.width - at.inset - at.panel + (at.panel - CARD_WIDTH) / 2, y: at.tabs + MARGIN };
@@ -99,7 +100,7 @@ export function main(whole) {
     x: at.sidebar,
     y: at.tabs,
     width: at.width - at.sidebar - at.panel - at.inset,
-    height: at.height - at.tabs - at.status,
+    height: at.height - at.tabs - at.foot,
   };
 }
 
@@ -136,7 +137,7 @@ function locate(target, place) {
   // "kid" is a child's first line, "type" its prompt once its scene has run.
   if (kind === "kid" || kind === "type") {
     const right = at.width - at.panel,
-      bottom = at.height - at.status,
+      bottom = at.height - at.foot,
       lower = Number(value) > 0;
     return {
       x: (at.sidebar + right) / 2 - 6,
