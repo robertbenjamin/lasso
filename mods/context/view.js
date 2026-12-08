@@ -20,7 +20,6 @@ import {
   SECTION,
   LINE,
   ROW,
-  RADIUS,
   RADIUS_SM,
   TEXT,
   SMALL,
@@ -812,8 +811,9 @@ function sections(view, ui) {
     .map(([key, el]) => ({ key, el }));
 }
 
-// The panel's header row and the list's padding: where the sections start.
-const HEADER = 42;
+// The panel's header row and the list's padding: where the sections start. As tall as the pane
+// headers beside it: the panel is flat, a part of the layout's sheet like Herdr's Files and Changes.
+const HEADER = 32;
 
 export function panel(view, t) {
   const ui = kit(t),
@@ -827,11 +827,7 @@ export function panel(view, t) {
     .id("context")
     .size_full()
     .min_h(0)
-    .rounded(RADIUS)
     .overflow_hidden()
-    .bg(t.background)
-    .border_1()
-    .border_color(t.border)
     .text_color(t.foreground)
     .text_size(TEXT)
     .child(
@@ -841,9 +837,8 @@ export function panel(view, t) {
         .px(EDGE)
         .gap(GAP)
         .items_center()
-        .border_b(1)
-        .border_color(t.border)
-        .child(div().flex_1().font_semibold().child("Context"))
+        .text_size(12.5)
+        .child(div().flex_1().font_medium().child("Context"))
         .when(Boolean(view.demo), (el) =>
           el.child(div().text_size(SMALL).text_color(t.dim).child(view.demo)),
         ),
