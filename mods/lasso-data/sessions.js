@@ -21,6 +21,10 @@ async function scanSessionPrs(file, lastSize) {
   return { size: Number(size), urls: urls.filter(Boolean) };
 }
 
+// A write redraws every mod: only what changed is written.
+const save = (key, value) =>
+  JSON.stringify(value) !== JSON.stringify(shared(key) ?? {}) && setShared(key, value);
+
 export async function refreshSessionPrs() {
   const old = shared("task.sessionPrs") ?? {};
   const next = {},
@@ -38,6 +42,6 @@ export async function refreshSessionPrs() {
       if (prev) next[agent.address] = prev;
     }
   }
-  setShared("task.sessionPrs", next);
-  setShared("task.transcripts", paths);
+  save("task.sessionPrs", next);
+  save("task.transcripts", paths);
 }

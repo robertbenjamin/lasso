@@ -93,11 +93,14 @@ export default class LassoData extends View {
     // `herdr-app check` runs init for real: no gh, claude or worktree cleanup from a check.
     if (!this.ready) return;
     this.working = new Set();
-    // What task.pr replaced, and what the Work inbox saved: gone from the saved state too.
+    // What lasso no longer uses (what task.pr replaced, what the Work inbox saved): gone from
+    // the saved state too.
     for (const key of [
       "task.prs",
       "task.prCards",
       "task.prDetails",
+      "task.runs",
+      "task.slackThreads",
       "task.briefs",
       "task.screens",
       "task.threadSlack",
