@@ -2,9 +2,150 @@
   "id": "root",
   "cloned_from": {
     "name": "main",
-    "version": "0.1.13"
+    "version": "0.1.21"
   },
   "type": "row",
+  "options": {
+    "pane_gaps": {
+      "kind": "choice",
+      "label": "Pane gaps",
+      "description": "Space between split panes.",
+      "default": "off",
+      "choices": [
+        {
+          "value": "off",
+          "label": "Off"
+        },
+        {
+          "value": "4",
+          "label": "4"
+        },
+        {
+          "value": "8",
+          "label": "8"
+        },
+        {
+          "value": "12",
+          "label": "12"
+        }
+      ],
+      "set": {
+        "4": {
+          "sheet": {
+            "background": "chrome",
+            "corners": null,
+            "gap": 4,
+            "divider": null
+          },
+          "main": {
+            "background": "chrome",
+            "content": {
+              "pane": {
+                "gap": 4,
+                "border": {
+                  "width": 1,
+                  "color": "border"
+                },
+                "corners": {
+                  "radii": [11, 11, 11, 11],
+                  "outside": "chrome"
+                }
+              }
+            }
+          },
+          "panel": {
+            "background": "background",
+            "corners": {
+              "radii": [11, 11, 11, 11],
+              "outside": "chrome"
+            },
+            "padding": 0
+          }
+        },
+        "8": {
+          "sheet": {
+            "background": "chrome",
+            "corners": null,
+            "gap": 8,
+            "divider": null
+          },
+          "main": {
+            "background": "chrome",
+            "content": {
+              "pane": {
+                "gap": 8,
+                "border": {
+                  "width": 1,
+                  "color": "border"
+                },
+                "corners": {
+                  "radii": [11, 11, 11, 11],
+                  "outside": "chrome"
+                }
+              }
+            }
+          },
+          "panel": {
+            "background": "background",
+            "corners": {
+              "radii": [11, 11, 11, 11],
+              "outside": "chrome"
+            },
+            "padding": 0
+          }
+        },
+        "12": {
+          "sheet": {
+            "background": "chrome",
+            "corners": null,
+            "gap": 12,
+            "divider": null
+          },
+          "main": {
+            "background": "chrome",
+            "content": {
+              "pane": {
+                "gap": 12,
+                "border": {
+                  "width": 1,
+                  "color": "border"
+                },
+                "corners": {
+                  "radii": [11, 11, 11, 11],
+                  "outside": "chrome"
+                }
+              }
+            }
+          },
+          "panel": {
+            "background": "background",
+            "corners": {
+              "radii": [11, 11, 11, 11],
+              "outside": "chrome"
+            },
+            "padding": 0
+          }
+        }
+      }
+    }
+  },
+  "titlebar": "none",
+  "traffic_lights": [12, 16],
+  "background": "chrome",
+  "colors": {
+    "blocked": "#e93d82"
+  },
+  "terminal_padding": [6, 18],
+  "floating": [
+    {
+      "id": "tour",
+      "content": {
+        "mod": "tour"
+      },
+      "edge": "bottom",
+      "align": "end"
+    }
+  ],
   "children": [
     {
       "id": "sidebar",
@@ -78,7 +219,6 @@
       },
       "min": 44,
       "max": 480,
-      "background": "chrome",
       "resizable": false
     },
     {
@@ -97,96 +237,133 @@
                 "mod": "tasks-tabs"
               },
               "size": {
-                "px": 42
+                "px": 46
               },
               "window_drag": true
             },
             {
               "id": "work-body",
               "type": "row",
+              "resizable": false,
               "children": [
                 {
-                  "id": "main",
-                  "type": "block",
-                  "content": {
-                    "tab": "active",
-                    "pane": {
-                      "header": {
-                        "content": {
-                          "mod": "tasks-pane"
-                        },
-                        "reveal": "always",
-                        "height": 30,
-                        "position": "top"
+                  "id": "sheet-left-margin",
+                  "type": "row",
+                  "size": {
+                    "px": 8
+                  },
+                  "hidden": true,
+                  "children": []
+                },
+                {
+                  "id": "sheet",
+                  "type": "row",
+                  "background": "background",
+                  "corners": {
+                    "radii": [11, 11, 11, 11],
+                    "outside": "chrome"
+                  },
+                  "children": [
+                    {
+                      "id": "main",
+                      "type": "block",
+                      "background": "border",
+                      "content": {
+                        "tab": "active",
+                        "pane": {
+                          "gap": 1,
+                          "background": "background",
+                          "border": {
+                            "width": 1,
+                            "color": "background"
+                          },
+                          "focus": {
+                            "width": 1,
+                            "color": "accent"
+                          },
+                          "focus_lone": false,
+                          "veil": 0.15,
+                          "lone": true,
+                          "header": {
+                            "content": {
+                              "mod": "tasks-pane"
+                            },
+                            "program_background": true,
+                            "height": 32
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "id": "panel",
+                      "type": "column",
+                      "hidden": true,
+                      "size": {
+                        "px": 368
                       },
-                      "background": "background",
-                      "border": {
-                        "width": 1,
-                        "color": "border"
-                      },
-                      "focus": {
-                        "width": 1,
-                        "color": "accent"
-                      },
-                      "radius": 10,
-                      "gap": 8,
-                      "lone": true
+                      "min": 280,
+                      "max": 900,
+                      "children": [
+                        {
+                          "id": "panel-body",
+                          "type": "stack",
+                          "active": "files",
+                          "children": [
+                            {
+                              "id": "files",
+                              "type": "block",
+                              "content": {
+                                "mod": "files",
+                                "props": {
+                                  "bare": true
+                                }
+                              }
+                            },
+                            {
+                              "id": "changes",
+                              "type": "block",
+                              "content": {
+                                "mod": "changes",
+                                "props": {
+                                  "bare": true
+                                }
+                              }
+                            },
+                            {
+                              "id": "context",
+                              "type": "block",
+                              "content": {
+                                "mod": "context"
+                              }
+                            }
+                          ]
+                        }
+                      ],
+                      "padding": [1, 0]
                     }
+                  ],
+                  "divider": {
+                    "width": 1,
+                    "color": "border"
                   }
                 },
                 {
-                  "id": "panel",
-                  "type": "column",
-                  "children": [
-                    {
-                      "id": "panel-body",
-                      "type": "stack",
-                      "children": [
-                        {
-                          "id": "files",
-                          "type": "block",
-                          "content": {
-                            "mod": "files"
-                          }
-                        },
-                        {
-                          "id": "changes",
-                          "type": "block",
-                          "content": {
-                            "mod": "changes"
-                          }
-                        },
-                        {
-                          "id": "context",
-                          "type": "block",
-                          "content": {
-                            "mod": "context"
-                          }
-                        }
-                      ],
-                      "active": "files"
-                    }
-                  ],
+                  "id": "sheet-right-margin",
+                  "type": "row",
                   "size": {
-                    "px": 368
+                    "px": 8
                   },
-                  "min": 280,
-                  "max": 900,
-                  "hidden": true
+                  "children": []
                 }
-              ],
-              "padding": 8,
-              "gap": 8
+              ]
             },
             {
-              "id": "status",
-              "type": "block",
-              "content": {
-                "mod": "workspace-status"
-              },
+              "id": "work-bottom",
+              "type": "row",
               "size": {
-                "px": 28
-              }
+                "px": 8
+              },
+              "children": []
             },
             {
               "id": "lasso-data",
@@ -209,7 +386,7 @@
               "id": "board-bar",
               "type": "block",
               "size": {
-                "px": 42
+                "px": 46
               },
               "window_drag": true,
               "content": {
@@ -222,50 +399,50 @@
             {
               "id": "board-body",
               "type": "row",
-              "padding": 8,
+              "resizable": false,
               "children": [
                 {
-                  "id": "work-board",
-                  "type": "block",
+                  "id": "board-sheet",
+                  "type": "row",
                   "background": "background",
-                  "radius": 10,
-                  "border": {
-                    "width": 1,
-                    "color": "border"
+                  "corners": {
+                    "radii": [11, 11, 11, 11],
+                    "outside": "chrome"
                   },
-                  "content": {
-                    "mod": "inbox",
-                    "props": {
-                      "board": true
+                  "children": [
+                    {
+                      "id": "work-board",
+                      "type": "block",
+                      "content": {
+                        "mod": "inbox",
+                        "props": {
+                          "board": true
+                        }
+                      }
                     }
-                  }
+                  ]
+                },
+                {
+                  "id": "board-right-margin",
+                  "type": "row",
+                  "size": {
+                    "px": 8
+                  },
+                  "children": []
                 }
               ]
+            },
+            {
+              "id": "board-bottom",
+              "type": "row",
+              "size": {
+                "px": 8
+              },
+              "children": []
             }
           ]
         }
       ]
     }
-  ],
-  "floating": [
-    {
-      "id": "tour",
-      "content": {
-        "mod": "tour"
-      },
-      "edge": "bottom",
-      "align": "end"
-    }
-  ],
-  "background": "canvas",
-  "colors": {
-    "blocked": "#e93d82"
-  },
-  "terminal_padding": [14, 12],
-  "divider": {
-    "width": 1,
-    "color": "border"
-  },
-  "titlebar": "none",
-  "traffic_lights": [12, 16]
+  ]
 }

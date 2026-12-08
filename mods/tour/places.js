@@ -51,17 +51,16 @@ function frame() {
     width = size.width / zoom(),
     height = size.height / zoom(),
     top = px("brand") + px("work-nav"),
-    lists = height - top - px("sidebar-footer"),
-    padding = node("work-body")?.padding ?? 0;
+    lists = height - top - px("sidebar-footer");
   return {
     width,
     height,
     sidebar: px("sidebar"),
     panel: px("panel"),
-    // The panel sits this far in from the window's edge (the layout's padding around the work).
-    inset: px("panel") ? [padding].flat().at(-1) : 0,
+    // The panel sits this far in from the window's edge (the margin right of the sheet).
+    inset: px("panel") ? px("sheet-right-margin") : 0,
     tabs: px("tabs"),
-    status: px("status"),
+    status: px("work-bottom"),
     // A folded section is its header's px (lib/section.js); the open ones share the rest.
     agents: top + spacesHeight(node, weight, lists),
   };

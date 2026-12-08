@@ -1,7 +1,5 @@
-// lasso's additions to the stock `tabs` mod, called from one-line hooks in main.js.
-// main.js doesn't call syncPanel: lasso drops the stock per-space panel memory.
-import { div, svg } from "gpui-kit";
-import { shared, openOverlay, run } from "herdr";
+// lasso's additions to the stock `sheet-tabs` mod, called from one-line hooks in main.js.
+import { shared, openOverlay } from "herdr";
 export { breathing, tintOf, tourVeil } from "./lib/shared.js";
 
 export const tabName = (tab, name) => (shared("sidebar.short") ?? {})[tab.id] ?? name;
@@ -18,19 +16,7 @@ export const tabMenu = (tab, space) =>
     props: { kindMenu: tab.id, tabSpace: space.id },
   });
 
-export const closeButton = (tab, t, stop) =>
-  div()
-    .id(`close-${tab.id}`)
-    .flex_none()
-    .text_color(t.dim)
-    .when(!tab.active, (el) => el.invisible())
-    .when(tab.active, (el) =>
-      el.on_mouse_down("left", stop).on_click((_e, cx) => {
-        cx.stop_propagation();
-        run("tab.close", { id: tab.id });
-      }),
-    )
-    .child(svg("mods/pane/close.svg").size(12));
-
+// What the Context button takes of the tab row, with its label and as an icon.
+export const CONTEXT_WIDTH = { label: 86, icon: 32 };
 export const contextButton = (panelButton) =>
   panelButton("context", "Context", "mods/context/context.svg");

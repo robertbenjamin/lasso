@@ -28,7 +28,7 @@ The repo is `~/.config/herdr-app` itself. Its `.gitignore` lets in only lasso's 
 ## Changing lasso
 
 - **Stock clones.** `tasks`, `tasks-pane`, `tasks-spaces` and `tasks-tabs` are clones of
-  Herdr's `agents`, `pane`, `spaces` and `tabs`. Keep each `main.js` close to stock: put
+  Herdr's `agents`, `sheet-pane`, `spaces` and `sheet-tabs`. Keep each `main.js` close to stock: put
   lasso's code in the mod's other files and call it from one-line hooks.
 - **lib/.** Shared helpers, one file per topic. Herdr loads a mod only from its own folder, so
   `herdr-mods-sync share` copies `lib/` into each mod as `mods/<mod>/lib/` (git ignores the
