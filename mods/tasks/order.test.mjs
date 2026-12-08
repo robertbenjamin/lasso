@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { holdStill } from "./lasso.js";
+import { holdStill } from "./order.js";
 
 const item = (address, kind, state, seq) => ({ agent: { address, kind, seq, space: "s" }, state });
 const byKind = { byKind: true, order: (x, y) => x.kind - y.kind };

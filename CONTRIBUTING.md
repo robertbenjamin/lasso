@@ -31,7 +31,7 @@ The repo is `~/.config/herdr-app` itself. Its `.gitignore` lets in only lasso's 
   `sheet-pane` and `sheet-tabs`. `tasks` draws both sidebar lists: a layout block's `part` prop
   says which (`spaces` or `agents`). Keep the stock files close to stock: put lasso's code in the
   mod's own files (`lasso*.js` and the files they import) and call it from one-line hooks.
-  `herdr-mods-sync status` lists which files are stock.
+  `herdr-mods-sync status` lists lasso's own files: the others are stock.
 - **lib/.** Shared helpers, one file per topic. Herdr loads a mod only from its own folder, so
   `herdr-mods-sync share` copies `lib/` into each mod as `mods/<mod>/lib/` (git ignores the
   copies; `install.sh` and `npm test` make them). Edit `lib/`, never a copy.

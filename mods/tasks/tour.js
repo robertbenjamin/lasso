@@ -5,7 +5,8 @@ import { tourStack } from "./lib/shared.js";
 import { slide } from "./motion.js";
 import { startingRows, handoffs } from "./starting.js";
 
-// The "Agents" line above the list, as tall as the stock one was: a collapsed sidebar draws no title.
+// The "Agents" line above the list, which mods/tour/places.js counts in: a collapsed sidebar
+// draws none.
 const TITLE_HEIGHT = 41;
 
 // tour.anchors "agents": a group header by its id, an agent's row by its address, its sub-rows

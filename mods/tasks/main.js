@@ -136,7 +136,7 @@ export default class SheetSide extends View {
   }
 
   agentList(t, narrow) {
-    return L.agentList(this.agents, t, narrow, toggleSidebar); // lasso: its own section
+    return L.agentList(this.agents, t, narrow); // lasso: its own section
     const grouped = groupedBySpace();
     const sort = this.button(t, "sheet-agent-sort", grouped ? "layers" : "clock",
       `Sort agents: ${grouped ? "Grouped by space" : "Priority"}`,
