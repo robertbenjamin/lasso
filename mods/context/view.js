@@ -811,9 +811,8 @@ function sections(view, ui) {
     .map(([key, el]) => ({ key, el }));
 }
 
-// The panel's header row and the list's padding: where the sections start. As tall as the pane
-// headers beside it: the panel is flat, a part of the layout's sheet like Herdr's Files and Changes.
-const HEADER = 32;
+// The panel's header row and the list's padding: where the sections start.
+const HEADER = 42;
 
 export function panel(view, t) {
   const ui = kit(t),
@@ -823,6 +822,7 @@ export function panel(view, t) {
     : view.busy
       ? "Reading the transcript…"
       : "No linked work";
+  // No frame: the panel is a part of the layout's sheet, like Herdr's Files and Changes.
   return v_flex()
     .id("context")
     .size_full()
@@ -837,8 +837,9 @@ export function panel(view, t) {
         .px(EDGE)
         .gap(GAP)
         .items_center()
-        .text_size(12.5)
-        .child(div().flex_1().font_medium().child("Context"))
+        .border_b(1)
+        .border_color(t.border)
+        .child(div().flex_1().font_semibold().child("Context"))
         .when(Boolean(view.demo), (el) =>
           el.child(div().text_size(SMALL).text_color(t.dim).child(view.demo)),
         ),
