@@ -31,8 +31,8 @@ status() {
   if [[ -n $key ]] && linear_ok <<<$key; then print "✓ Linear: API key works"
   else
     off=1
-    print "✗ Linear: not connected (optional). Without it: no tickets in the Context panel, no ticket state in"
-    print "  Inbox briefs, and New work picks the repo slower."
+    print "✗ Linear: not connected (optional). Without it: no tickets in the Context panel, and New work"
+    print "  picks the repo slower."
     print "  Get a key: Linear → Settings → Account → Security & access → New API key."
     print "  Then run herdr-connect linear and paste it (it stays hidden)."
   fi

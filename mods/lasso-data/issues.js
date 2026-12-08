@@ -3,7 +3,7 @@
 //                link or name in their first prompt, as Linear has it now. data null: Linear
 //                doesn't know that ID ("SHA-256" in a prompt). `at`: the last change. It
 //                changes only when a ticket does, so a read that finds nothing new redraws nothing.
-// The Context panel and the Inbox's briefs read it, so every ticket is read in one place.
+// The Context panel reads it.
 
 import { terminals, shared, setShared } from "herdr";
 import { fetchIssues, focusedTerminal, linksOf, parse } from "./lib/shared.js";

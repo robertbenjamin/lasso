@@ -91,7 +91,7 @@ check_clashes() {
   for f in ${(f)"$(git -C $SRC ls-files)"}; do
     [[ -e $APP/$f ]] && ! cmp -s $SRC/$f $APP/$f || continue
     parts=(${(s:/:)f})
-    clashes+=(${(j:/:)parts[1,2]})  # mods/inbox, not each of its files
+    clashes+=(${(j:/:)parts[1,2]})  # mods/tasks, not each of its files
   done
   clashes=(${(u)clashes})
   for f in $SRC/bin/herdr-*(N:t); do links+=(~/.local/bin/$f); done

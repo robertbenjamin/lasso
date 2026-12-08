@@ -8,8 +8,8 @@
 
 **Run a whole team of Claude Code agents from one Herdr window.**
 
-Paste a ticket, get an agent in its own worktree. A sidebar and an inbox show who is working,
-who needs you and which PR is waiting.
+Paste a ticket, get an agent in its own worktree. A sidebar shows who is working, who needs you
+and which PR is waiting.
 
 </div>
 
@@ -38,9 +38,9 @@ gh repo clone robertbenjamin/lasso /tmp/lasso && /tmp/lasso/install.sh
 Linear is optional. Without it, the features below are off. `herdr-connect` checks it, any
 time.
 
-| Service   | What needs it                              | How                                                                          |
-| --------- | ------------------------------------------ | ---------------------------------------------------------------------------- |
-| 🎫 Linear | Tickets in the Context panel and the Inbox | Create a personal API key in Linear, run `herdr-connect linear` and paste it |
+| Service   | What needs it                | How                                                                          |
+| --------- | ---------------------------- | ---------------------------------------------------------------------------- |
+| 🎫 Linear | Tickets in the Context panel | Create a personal API key in Linear, run `herdr-connect linear` and paste it |
 
 </details>
 
@@ -58,7 +58,6 @@ time.
 | --- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 🆕  | **New work** ⌘⇧N   | Paste a Linear ticket, a PR link or a note. Claude starts in a fresh worktree of the right repo.                                                                                                      |
 | 🧭  | **Sidebar**        | Agents grouped by kind (Ship, Review, Other), with live status, child agents nested and pinned agents on top.                                                                                         |
-| 📥  | **Work inbox** ⌘K  | The threads that need you, most urgent first: what each asks, with the answers as buttons. Agents end each turn with a status; Haiku briefs the rest.                                                 |
 | 🔗  | **Context panel**  | The agent's Linear ticket, GitHub PR and Slack thread: found by itself, or pasted with its + buttons. Links open in their apps; a Slack thread shows its channel when Claude's Slack connector is on. |
 | 📊  | **Usage footer**   | Your Claude usage for the 5 hour and the weekly window. It uses the undocumented endpoint behind `/usage`, so it can break.                                                                           |
 | 🤝  | **Agent teamwork** | Agents start child agents in split panes and talk to them. See below.                                                                                                                                 |
@@ -101,7 +100,7 @@ See [`lasso.example.json`](lasso.example.json).
 | `repoModel`   | Repo folder name → Claude model for New work in that repo (default Opus): `{ "api": "opus" }`.                                                   |
 | `reviewLabel` | The PR label that asks for review. The Context panel says "post for review" until the PR has it.                                                 |
 | `autoUpdate`  | `false` stops Herdr pulling lasso by itself.                                                                                                     |
-| `ticketWord`  | The word your PR titles use when there is no ticket (for example `TECH`). The inbox leaves it out.                                               |
+| `ticketWord`  | The word your PR titles use when there is no ticket (for example `TECH`). The sidebar leaves it out.                                             |
 | `agentStatus` | `false` stops lasso asking its agents to end a turn with a status ([`agent-status.md`](agent-status.md)).                                        |
 | `maintainer`  | `true` warns when lasso's Herdr clones are behind Herdr. Only for whoever merges Herdr updates into lasso.                                       |
 

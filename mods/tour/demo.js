@@ -57,8 +57,8 @@ const TYPING = [
   { paste: "https://linear.app/acme/issue/SHOP-42", say: "Pasting a link works too!" },
 ];
 
-// Once the tour's state is clear: New work gets its draft, and the Work view and the sidebar
-// show, so the card and the sparkle sit beside it.
+// Once the tour's state is clear: New work gets its draft, and the sidebar shows,
+// so the card and the sparkle sit beside it.
 export function begin() {
   setShared("tour.layout", arrangement());
   setShared("newwork.draft", {
@@ -67,7 +67,6 @@ export function begin() {
     repo: demoRepo(),
     agent: bin("lasso-tour-agent"),
   });
-  run("layout.select", { stack: "work-stack", child: "work" });
   run("layout.show", { id: "sidebar" });
 }
 
@@ -80,7 +79,6 @@ function arrangement() {
     panel: Boolean(node("panel").hidden),
     sidebar: Boolean(node("sidebar").hidden),
     body: node("panel-body").active ?? null,
-    work: node("work-stack").active ?? null,
     space: at.space ?? null,
     pane: at.pane ?? null,
     terminal: at.terminal ?? null,
@@ -102,8 +100,6 @@ export function restore() {
   };
   if (before.body && before.body !== now.body)
     attempt("layout.select", { stack: "panel-body", child: before.body });
-  if (before.work && before.work !== now.work)
-    attempt("layout.select", { stack: "work-stack", child: before.work });
   for (const id of ["panel", "sidebar"])
     if (before[id] !== now[id]) attempt(before[id] ? "layout.hide" : "layout.show", { id });
   if (before.terminal === now.terminal && before.pane === now.pane) return;

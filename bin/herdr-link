@@ -2,7 +2,7 @@
 # herdr-link [--agent <address>] <link> | --unlink ticket|pr|slack: links a Linear ticket, a
 # GitHub PR or a Slack thread to an agent, one of each, or unlinks one. Run in an agent, it is
 # that agent. Saved as the agent's terminal label link.<slot> (unlinked: "none"), which the
-# Context panel, the sidebar and the Inbox read (lib/links.js).
+# Context panel and the sidebar read (lib/links.js).
 emulate -L zsh
 setopt err_exit pipe_fail
 source ${0:A:h}/lib.zsh

@@ -50,7 +50,7 @@ function frame() {
     weight = (id) => node(id)?.size?.weight ?? 1,
     width = size.width / zoom(),
     height = size.height / zoom(),
-    top = px("brand") + px("work-nav"),
+    top = px("brand"),
     lists = height - top - px("sidebar-footer");
   return {
     width,

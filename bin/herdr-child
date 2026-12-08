@@ -2,8 +2,8 @@
 # herdr-child [options] [task]
 #
 # Start a Claude agent as a child of the agent that runs this (its hc parent), so the
-# sidebar and the Work page nest it. It opens in its own tab, last in the caller's space, in
-# the background. Your focus stays put.
+# sidebar nests it. It opens in its own tab, last in the caller's space, in the background.
+# Your focus stays put.
 #   --inline                 a pane in the caller's tab instead, in columns of two on the
 #                            right: odd children start a new column, even ones go below
 #   --folder DIR             work in DIR (default: the current folder)

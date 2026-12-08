@@ -5,7 +5,6 @@ import { h_flex } from "gpui-base";
 import { run, openOverlay, shared, setShared, spaces, panes } from "herdr";
 import {
   pastelFill,
-  boardShown as onBoard,
   keepConfFresh,
   repoAlias,
   sectionHeader,
@@ -16,7 +15,7 @@ import {
   jobStatus,
   jobTip,
 } from "./lib/shared.js";
-export { solid, fadeText as fadeName, boardShown as onBoard, tourVeil } from "./lib/shared.js";
+export { solid, fadeText as fadeName, tourVeil } from "./lib/shared.js";
 
 export const ROW = 32;
 
@@ -36,11 +35,6 @@ export function headless(list) {
     mains.add(r.g.repo);
     return { ...r, g: { ...r.g, linked: false } };
   });
-}
-
-export function selectSpace(id) {
-  run("space.select", { id });
-  if (onBoard()) run("layout.select", { stack: "work-stack", child: "work" });
 }
 
 export function trackHover(view, space, over, cx) {
@@ -147,7 +141,7 @@ export function tile(space, t, mark) {
 }
 
 export function compactTile({ w: space, tree }, t) {
-  const selected = space.active && !onBoard();
+  const selected = space.active;
   return h_flex()
     .id(`space-${space.id}`)
     .h(ROW)
@@ -158,7 +152,7 @@ export function compactTile({ w: space, tree }, t) {
     .when(selected, (el) => el.bg(t.selected))
     .when(!selected, (el) => el.hover((s) => s.bg(t.hover)))
     .tooltip(spaceName(space))
-    .on_click(() => selectSpace(space.id))
+    .on_click(() => run("space.select", { id: space.id }))
     .child(
       tree ? svg("mods/workspace-chrome/branch.svg").size(13).text_color(t.dim) : tile(space, t),
     );

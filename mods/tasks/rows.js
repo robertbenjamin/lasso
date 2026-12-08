@@ -10,12 +10,10 @@ import {
   tintOf,
   workingTitle,
   repoAlias,
-  boardShown,
   AGENT_ROW,
   repoSpace,
   openKindMenu,
   statusMark,
-  showBoard,
   prChip,
 } from "./lib/shared.js";
 
@@ -39,16 +37,6 @@ const unpinButton = (t, agent) =>
     })
     .child(svg(PIN_SVG).size(11));
 
-function focusPane(pane) {
-  run("pane.focus", { pane });
-  showBoard(false);
-}
-
-// On the Work page the row of the thread its card shows is the selected one, not the agent
-// you came from.
-const isSelected = (agent, state) =>
-  state.onBoard ? agent.address === state.inboxShown : agent.focused;
-
 function railRow(view, agent, t, pic, tip, selected, tint) {
   return h_flex()
     .id(`ag-${agent.address}`)
@@ -62,7 +50,7 @@ function railRow(view, agent, t, pic, tip, selected, tint) {
     .when(selected, (el) => el.bg(t.selected))
     .hover((s) => s.bg(t.hover))
     .tooltip(tip)
-    .on_click(() => focusPane(agent.pane))
+    .on_click(() => run("pane.focus", { pane: agent.pane }))
     .child(statusIcon(t, agent.address, agent.status, agent.focused, pic, tint, view.redrawIn));
 }
 
@@ -78,8 +66,8 @@ export function agentRow(
   const pic = icon(agent.program, t.foreground);
   const tint = tintOf(t, view.paneOf.get(agent.address)?.cwd, agent.space);
   const spaceName = state.spaceName(agent) || label(agent);
-  if (collapsed) return railRow(view, agent, t, pic, spaceName, isSelected(agent, state), tint);
-  const selected = isSelected(agent, state);
+  if (collapsed) return railRow(view, agent, t, pic, spaceName, agent.focused, tint);
+  const selected = agent.focused;
 
   // Without a space header above it (priority, by kind, pinned), the row names its space.
   const noHeader = byPriority || state.byKind || agent.pinned;
@@ -140,7 +128,7 @@ export function agentRow(
       else if (view.hovered === agent.address) view.hovered = null;
       cx.notify();
     })
-    .on_click(() => focusPane(agent.pane))
+    .on_click(() => run("pane.focus", { pane: agent.pane }))
     .on_mouse_down("right", (_e, cx) => {
       cx.stop_propagation();
       openKindMenu(agent.tab, { pin: { terminal: agent.address, pinned: agent.pinned } });
@@ -184,7 +172,7 @@ export function subRow(view, t, sub, shown, fold, listed) {
   const kid = sub.terminal;
   const pane = view.paneOf?.get(kid.address);
   const status = sub.status ?? "idle";
-  const selected = kid.address === shown && !boardShown();
+  const selected = kid.address === shown;
   const own = childLabel(kid, pane, view.prs ?? []);
   return h_flex()
     .id(`sub-${kid.address}`)

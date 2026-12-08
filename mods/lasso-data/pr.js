@@ -1,6 +1,6 @@
 // Shared state this file writes:
 //   task.pr      every PR lasso knows (lib/prs.js)
-//   task.prPoll  { at, error }  when the poll last ran and what went wrong (the Inbox's bar)
+//   task.prPoll  { at, error }  when the poll last ran and what went wrong
 //
 // Two things read GitHub. pollPrs finds which PRs exist: yours with a summary, and the ones
 // you review. refreshPr reads PRs in full: the ones the live agents work on.
@@ -169,10 +169,4 @@ export function openLinked() {
     .map((link) => link.url)
     .filter((url) => !closed(url))
     .slice(0, MAX_HEARD);
-}
-
-// Before a brief reads these PRs: the ones not read in full yet.
-export function readInFull(urls) {
-  const byUrl = shared("task.pr")?.byUrl ?? {};
-  return refreshPr(urls.filter((url) => !isFull(byUrl[keyIn(byUrl, url)]?.data)));
 }

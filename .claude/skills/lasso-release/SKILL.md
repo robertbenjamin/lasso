@@ -89,11 +89,11 @@ The Work page (⌘K) shows the one agent that needs you most, with a short summa
 
 | Area          | Emoji | Area         | Emoji |
 | ------------- | ----- | ------------ | ----- |
-| Install       | 📦    | Work board   | 🗂️    |
-| Updates       | 🔄    | Tour         | 🎓    |
-| Context panel | 🧠    | Agents       | 🤖    |
-| New work      | 🆕    | Usage footer | 📊    |
-| Sidebar       | 🧭    | Releases     | 🏷️    |
+| Install       | 📦    | Tour         | 🎓    |
+| Updates       | 🔄    | Agents       | 🤖    |
+| Context panel | 🧠    | Usage footer | 📊    |
+| New work      | 🆕    | Releases     | 🏷️    |
+| Sidebar       | 🧭    |              |       |
 
 - Merge commits that tweak the same thing into one line (ten commits on a pill's color: one line).
 - Drop commits that only undo or redo something inside this release, and commits that change

@@ -19,7 +19,7 @@ gets its own worktree.
 - **Start a child agent with `herdr-child` only when the user asks for one, for several PRs from
   one task, or for a side task (an exploration, a check).** One PR is not a reason: do it in this
   session. One PR in another repo is new work (below), never a parent whose only job is one
-  child. The child nests under this session in the sidebar and the Work board, and opens in its
+  child. The child nests under this session in the sidebar, and opens in its
   own tab, in the background.
 - Never use `herdr-app do terminal.open` or `tab.new` with `claude` for child agents. They get no
   parent, so they show flat.
@@ -52,7 +52,7 @@ gets its own worktree.
   git repo, else a new tab there. `--repo auto`: it picks the repo from the task. Use this, not
   `herdr-worktree --open`: only this one finds the repo, the branch or the PR's branch for you.
 - **Links of this work.** Each agent has one Linear ticket, one GitHub PR and one Slack thread,
-  which the Context panel, the sidebar and the Work inbox show. lasso finds them itself (the
+  which the Context panel and the sidebar show. lasso finds them itself (the
   first prompt, the branch, the PR you open). When the user asks to link or connect one, run
   `herdr-link <link>`: it sees which kind it is, and a Slack reply's link links its thread. A
   new one replaces the old. Several links of one kind: the first, and say so.

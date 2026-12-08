@@ -2,7 +2,6 @@
 //   sidebar.kind    { [tabId]: "ship" | "review" | "side" }  kinds you set (they win over auto)
 //   sidebar.short   { [tabId]: short title }  for the tab bar and pane headers (lasso.js)
 //   sidebar.child   { [address]: label }  each child agent's name, for its pane header (lasso.js)
-//   sidebar.labels  { [address]: label }  each row's name, so the Inbox names a thread the same (lasso.js)
 
 import { panes, spaces, terminals, shared, setShared } from "herdr";
 import {

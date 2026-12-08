@@ -3,10 +3,8 @@
 // block of the layout. Herdr calls render() on every change in the app, so render() reacts at
 // once; the loops' timers are only the fallback for what changes outside the app (GitHub).
 //
-// Shared state: pr.js, sessions.js, titles.js, recaps.js, briefs.js, screens.js, links.js,
-// issues.js, channels.js and slack.js list what they write.
-// It reads:
-//   inbox.refreshPrs  a time: fetch the PRs now (the Inbox's refresh button)
+// Shared state: pr.js, sessions.js, titles.js, recaps.js, links.js, issues.js and
+// channels.js list what they write.
 
 import { View, div } from "gpui-kit";
 import {
@@ -32,14 +30,11 @@ import { refreshChannels, linkedChannels } from "./channels.js";
 import { refreshIssues, linkedTickets } from "./issues.js";
 import { refreshTitles } from "./titles.js";
 import { refreshRecaps, refreshLatest } from "./recaps.js";
-import { refreshBriefs } from "./briefs.js";
-import { refreshScreens } from "./screens.js";
 import { runJobs } from "./jobs.js";
 
 const MINUTE = 60000;
 const LATEST_EVERY = 5000; // a transcript read only filters lines: a few ms
 const FIRST_PROMPT_TRIES = 10;
-const SCREENS_EVERY = 10000; // one `hc read` per blocked agent
 
 // No gh or claude calls while the window is hidden; the next tick catches up.
 const shown = () => window()?.visible !== false;
@@ -97,10 +92,27 @@ export default class LassoData extends View {
     this.ready = !checking();
     // `herdr-app check` runs init for real: no gh, claude or worktree cleanup from a check.
     if (!this.ready) return;
-    this.asked = shared("inbox.refreshPrs") ?? 0;
     this.working = new Set();
-    // What task.pr replaced: gone from the saved state too.
-    for (const key of ["task.prs", "task.prCards", "task.prDetails"])
+    // What task.pr replaced, and what the Work inbox saved: gone from the saved state too.
+    for (const key of [
+      "task.prs",
+      "task.prCards",
+      "task.prDetails",
+      "task.briefs",
+      "task.screens",
+      "task.threadSlack",
+      "sidebar.labels",
+      "inbox.answered",
+      "inbox.asks",
+      "inbox.autos",
+      "inbox.dismissed",
+      "inbox.from",
+      "inbox.opened",
+      "inbox.provider",
+      "inbox.refreshPrs",
+      "inbox.shown",
+      "inbox.tasks",
+    ])
       if (shared(key) != null) setShared(key, null);
 
     // Each job is a loop that awaits its run before it sleeps, so a slow run never overlaps
@@ -121,21 +133,6 @@ export default class LassoData extends View {
       for (;;) {
         if (shown()) await refreshRecaps().catch(() => null);
         await nap(cx, "recaps", MINUTE);
-      }
-    });
-
-    cx.spawn(async (cx) => {
-      for (;;) {
-        if (shown()) await refreshBriefs().catch(() => null);
-        await nap(cx, "briefs", MINUTE);
-      }
-    });
-
-    // A blocked agent's dialog can change while it stays blocked: the Inbox shows its screen.
-    cx.spawn(async (cx) => {
-      for (;;) {
-        if (shown() && (await refreshScreens().catch(() => false))) wake.briefs?.();
-        await nap(cx, "screens", SCREENS_EVERY);
       }
     });
 
@@ -242,17 +239,7 @@ export default class LassoData extends View {
   render() {
     if (!this.ready) return div();
     nameWorktreeSpaces();
-    // An agent that got blocked, or that you unblocked: its screen is stale, and then its
-    // thread's brief (the screens loop wakes the briefs).
-    const badge = updateBadge(this.badge);
-    if (badge !== this.badge) wake.screens?.();
-    this.badge = badge;
-
-    const asked = shared("inbox.refreshPrs") ?? 0;
-    if (asked !== this.asked) {
-      this.asked = asked;
-      wake.prs?.();
-    }
+    this.badge = updateBadge(this.badge);
 
     // An agent that stops working has finished a turn: it may have a title or a new PR.
     const working = new Set(
@@ -269,7 +256,6 @@ export default class LassoData extends View {
     if ([...this.working].some((address) => !working.has(address))) {
       wake.titles?.();
       wake.recaps?.();
-      wake.briefs?.();
       wake.prs?.();
       wake.sessionPrs?.();
     }

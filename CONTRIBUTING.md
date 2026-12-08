@@ -9,11 +9,10 @@ The repo is `~/.config/herdr-app` itself. Its `.gitignore` lets in only lasso's 
 | Part                 | What it does                                                                                                               |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `mods/tasks*`        | The sidebar, the tabs and the pane headers.                                                                                |
-| `mods/inbox`         | The sidebar's Work row and the Work inbox behind it.                                                                       |
 | `mods/new-work`      | The New work dialog (⌘⇧N).                                                                                                 |
 | `mods/context`       | The Context panel.                                                                                                         |
 | `mods/tour`          | The tour. Its scripted agent is `bin/lasso-tour-agent`.                                                                    |
-| `mods/lasso-data`    | The one place that fetches data (PRs, titles, briefs, transcripts, worktree cleanup) for the other mods. It draws nothing. |
+| `mods/lasso-data`    | The one place that fetches data (PRs, titles, recaps, transcripts, worktree cleanup) for the other mods. It draws nothing. |
 | `mods/claude-footer` | The usage footer.                                                                                                          |
 | `claude-mods/jump`   | A Claude Code plugin, loaded in every agent: the Context panel jumps to a prompt in one step.                              |
 | `bin/herdr-*`        | Helper scripts, linked into your PATH. Each one explains itself with `--help`.                                             |
@@ -21,7 +20,7 @@ The repo is `~/.config/herdr-app` itself. Its `.gitignore` lets in only lasso's 
 | `lib/`               | Helpers the mods share. `herdr-mods-sync share` copies them into each mod.                                                 |
 | `bin/lib.zsh`        | What the zsh scripts share: the PATH, `--help` and helpers such as `repo_dir`.                                             |
 | `herdr-agents.md`    | The agent rules: how to start child agents and worktrees.                                                                  |
-| `agent-status.md`    | The status block every agent lasso starts ends its turn with. The Work inbox reads it.                                     |
+| `agent-status.md`    | The status block every agent lasso starts ends its turn with.                                                              |
 | `lasso-keys.json`    | lasso's shortcuts. `bin/lasso-keys` adds them to your `keys.json`, and a key you use stays yours.                          |
 | `layouts/lasso.json` | The layout.                                                                                                                |
 

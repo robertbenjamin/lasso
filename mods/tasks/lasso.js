@@ -1,7 +1,6 @@
 // lasso's additions to the Agents list of the stock `sheet-side` mod, called from one-line hooks
 // in agents.js and main.js (L.*). `view` is the stock AgentList: lasso keeps its own state on it.
-// The rows are drawn in rows.js, ordered in order.js, and the menus are pick-menu.js. The Work
-// row and the Work inbox are mods/inbox.
+// The rows are drawn in rows.js, ordered in order.js, and the menus are pick-menu.js.
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
@@ -37,7 +36,6 @@ import { agentRow, subRow, foldButton, groupHeader } from "./rows.js";
 import { toggleSidebar } from "./sidebar.js";
 import {
   keepConfFresh,
-  boardShown,
   leadPanes,
   tourVeil,
   toggleSection,
@@ -47,7 +45,6 @@ import {
   repoOf,
   KINDS,
   AUTO,
-  SHOWN,
 } from "./lib/shared.js";
 export { heldStatus } from "./work.js";
 export { byKind, holdStill } from "./order.js";
@@ -117,8 +114,6 @@ export function renderState(view) {
     paneList,
     allSpaces,
     kindAt,
-    onBoard: boardShown(),
-    inboxShown: shared(SHOWN) ?? null,
     hoverSpace,
     hovered: hoverSpace ? allSpaces.find((s) => s.id === hoverSpace) : null,
     byKind: byKind(),
@@ -179,11 +174,6 @@ function labels(view, state, list, tabCounts, allTerminals, into) {
         : (tabLabels.get(agent.tab) ?? (agent.title || agent.program?.name || ""));
     into.set(agent.address, label);
   }
-  // The Work page names a thread as its row here does. A tab number says nothing: it keeps its own.
-  publish(
-    "sidebar.labels",
-    Object.fromEntries([...into].filter(([, label]) => label && !/^\d+$/.test(label))),
-  );
 }
 
 // The list's rows, from what the stock rows() worked out: `ordered` (pinned first, then `rest`)

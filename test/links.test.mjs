@@ -1,5 +1,5 @@
 // lib/links.js decides each agent's ticket, PR and Slack thread for the Context panel, the
-// sidebar and the Inbox; bin/herdr-link sets one by hand, as a terminal label.
+// sidebar; bin/herdr-link sets one by hand, as a terminal label.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";

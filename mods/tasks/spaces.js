@@ -7,7 +7,7 @@ import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { spaces, machines, panes, run, openOverlay, exec, hc, shared, setShared, watchFolder, window, checking, layoutOptions } from "herdr";
 // lasso: one-line hooks into lasso-spaces.js.
-import { fadeName, solid, ROW, onBoard, selectSpace, trackHover, newWorkButton, jobRows, compactTile, tile, spaceName, headless } from "./lasso-spaces.js";
+import { fadeName, solid, ROW, trackHover, newWorkButton, jobRows, compactTile, tile, spaceName, headless } from "./lasso-spaces.js";
 
 // Where a space is now: its first terminal's live folder, else where it was made.
 // `ps`: panes(), read once by the caller (each read copies every pane).
@@ -526,7 +526,7 @@ export class SpaceList {
   }
 
   row({ w, i, g, tree }, t, fill, fromIndex, sp) {
-    const on = w.active && !onBoard();
+    const on = w.active;
     const emoji = EMOJI.exec(w.name)?.[0];
     const letters = true; // lasso: always its own tile
     const rowBg = solid(on ? t.selected : this.hoverSpace === w.id ? t.hover : t.chrome, t.chrome); // lasso: for the fades
@@ -568,7 +568,7 @@ export class SpaceList {
         if (from !== null && over === w.id && from !== w.id) {
           const index = spaces().findIndex(s => s.id === w.id);
           if (index !== -1) run("space.move", { id: from, index: index + 1 });
-        } else if (from === w.id) selectSpace(w.id);
+        } else if (from === w.id) run("space.select", { id: w.id });
         cx.notify();
       })
       .on_mouse_down("right", () => this.menu(w))

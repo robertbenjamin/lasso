@@ -3,7 +3,6 @@
     "cmd-shift-n": "mod.open:new-work"
   },
   "layout:lasso": {
-    "cmd-k": "inbox.board",
     "cmd-shift-k": "tasks.cycle",
     "cmd-shift-b": "tasks.spaces",
     "cmd-shift-.": "tour.next"

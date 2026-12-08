@@ -1,7 +1,7 @@
 # End a turn with a status
 
-lasso adds this to every agent it starts. Its Work inbox reads the status, so the person sees
-at a glance who has the next step.
+lasso adds this to every agent it starts, so the person sees at a glance who has the next
+step.
 
 End the last message of a turn with one status block when the turn did work (changed files,
 ran something, looked something up) or needs the person. A plain answer to a quick question

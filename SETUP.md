@@ -53,8 +53,7 @@ are doing at each step, and keep the person's work safe.
 **Optional.** lasso works without it, with a few features off. Run `herdr-connect`: it says
 whether Linear is connected, and which features are off while it is not.
 
-Linear adds tickets in the Context panel, ticket state in Inbox briefs, and a faster repo pick
-in New work.
+Linear adds tickets in the Context panel and a faster repo pick in New work.
 
 1. Ask once: "Connect Linear now? Optional, about a minute. Open its API key page?" On no, say
    they can run `herdr-connect` any time, and go to step 4. On yes, `open https://linear.app/settings/account/security`.

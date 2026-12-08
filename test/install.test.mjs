@@ -52,21 +52,21 @@ test("lasso-keys adds lasso's free keys and keeps yours", () => {
   copyFileSync(new URL("../lasso-keys.json", import.meta.url), join(app, "lasso-keys.json"));
   write(
     join(app, "keys.json"),
-    JSON.stringify({ global: { "cmd-k": "my.palette" }, terminal: { a: "b" } }),
+    JSON.stringify({ global: { "cmd-shift-k": "my.palette" }, terminal: { a: "b" } }),
   );
 
   const said = run("lasso-keys", app);
   const keys = JSON.parse(readFileSync(join(app, "keys.json"), "utf8"));
 
-  assert.equal(keys.global["cmd-k"], "my.palette");
+  assert.equal(keys.global["cmd-shift-k"], "my.palette");
   assert.equal(
-    keys["layout:lasso"]["cmd-k"],
+    keys["layout:lasso"]["cmd-shift-k"],
     undefined,
     "a global key of yours wins in lasso's layout too",
   );
   assert.equal(keys.global["cmd-shift-n"], "mod.open:new-work");
   assert.deepEqual(keys.terminal, { a: "b" });
-  assert.match(said, /kept your cmd-k/);
+  assert.match(said, /kept your cmd-shift-k/);
   assert.equal(run("lasso-keys", app).includes("added"), false, "a second run adds nothing");
 });
 

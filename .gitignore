@@ -35,7 +35,6 @@ layouts/*
 !mods/
 mods/*
 !mods/tasks/
-!mods/inbox/
 !mods/tasks-pane/
 !mods/tasks-tabs/
 !mods/new-work/
