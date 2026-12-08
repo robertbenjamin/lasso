@@ -7,6 +7,7 @@ import { spaceCard, statusIcon, icon } from "./look.js";
 import {
   solid,
   fadeText,
+  fades,
   tintOf,
   workingTitle,
   repoAlias,
@@ -126,7 +127,8 @@ export function agentRow(
     .on_hover((over, cx) => {
       if (over) view.hovered = agent.address;
       else if (view.hovered === agent.address) view.hovered = null;
-      cx.notify();
+      // A redraw rebuilds the whole list, and hover only changes the color of this row's fade.
+      if (fades(view, `ag-${agent.address}`)) cx.notify();
     })
     .on_click(() => run("pane.focus", { pane: agent.pane }))
     .on_mouse_down("right", (_e, cx) => {
