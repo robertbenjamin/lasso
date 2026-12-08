@@ -152,17 +152,21 @@ export const spaceLabel = (spaceName, cwd) => {
 
 // The sub-rows that no folded row above hides, each with its own sub-agents for its chevron.
 export function openSubs(subs, folded) {
-  const byAddress = new Map(subs.map((s) => [s.t.address, s.t]));
+  const byAddress = new Map(subs.map((s) => [s.terminal.address, s.terminal]));
   const above = new Map(
     subs.map((s) => {
       const up = [];
-      for (let p = byAddress.get(s.t.parent); p; p = byAddress.get(p.parent)) up.push(p.address);
-      return [s.t.address, up];
+      for (let p = byAddress.get(s.terminal.parent); p; p = byAddress.get(p.parent))
+        up.push(p.address);
+      return [s.terminal.address, up];
     }),
   );
   return subs
-    .filter((s) => !above.get(s.t.address).some((a) => folded.has(a)))
-    .map((s) => ({ ...s, kids: subs.filter((d) => above.get(d.t.address).includes(s.t.address)) }));
+    .filter((s) => !above.get(s.terminal.address).some((a) => folded.has(a)))
+    .map((s) => ({
+      ...s,
+      kids: subs.filter((d) => above.get(d.terminal.address).includes(s.terminal.address)),
+    }));
 }
 
 export const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
@@ -179,11 +183,11 @@ export function holdDone(view, list) {
   const focused = list.find((a) => a.focused);
   const same = focused && focused.address === view.held?.address;
   if (!same || focused.status !== "idle")
-    view.held = focused ? { address: focused.address, rank: RANK[focused.status] ?? 0 } : null;
+    view.held = focused ? { address: focused.address, status: focused.status } : null;
 }
 
-export function heldRank(view, agent) {
+export function heldStatus(view, agent) {
   const sawDone =
-    agent.address === view.held?.address && view.held.rank === RANK.done && agent.status === "idle";
-  return sawDone ? RANK.done : (RANK[agent.status] ?? 0);
+    agent.address === view.held?.address && view.held.status === "done" && agent.status === "idle";
+  return sawDone ? "done" : agent.status;
 }

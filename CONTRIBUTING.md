@@ -27,9 +27,11 @@ The repo is `~/.config/herdr-app` itself. Its `.gitignore` lets in only lasso's 
 
 ## Changing lasso
 
-- **Stock clones.** `tasks`, `tasks-pane`, `tasks-spaces` and `tasks-tabs` are clones of
-  Herdr's `agents`, `sheet-pane`, `spaces` and `sheet-tabs`. Keep each `main.js` close to stock: put
-  lasso's code in the mod's other files and call it from one-line hooks.
+- **Stock clones.** `tasks`, `tasks-pane` and `tasks-tabs` are clones of Herdr's `sheet-side`,
+  `sheet-pane` and `sheet-tabs`. `tasks` draws both sidebar lists: a layout block's `part` prop
+  says which (`spaces` or `agents`). Keep the stock files close to stock: put lasso's code in the
+  mod's own files (`lasso*.js` and the files they import) and call it from one-line hooks.
+  `herdr-mods-sync status` lists which files are stock.
 - **lib/.** Shared helpers, one file per topic. Herdr loads a mod only from its own folder, so
   `herdr-mods-sync share` copies `lib/` into each mod as `mods/<mod>/lib/` (git ignores the
   copies; `install.sh` and `npm test` make them). Edit `lib/`, never a copy.
@@ -50,13 +52,13 @@ The repo is `~/.config/herdr-app` itself. Its `.gitignore` lets in only lasso's 
 
 Node is needed only for these (`npm install` first).
 
-| Command                                           | What it checks                                                                                    |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `herdr-app check ~/.config/herdr-app/mods/<name>` | Herdr loads and renders one mod.                                                                  |
-| `npm test`                                        | The rules of `lib/` and the mods, without Herdr (every `*.test.mjs`).                             |
-| `npm run lint`                                    | oxlint, with its default rules.                                                                   |
-| `npm run fmt:check`                               | oxfmt formatting. `npm run fmt` fixes it. The stock `main.js` files are left as Herdr wrote them. |
-| `herdr-new-work-test`                             | The New work flow, end to end. Herdr must be running.                                             |
+| Command                                           | What it checks                                                                          |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `herdr-app check ~/.config/herdr-app/mods/<name>` | Herdr loads and renders one mod.                                                        |
+| `npm test`                                        | The rules of `lib/` and the mods, without Herdr (every `*.test.mjs`).                   |
+| `npm run lint`                                    | oxlint, with its default rules.                                                         |
+| `npm run fmt:check`                               | oxfmt formatting. `npm run fmt` fixes it. The stock files are left as Herdr wrote them. |
+| `herdr-new-work-test`                             | The New work flow, end to end. Herdr must be running.                                   |
 
-Run `herdr-new-work-test` after a change to the New work flow: `mods/new-work`, `mods/tasks-spaces`,
+Run `herdr-new-work-test` after a change to the New work flow: `mods/new-work`, `mods/tasks`,
 `herdr-open-work` or `herdr-worktree`.

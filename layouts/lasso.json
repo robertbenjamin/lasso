@@ -183,7 +183,10 @@
               "id": "spaces",
               "type": "block",
               "content": {
-                "mod": "tasks-spaces"
+                "mod": "tasks",
+                "props": {
+                  "part": "spaces"
+                }
               },
               "size": {
                 "weight": 1
@@ -194,7 +197,10 @@
               "id": "agents",
               "type": "block",
               "content": {
-                "mod": "tasks"
+                "mod": "tasks",
+                "props": {
+                  "part": "agents"
+                }
               },
               "size": {
                 "weight": 1

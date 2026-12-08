@@ -21,8 +21,8 @@
 
 lasso sits on top of Herdr. Keep it separate from Herdr's own code:
 
-- **Stock clones** (`tasks`, `tasks-pane`, `tasks-spaces`, `tasks-tabs`): change `main.js`
-  only through one-line hooks into the mod's other files. Turn stock code off with a guard or
+- **Stock clones** (`tasks`, `tasks-pane`, `tasks-tabs`): change their stock files
+  only through one-line hooks into the mod's own files. Turn stock code off with a guard or
   a removed call, never by deleting it. `herdr-mods-sync status` counts lasso's lines in each
   clone: keep that low.
 - **Shared code:** mods cannot import each other. Put shared helpers in `lib/` (one file per

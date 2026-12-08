@@ -9,9 +9,12 @@
     "builtin": true
   },
   "ignorePatterns": [
+    "mods/tasks/agents.js",
     "mods/tasks/main.js",
+    "mods/tasks/menus.js",
+    "mods/tasks/sidebar.js",
+    "mods/tasks/spaces.js",
     "mods/tasks-pane/main.js",
-    "mods/tasks-spaces/main.js",
     "mods/tasks-tabs/main.js",
     "mods/tasks-tabs/sidebar.js"
   ]

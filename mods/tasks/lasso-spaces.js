@@ -1,4 +1,5 @@
-// lasso's additions to the stock `spaces` mod, called from one-line hooks in main.js.
+// lasso's additions to the Spaces list of the stock `sheet-side` mod, called from one-line hooks
+// in spaces.js and main.js.
 import { div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { run, openOverlay, shared, setShared, spaces, panes } from "herdr";
@@ -15,17 +16,15 @@ import {
   jobStatus,
   jobTip,
 } from "./lib/shared.js";
-export {
-  pastelFill,
-  solid,
-  fadeText as fadeName,
-  boardShown as onBoard,
-  tourVeil,
-} from "./lib/shared.js";
+export { solid, fadeText as fadeName, boardShown as onBoard, tourVeil } from "./lib/shared.js";
 
 export const ROW = 32;
 
-export { keepConfFresh };
+export function init(cx) {
+  keepConfFresh(cx);
+  // A hover left over from the last run would dim the agents list.
+  setShared("space.hover", null);
+}
 export const spaceName = (space) => repoAlias(space.name);
 
 // A repo's worktree spaces nest under its main checkout's space. With that space closed, the
@@ -122,7 +121,7 @@ function jobRow(job, t, collapsed) {
         ),
     );
 }
-// `shown`: ids of the spaces the list shows. `place(space, panes)` is the stock helper.
+// `shown`: ids of the spaces the list shows. `place(space, panes)` is the stock helper in spaces.js.
 export function jobRows(t, collapsed, shown, place) {
   const ps = panes();
   const shows = (dir) => spaces().some((s) => shown.has(s.id) && place(s, ps)?.startsWith(dir));
@@ -131,7 +130,8 @@ export function jobRows(t, collapsed, shown, place) {
     .map((job) => jobRow(job, t, collapsed));
 }
 
-function tile(space, t) {
+// `mark`: the name's leading emoji, when the caller found one.
+export function tile(space, t, mark) {
   const { bg, fg } = pastelFill(t, (shared("space.colors") ?? {})[space.id] ?? "ansi6");
   return h_flex()
     .size(18)
@@ -143,7 +143,7 @@ function tile(space, t) {
     .text_size(10.5)
     .font_bold()
     .text_color(fg)
-    .child([...spaceName(space)][0]?.toUpperCase() ?? "?");
+    .child(mark ?? [...spaceName(space)][0]?.toUpperCase() ?? "?");
 }
 
 export function compactTile({ w: space, tree }, t) {

@@ -9,7 +9,7 @@ import { CARD_WIDTH, CARD_HEIGHT } from "./card.js";
 const MARGIN = 16;
 
 // Measured on one screen. Check these first when a card or a sparkle lands off its mark.
-// The Agents list starts below its border and its "Agents" line (mods/tasks/main.js).
+// The Agents list starts below its border and its "Agents" line (mods/tasks/lasso.js).
 const LIST_TOP = 42;
 // The Context panel's sections the "context" target points at, top to bottom. Where they are
 // comes from the panel itself (tour.anchors, lib/tour.js tourStack).

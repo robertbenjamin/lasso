@@ -8,7 +8,7 @@ description: Bring lasso up to date with a new Herdr or herdr-core release. Merg
 Herdr has two parts, each with its own releases and public repo:
 
 - **Herdr** (`herdr-app --version`, source in `~/.cache/lasso/herdr-app`): stock mods, the mod
-  API, layouts. lasso clones four stock mods. Each clone's `mod.json` has
+  API, layouts. lasso clones three stock mods. Each clone's `mod.json` has
   `cloned_from.version`: the Herdr it follows.
 - **herdr-core** (`hc --version`, source: clone or fetch `https://github.com/herdrdev/herdr-core`
   into `~/.cache/lasso/herdr-core`): terminals, agents, `hc`. The app updates it on its own and

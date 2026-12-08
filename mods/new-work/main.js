@@ -1,4 +1,4 @@
-// The dialog only queues a job; the sidebar (mods/tasks-spaces) runs bin/herdr-open-work.
+// The dialog only queues a job; the sidebar (mods/tasks) runs bin/herdr-open-work.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextareaState, Textarea } from "gpui-base";
 import { props, closeOverlay, theme, shared, setShared } from "herdr";

@@ -18,14 +18,17 @@ test("a tab has no kind until its agent's first prompt is read", () => {
 });
 
 test("a folded sub-agent hides its own sub-agents, at any depth, and keeps its siblings", () => {
-  const sub = (address, parent) => ({ t: { address, parent }, lines: [] });
+  const sub = (address, parent) => ({ terminal: { address, parent }, lines: [] });
   const subs = [sub("b", "a"), sub("c", "b"), sub("d", "c"), sub("e", "a")];
-  const shown = (folded) => openSubs(subs, new Set(folded)).map((s) => s.t.address);
+  const shown = (folded) => openSubs(subs, new Set(folded)).map((s) => s.terminal.address);
   assert.deepEqual(shown([]), ["b", "c", "d", "e"]);
   assert.deepEqual(shown(["b"]), ["b", "e"]);
   assert.deepEqual(shown(["c"]), ["b", "c", "e"]);
   const kids = new Map(
-    openSubs(subs, new Set()).map((s) => [s.t.address, s.kids.map((k) => k.t.address)]),
+    openSubs(subs, new Set()).map((s) => [
+      s.terminal.address,
+      s.kids.map((k) => k.terminal.address),
+    ]),
   );
   assert.deepEqual(kids.get("b"), ["c", "d"]);
   assert.deepEqual(kids.get("e"), []);

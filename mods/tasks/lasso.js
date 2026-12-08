@@ -1,5 +1,6 @@
-// lasso's additions to the stock `agents` mod, called from one-line hooks in main.js (L.*).
-// With props, this mod draws the kind menu instead of the agents list (see page()). The Work
+// lasso's additions to the Agents list of the stock `sheet-side` mod, called from one-line hooks
+// in agents.js and main.js (L.*). `view` is the stock AgentList: lasso keeps its own state on it.
+// With props, this mod draws the kind or the sort menu instead of a list (see page()). The Work
 // row and the Work inbox are mods/inbox.
 
 import { div, svg } from "gpui-kit";
@@ -27,7 +28,9 @@ import {
   childLabel,
   spaceLabel,
   openSubs,
+  holdDone,
 } from "./work.js";
+import { listRows } from "./tour.js";
 import { shortTitle } from "./titles.js";
 import { spaceCard, statusIcon, icon, forget } from "./look.js";
 import {
@@ -51,30 +54,27 @@ import {
   AUTO,
   kindItems,
   openKindMenu,
-  statusOf,
   statusMark,
   showBoard,
   prChip,
   SHOWN,
 } from "./lib/shared.js";
-export { holdDone, heldRank } from "./work.js";
-export { listRows } from "./tour.js";
-export { statusOf, statusMark, forget, tourVeil };
+export { heldStatus } from "./work.js";
 
-export const KIND_SORT = { id: "kind", label: "By kind", icon: "archive" };
-// main.js returns statusMark() on this flag, so its stock status code stays in place.
-export const OWN_STATUS = true;
-export const kindGroup = (id, kind, agent) => ({
-  id,
-  label: kind.label,
-  status: null,
-  color: kind.color,
-  members: [agent],
-});
+// "agents.sort" is Herdr's own key: its "grouped" is read by the stock code too.
+const KIND_SORT = { id: "kind", label: "By kind", icon: "archive" };
+const SORTS = [
+  { id: "priority", label: "Priority", icon: "clock" },
+  { id: "grouped", label: "Grouped by space", icon: "layers" },
+  KIND_SORT,
+];
+const sortOf = () => SORTS.find((s) => s.id === shared("agents.sort")) ?? SORTS[0];
+export const byKind = () => sortOf().id === KIND_SORT.id;
+const SECTION = { 4: "Needs you", 3: "Done", 2: "Working", 1: "Idle" };
+const SECTION_STATUS = { 4: "blocked", 3: "done", 2: "working" };
 
 // A pin keeps an agent at the top of the list, whatever its kind.
 const PIN_SVG = "mods/workspace-chrome/pin.svg";
-export const pinMark = (t) => svg(PIN_SVG).size(11).flex_none().text_color(t.dim);
 
 function togglePin(address) {
   const agent = address && terminals().find((x) => x.address === address);
@@ -103,14 +103,24 @@ function cycleKind(tab) {
   setKind(tab, manual ? (KINDS[KINDS.indexOf(kind) + 1]?.id ?? AUTO.id) : KINDS[0].id);
 }
 
-// mods/lasso-data writes the shared data that every copy reads.
-export function initWork(cx) {
-  keepConfFresh(cx);
-  carryKinds();
+// The menus take the keyboard like Herdr's own menu: a focus handle and a row.
+export function initMenu(view, options, cx) {
+  if (!options?.kindMenu && !options?.sortMenu) return false;
+  view.at = null;
+  view.handle = cx.focus_handle();
+  view.handle.focus();
+  return true;
 }
 
-// Only the sidebar copy listens, so a shown board doesn't act twice.
-export function listenKeys(cx, view) {
+// Only the Agents list listens for the commands, so none acts twice.
+export function initAgents(view, cx) {
+  keepConfFresh(cx);
+  carryKinds();
+  // shortcut: the ages the clone of Herdr's old `agents` mod kept, drop it a release later.
+  if (!localStorage.getItem("agents.changed"))
+    try {
+      Object.assign(view.changed, JSON.parse(localStorage.getItem("changed") ?? "{}"));
+    } catch {}
   // For the tour's sparkle: it finds a row in a scrolled list (listRows).
   view.listScroll = ScrollHandle.new();
   cx.spawn(async () => {
@@ -148,7 +158,7 @@ function silentPanes() {
   return silent.filter((p) => p.program?.agent || runsAgent(argvOf.get(p.terminal)));
 }
 
-export function withSetup(list) {
+function withSetup(list) {
   const now = Date.now();
   const silent = silentPanes();
   for (const terminal of firstSeen.keys())
@@ -184,15 +194,24 @@ export function withSetup(list) {
   return rows.length ? [...list, ...rows] : list;
 }
 
-// Called first in every render. Null: draw the agents list.
+// The agents to list. A done agent you look at is remembered here (holdDone).
+export function incoming(view, list) {
+  const all = withSetup(list);
+  holdDone(view, all);
+  return all;
+}
+
+// Called first in every render, with the mod's own view. Null: draw the list.
 export function page(view, t, cx) {
-  view.redrawIn = (ms) => cx.timer.after(ms, (cx) => cx.notify());
-  return props()?.kindMenu ? kindMenu(view, t) : null;
+  if (view.agents) view.agents.redrawIn = (ms) => cx.timer.after(ms, (cx) => cx.notify());
+  const options = props();
+  if (options?.kindMenu) return kindMenu(view, t);
+  return options?.sortMenu ? sortMenu(view, t) : null;
 }
 
 // Built like Herdr's own menu (mods/menu). An entry with `cmd` runs that command instead of
 // being picked. `view.at` is the keyboard row.
-function pickMenu(view, t, entries, current, pick) {
+function pickMenu(view, t, entries, current, pick, title) {
   if (view.at == null)
     view.at = Math.max(
       0,
@@ -249,10 +268,23 @@ function pickMenu(view, t, entries, current, pick) {
       else return;
       cx.notify();
     })
+    .when(Boolean(title), (el) =>
+      el.child(div().px(8).pt(4).pb(6).text_size(11).text_color(t.dim).child(title)),
+    )
     .children(
       entries.flatMap((entry, i) => (entry.sep ? [separator(), row(entry, i)] : [row(entry, i)])),
     );
 }
+
+const sortMenu = (view, t) =>
+  pickMenu(
+    view,
+    t,
+    SORTS,
+    sortOf().id,
+    (picked) => setShared("agents.sort", picked.id),
+    "Sort agents",
+  );
 
 function kindMenu(view, t) {
   const { kindMenu: tab, tabSpace, pin } = props();
@@ -272,7 +304,7 @@ function focusPane(pane) {
 }
 
 // Read once per render: each host read copies a whole list.
-export function renderState(view, sort) {
+export function renderState(view) {
   const paneList = panes();
   const { info, prs } = context(paneList);
   view.prs = prs;
@@ -290,23 +322,24 @@ export function renderState(view, sort) {
     inboxShown: shared(SHOWN) ?? null,
     hoverSpace,
     hovered: hoverSpace ? allSpaces.find((s) => s.id === hoverSpace) : null,
-    byKind: sort.id === KIND_SORT.id,
+    byKind: byKind(),
     order: (x, y) => KINDS.indexOf(kindAt(x.tab).kind) - KINDS.indexOf(kindAt(y.tab).kind),
     repoName: (agent) => repoOf(agent.space_name, cwdOf(agent)),
     spaceName: (agent) => spaceLabel(agent.space_name, cwdOf(agent)),
   };
 }
 
-// Pinned agents first; "By kind" groups by kind. While the pointer is over the list, the order
-// holds still, so nothing moves under the cursor. The window is asked for the pointer, since a
-// popup can end a hover while the pointer stays.
-export function holdStill(view, list, state, byPriority, rankOf) {
-  const needsYou = (agent) => (rankOf(agent) === RANK.blocked ? 1 : 0);
+// "By kind" groups by kind. While the pointer is over the list, the order holds still, so
+// nothing moves under the cursor. The window is asked for the pointer, since a popup can end a
+// hover while the pointer stays. `items` are the stock { agent, state }, sorted in place; the
+// stock code puts the pinned ones first after this.
+export function holdStill(view, items, state, byPriority) {
+  const needsYou = (item) => (item.state === "blocked" ? 1 : 0);
   if (state.byKind)
-    list = [...list].sort(
-      (x, y) => state.order(x, y) || needsYou(y) - needsYou(x) || y.seq - x.seq,
+    items.sort(
+      (x, y) =>
+        state.order(x.agent, y.agent) || needsYou(y) - needsYou(x) || y.agent.seq - x.agent.seq,
     );
-  list = [...list.filter((a) => a.pinned), ...list.filter((a) => !a.pinned)];
 
   const bounds = view.listBounds,
     pointer = bounds && globalThis.window.mouse_position();
@@ -319,35 +352,38 @@ export function holdStill(view, list, state, byPriority, rankOf) {
   );
   if (!holding || !view.frozen) {
     view.frozen = {
-      order: list.map((a) => a.address),
-      rank: new Map(list.map((a) => [a.address, rankOf(a)])),
+      order: items.map((item) => item.agent.address),
+      state: new Map(items.map((item) => [item.agent.address, item.state])),
     };
-    return { list, rank: rankOf };
+    return;
   }
 
   const LAST = 1e9;
   const place = new Map(view.frozen.order.map((address, i) => [address, i]));
   const spacePlace = new Map();
   for (const address of view.frozen.order) {
-    const space = list.find((a) => a.address === address)?.space;
+    const space = items.find((item) => item.agent.address === address)?.agent.space;
     if (space && !spacePlace.has(space)) spacePlace.set(space, spacePlace.size);
   }
-  const rank = (agent) => view.frozen.rank.get(agent.address) ?? rankOf(agent);
+  for (const item of items) item.state = view.frozen.state.get(item.agent.address) ?? item.state;
+  const rank = (item) => RANK[item.state] ?? 0;
   const byGroup = (x, y) =>
     byPriority
       ? rank(y) - rank(x)
       : state.byKind
-        ? state.order(x, y)
-        : (spacePlace.get(x.space) ?? LAST) - (spacePlace.get(y.space) ?? LAST);
-  const byPlace = (x, y) => (place.get(x.address) ?? LAST) - (place.get(y.address) ?? LAST);
-  list = [...list].sort(
+        ? state.order(x.agent, y.agent)
+        : (spacePlace.get(x.agent.space) ?? LAST) - (spacePlace.get(y.agent.space) ?? LAST);
+  const byPlace = (x, y) =>
+    (place.get(x.agent.address) ?? LAST) - (place.get(y.agent.address) ?? LAST);
+  items.sort(
     (x, y) =>
-      Number(y.pinned) - Number(x.pinned) || (x.pinned ? 0 : byGroup(x, y)) || byPlace(x, y),
+      Number(y.agent.pinned) - Number(x.agent.pinned) ||
+      (x.agent.pinned ? 0 : byGroup(x, y)) ||
+      byPlace(x, y),
   );
-  return { list, rank };
 }
 
-export const watchList = (view, el) =>
+const watchList = (view, el) =>
   el
     .track_scroll(view.listScroll)
     .on_mouse_move((e) => {
@@ -361,8 +397,9 @@ const publish = (key, value) => {
   if (JSON.stringify(value) !== JSON.stringify(shared(key) ?? {})) setShared(key, value);
 };
 
-// Also publishes the short titles for the tab bar and pane headers (tasks-tabs, tasks-pane).
-export function labels(view, state, list, tabCounts, allTerminals, into) {
+// Each row's label, into `into`. Also publishes the short titles for the tab bar and pane
+// headers (tasks-tabs, tasks-pane).
+function labels(view, state, list, tabCounts, allTerminals, into) {
   const leads = leadPanes(state.paneList);
   const tabs = spaces().flatMap((s) => s.tabs);
   const tabById = new Map(tabs.map((tab) => [tab.id, tab]));
@@ -426,14 +463,9 @@ function railRow(view, agent, t, pic, tip, selected, tint) {
     .child(statusIcon(t, agent.address, agent.status, agent.focused, pic, tint, view.redrawIn));
 }
 
-// The last argument is what the stock row worked out.
-export function row(
-  view,
-  t,
-  agent,
-  subs,
-  { more, machine, collapsed, byPriority, state, label, fold },
-) {
+function agentRow(view, t, agent, subs, { more, collapsed, byPriority, state, label, fold }) {
+  // An agent on another machine (`vps/t7`) says which.
+  const machine = agent.address.includes("/") ? agent.address.split("/")[0] : null;
   const pic = icon(agent.program, t.foreground);
   const tint = tintOf(t, view.paneOf.get(agent.address)?.cwd, agent.space);
   const spaceName = state.spaceName(agent) || label(agent);
@@ -537,14 +569,12 @@ export function row(
     .when(Boolean(agent.pinned), (el) => el.child(unpinButton(t, agent)));
 }
 
-export const subRows = (view, t, subs, shown, fold) =>
-  openSubs(subs, view.folded).map((s) => subRow(view, t, s, shown, fold));
-
-// `sub` is the stock { t: terminal, lines: tree lines }, plus `kids`: its own sub-agents.
-function subRow(view, t, sub, shown, fold) {
-  const kid = sub.t;
+// `sub` is the stock { terminal, status, lines: tree lines }, plus `kids`: its own sub-agents.
+// `listed`: the agents with a pane (address → status). The others can only be peeked at.
+function subRow(view, t, sub, shown, fold, listed) {
+  const kid = sub.terminal;
   const pane = view.paneOf?.get(kid.address);
-  const status = statusOf({ status: view.listed.get(kid.address) }, kid);
+  const status = sub.status ?? "idle";
   const selected = kid.address === shown && !boardShown();
   const own = childLabel(kid, pane, view.prs ?? []);
   return h_flex()
@@ -560,9 +590,9 @@ function subRow(view, t, sub, shown, fold) {
     .when(selected, (el) => el.bg(t.raised))
     .hover((s) => s.bg(t.hover))
     .on_click(() =>
-      view.listed.has(kid.address)
+      listed.has(kid.address)
         ? run("agent.focus", { terminal: kid.address })
-        : view.peek(kid.address),
+        : run("terminal.peek", { terminal: kid.address }),
     )
     .children(
       sub.lines.map((line) =>
@@ -604,10 +634,150 @@ function subRow(view, t, sub, shown, fold) {
     .when(Boolean(own.pr), (el) => el.child(div().mx(6).child(prChip(t, own.pr))));
 }
 
+// The fold chevron of a row with sub-agents; folded, the count too, colored by the most urgent one.
+const foldButton = (view, t) => (agent, subs) => {
+  const top = subs.reduce(
+    (most, sub) => ((RANK[sub.status] ?? 0) > (RANK[most] ?? 0) ? sub.status : most),
+    null,
+  );
+  const open = !view.folded.has(agent.address);
+  return div()
+    .id(`fold-${agent.address}`)
+    .h(18)
+    .px(3)
+    .gap(3)
+    .flex()
+    .items_center()
+    .rounded(4)
+    .text_size(11)
+    .text_color(open ? t.dim : (t[top] ?? t.dim))
+    .cursor_pointer()
+    .hover((s) => s.bg(t.hover).text_color(t.foreground))
+    .on_click((_e, cx) => {
+      cx.stop_propagation();
+      if (open) view.folded.add(agent.address);
+      else view.folded.delete(agent.address);
+      cx.notify();
+    })
+    .child(
+      svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`)
+        .size(11)
+        .flex_none(),
+    )
+    .when(!open, (el) => el.child(String(subs.length)));
+};
+
+// A group's header; it folds the group. Folded, it says how many and the most urgent state.
+function groupHeader(view, t, group, { byPriority, byKind }) {
+  const open = !view.folded.has(group.id);
+  const top = group.members.reduce(
+    (most, agent) => ((RANK[agent.status] ?? 0) > (RANK[most] ?? 0) ? agent.status : most),
+    null,
+  );
+  return h_flex()
+    .id(group.id)
+    .px(8)
+    .pt(12)
+    .h(34)
+    .flex_none()
+    .gap(6)
+    .items_center()
+    .text_size(11)
+    .font_medium()
+    .cursor_pointer()
+    .hover((s) => s.text_color(t.foreground))
+    .on_click((_e, cx) => {
+      if (open) view.folded.add(group.id);
+      else view.folded.delete(group.id);
+      cx.notify();
+    })
+    .when(group.id === "pinned", (el) =>
+      el.child(svg(PIN_SVG).size(11).flex_none().text_color(t.dim)),
+    )
+    .child(
+      div()
+        .truncate()
+        .text_color(t[group.status] ?? t[group.color] ?? t.dim)
+        .child(group.label),
+    )
+    .when(byPriority || byKind || !open, (el) =>
+      el.child(div().text_color(t.dim).child(String(group.members.length))),
+    )
+    .child(div().flex_1())
+    .when(!open, (el) =>
+      el
+        .when(!byPriority && top && top !== "idle", (el) => el.child(statusMark(t, top, "group")))
+        .child(
+          svg("mods/workspace-chrome/chevron-right.svg").size(11).flex_none().text_color(t.dim),
+        ),
+    );
+}
+
+// The list's rows, from what the stock rows() worked out: `ordered` (pinned first, then `rest`)
+// as { agent, state }, each agent's `helpers` (its sub-agents, depth first), `nested` (the
+// addresses a tree shows), `listed` and `all` terminals.
+export function rows(
+  view,
+  t,
+  collapsed,
+  { all, ordered, pinned, rest, helpers, nested, listed, byPriority, look: state },
+) {
+  const list = ordered.map((item) => item.agent);
+  view.count = list.length;
+  const shown = focused()?.agent;
+  const tabCounts = new Map();
+  for (const agent of list) tabCounts.set(agent.tab, (tabCounts.get(agent.tab) ?? 0) + 1);
+  const names = new Map();
+  labels(view, state, list, tabCounts, all, names);
+  const label = (agent) => names.get(agent.address);
+  // A row reads "space · detail". An automatic tab number is no detail, unless two rows would
+  // otherwise read the same.
+  const detail = new Map(list.map((a) => [a.address, /^\d+$/.test(label(a)) ? null : label(a)]));
+  const same = new Map();
+  const sameKey = (agent) => `${state.spaceName(agent)}\u0000${detail.get(agent.address) ?? ""}`;
+  for (const agent of list) same.set(sameKey(agent), (same.get(sameKey(agent)) ?? 0) + 1);
+  for (const agent of list)
+    if (detail.get(agent.address) == null && same.get(sameKey(agent)) > 1)
+      detail.set(agent.address, label(agent));
+
+  const fold = foldButton(view, t);
+  const withKids = (agent) => {
+    const subs = collapsed ? [] : helpers.get(agent.address);
+    const more = detail.get(agent.address);
+    const row = agentRow(view, t, agent, subs, { more, collapsed, byPriority, state, label, fold });
+    if (view.folded.has(agent.address)) return [row];
+    return [
+      row,
+      ...openSubs(subs, view.folded).map((sub) => subRow(view, t, sub, shown, fold, listed)),
+    ];
+  };
+
+  // Groups in list order: spaces (grouped), kinds or priority sections. Agents of a space are
+  // next to each other in agents(), so neighbours make a group.
+  const groups = pinned.length
+    ? [{ id: "pinned", label: "Pinned", members: pinned.map((item) => item.agent) }]
+    : [];
+  for (const { agent, state: status } of rest) {
+    const rank = RANK[status] || RANK.idle;
+    const kind = state.kindAt(agent.tab).kind;
+    const id = byPriority ? `sec-${rank}` : state.byKind ? `kind-${kind.id}` : `sp-${agent.space}`;
+    if (groups.at(-1)?.id === id) groups.at(-1).members.push(agent);
+    else if (byPriority)
+      groups.push({ id, label: SECTION[rank], status: SECTION_STATUS[rank], members: [agent] });
+    else if (state.byKind)
+      groups.push({ id, label: kind.label, color: kind.color, members: [agent] });
+    else groups.push({ id, label: agent.space_name || "", members: [agent] });
+  }
+  const header = (group) => groupHeader(view, t, group, { byPriority, byKind: state.byKind });
+  forget(view, new Set([...list.map((agent) => agent.address), ...nested]), "ag-");
+  return listRows(view, collapsed, list, groups, withKids, header);
+}
+
 // The Agents header, as the Spaces one: chevron and title fold the list, the sort menu on the right.
 // One px less: the block's top border is the rest, so both fold to the same height.
-export const header = (t, sort) =>
-  sectionHeader(t, { id: "agents", title: "Agents", height: SECTION_HEADER - 1 }).child(
+function header(t) {
+  const sort = sortOf();
+  return sectionHeader(t, { id: "agents", title: "Agents", height: SECTION_HEADER - 1 }).child(
     sectionAction(t, "ag-sort")
       .on_click(() =>
         openOverlay({
@@ -621,3 +791,60 @@ export const header = (t, sort) =>
       .tooltip(`Sort agents: ${sort.label}`)
       .child(svg(`mods/workspace-chrome/${sort.icon}.svg`).size(14)),
   );
+}
+
+// The Agents section: its header, the list, and on the rail the button that widens the sidebar.
+export function agentList(view, t, collapsed, toggleSidebar) {
+  const list = view.rows(t, collapsed);
+  return v_flex()
+    .size_full()
+    .min_h(0)
+    .bg(t.chrome)
+    .border_t(1)
+    .border_color(t.border)
+    .text_size(13)
+    .when(!collapsed, (el) => el.child(header(t)))
+    .when(view.count === 0 && !collapsed, (el) =>
+      el.child(
+        div()
+          .px(12)
+          .text_size(12)
+          .text_color(t.dim)
+          .child(
+            "No agent status yet. Agents show up here when they report their status. Older versions and agents inside tmux may not.",
+          ),
+      ),
+    )
+    .child(
+      watchList(
+        view,
+        v_flex()
+          .id("ag-list")
+          .flex_1()
+          .min_h(0)
+          .px(collapsed ? 0 : 8)
+          .overflow_y_scrollbar()
+          .mode("always")
+          .children(list),
+      ),
+    )
+    .when(collapsed, (el) =>
+      el.child(
+        h_flex()
+          .h(32)
+          .items_center()
+          .justify_center()
+          .child(
+            div()
+              .id("collapse")
+              .tooltip("Show the sidebar")
+              .text_size(13)
+              .text_color(t.dim)
+              .hover((s) => s.text_color(t.foreground))
+              .on_click(toggleSidebar)
+              .child("»"),
+          ),
+      ),
+    )
+    .children(tourVeil(t, "agents"));
+}

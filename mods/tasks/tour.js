@@ -1,18 +1,18 @@
-// The list's rows as main.js builds them (a one-line hook), with the New work still starting on
+// The list's rows as lasso.js builds them, with the New work still starting on
 // top. Each is measured for the tour's sparkle, and slides when its place changes (motion.js).
 import { theme } from "herdr";
 import { tourStack } from "./lib/shared.js";
 import { slide } from "./motion.js";
 import { startingRows, handoffs } from "./starting.js";
 
-// The stock "Agents" line above the list (main.js `.h(41)`): a collapsed sidebar draws no title.
+// The "Agents" line above the list, as tall as the stock one was: a collapsed sidebar draws no title.
 const TITLE_HEIGHT = 41;
 
 // tour.anchors "agents": a group header by its id, an agent's row by its address, its sub-rows
 // after it, a Starting row as `job:<id>`.
 export function listRows(view, collapsed, list, groups, withKids, header) {
-  const agent = (a, i) =>
-    withKids(a, i).map((el, j) => ({ key: j ? `${a.address}/${j}` : a.address, el }));
+  const agent = (a) =>
+    withKids(a).map((el, j) => ({ key: j ? `${a.address}/${j}` : a.address, el }));
   const starting = startingRows(view, theme(), list, collapsed);
   const parts = [
     ...starting,
@@ -32,7 +32,7 @@ export function listRows(view, collapsed, list, groups, withKids, header) {
   const rebuild = (key) => {
     const [, address, j = 0] = /^(.*?)(?:\/(\d+))?$/.exec(key);
     const i = list.findIndex((a) => a.address === address);
-    return i < 0 ? null : (withKids(list[i], i)[j] ?? null);
+    return i < 0 ? null : (withKids(list[i])[j] ?? null);
   };
   return slide(
     view,
