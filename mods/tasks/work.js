@@ -81,8 +81,9 @@ export function context(allPanes = panes()) {
     if (!current || (feature && !isFeatureBranch(current.branch)))
       tabBranchPane.set(pane.tab, pane);
   }
-  const prs = yourPrs(),
-    reviews = reviewPrs();
+  const store = shared("task.pr");
+  const prs = yourPrs(store),
+    reviews = reviewPrs(store);
   const prOfPane = (pane) => prForBranch(prs, pane?.branch, worktreeRepo(pane?.cwd));
   const manual = shared("sidebar.kind") ?? {};
   const titles = shared("task.titles") ?? {};
