@@ -1,103 +1,106 @@
 #!/bin/zsh
 # herdr-worktree-gc [--dry-run]
 #
+# Cleans up after herdr-worktree. It never touches a worktree or branch that something else
+# made (Herdr's own dialog uses the same folder), nor a main checkout.
 # 1. Closes finished child agents: a live hc terminal with an hc parent (herdr-child), in a
 #    worktree under ~/.herdr/worktrees, whose PR is merged, whose agent is idle or done (not
-#    working, not blocked at a question or permission prompt), whose worktree is clean and has
-#    no commit after the PR's last one.
-#    Only worktrees herdr-worktree made: Herdr's own dialog uses the same folder.
-#    It tells the parent why, then closes the Herdr pane (or kills the terminal if it has
-#    no pane). Top-level sessions, side-task children outside a worktree, busy agents and
-#    dirty worktrees stay.
-# 2. Removes worktrees under ~/.herdr/worktrees/<repo>/<branch> that herdr-worktree made and
-#    nobody uses any more, with their local branch. A worktree goes when no live hc terminal is in it (its tab,
-#    pane or space was closed) AND one of these is true:
-#    - its PR is merged and it has no commit that the PR does not have, or
-#    - every commit on it is on the remote (nothing would be lost) and its last commit or
-#      checkout is older than a day.
-#    It always keeps: uncommitted or untracked files, a worktree younger than 5 minutes
-#    (a child may be starting in it), and main checkouts.
-# 3. Deletes local branches that herdr-worktree made and that no worktree has any more (the
-#    worktree was removed by hand, or its agent switched to a new branch), in the repos with a
-#    folder under ~/.herdr/worktrees. A branch goes when every commit on it is on the remote, or
-#    its PR is merged and has its last commit.
-# The tasks mod runs it every 5 minutes. Actions go to ~/.herdr/worktree-gc.log.
+#    working, not blocked at a question or permission prompt), whose worktree is clean and
+#    has no commit that the PR does not have. It tells the parent why, then closes the Herdr
+#    pane (or kills the terminal if it has no pane).
+# 2. Removes worktrees under ~/.herdr/worktrees/<repo>/<branch>, with their local branch, when
+#    no live hc terminal is in it (its tab, pane or space was closed), it is clean, it is older
+#    than 5 minutes (a child may be starting in it), and deleting it loses nothing: its PR is
+#    merged, or every commit is on the remote and its last commit or checkout is a day old.
+# 3. Deletes local branches that no worktree has any more (the worktree was removed by hand,
+#    or its agent switched to a new branch), when deleting them loses nothing.
+# "Loses nothing": its PR is merged and has the commit, or the commit is on the remote.
+# The lasso-data mod runs it every 5 minutes. Actions go to ~/.herdr/worktree-gc.log.
 emulate -L zsh
 # No err_exit: one worktree that fails must not stop the rest.
 setopt pipe_fail
 source ${0:A:h}/lib.zsh
 dry=0; [[ $1 == --dry-run ]] && dry=1
 ROOT=~/.herdr/worktrees LOG=~/.herdr/worktree-gc.log
+DAY=86400
 log() { print -r -- "$(date '+%F %T') $*" | tee -a $LOG; }
 
 # merged <repo dir> <branch> [commit]: is the branch's PR merged, with that commit (default: HEAD)
-# in it? Not only the PR's last commit: the PR can get commits that were never pulled here.
+# in it? Any commit of the PR, not only its last: the PR can get commits never pulled here.
 merged() {
-  local slug commits
-  slug=$(gh_slug $(main_checkout $1))
-  commits=$(gh pr list --repo $slug --head $2 --state merged --json commits --jq '.[].commits[].oid' 2>/dev/null) || return 1
+  [[ -n $2 ]] || return 1
+  local commits
+  commits=$(gh pr list --repo $(gh_slug $(main_checkout $1)) --head $2 --state merged \
+    --json commits --jq '.[].commits[].oid' 2>/dev/null) || return 1
   (( ${${(f)commits}[(Ie)$(git -C $1 rev-parse ${3:-HEAD})]} ))
 }
 
-closed=()
-for addr parent dir in ${(f)"$(hc ls --json | jq -r --arg root $ROOT/ '
-  .terminals[]
-  | select(.parent and .state == "live" and (.status == "idle" or .status == "done"))
-  | (.cwd // "" | ltrimstr($root) | split("/")) as $rest
-  | select((.cwd // "" | startswith($root)) and ($rest | length) >= 2)
-  | .address, .parent, $root + $rest[0] + "/" + $rest[1]')"}; do
-  [[ -f $dir/.git ]] && lasso_made $dir || continue
-  branch=$(git -C $dir branch --show-current)
-  [[ -n $branch && -z $(git -C $dir status --porcelain 2>/dev/null) ]] || continue
-  merged $dir $branch || continue
-  closed+=($addr)
-  if (( dry )); then print -r -- "would close $addr in $dir (PR merged)"; continue; fi
-  pane=$(pane_of $addr 2>/dev/null)
-  # The parent also gets hc's own exit note ("exited (exit 129)"): say first that it is expected.
-  # No --force: hc does not type into a parent that is blocked at a dialog.
-  hc send $parent "herdr-worktree-gc closes child $addr ($branch): its PR is merged, it is idle and its worktree is clean. Its exit note is expected. No action is necessary." >/dev/null 2>&1
-  if [[ -n $pane ]]; then herdr-app do pane.close --pane $pane >/dev/null; else hc kill $addr >/dev/null; fi \
-    && log "closed $addr in $dir (PR merged)" || log "FAILED to close $addr"
-done
+# lost_nothing <repo dir> <branch> <commit>: prints why deleting it loses nothing, else fails.
+lost_nothing() {
+  if merged $1 $2 $3; then print "PR merged"
+  elif [[ -z $(git -C $1 rev-list -1 $3 --not --remotes 2>/dev/null) ]]; then print "all commits on remote"
+  else return 1; fi
+}
 
-# A closed child may still show as live for a moment (and always in --dry-run): skip it.
-busy=(${(f)"$(hc ls --json | jq -r '.terminals[] | select(.cwd and (.address | IN($ARGS.positional[]) | not)) | .cwd' --args $closed)"})
-now=$(date +%s)
-
-for dir in $ROOT/*/*(N/); do
-  [[ -f $dir/.git ]] || continue                       # a linked worktree has a .git file
-  lasso_made $dir || continue                           # made by herdr-worktree, not by Herdr or a tool
-  (( ${busy[(I)$dir(|/*)]} )) && continue                # a terminal is in it
-  (( now - $(stat -f %B $dir/.git) < 300 )) && continue  # just made
-  [[ -z $(git -C $dir status --porcelain 2>/dev/null) ]] || continue
-  branch=$(git -C $dir branch --show-current)
-  main=$(main_checkout $dir)
-  why=
-  [[ -n $branch ]] && merged $dir $branch && why="PR merged"
-  if [[ -z $why ]]; then
-    # A session elsewhere (or a symlink) can use it without a terminal in it: keep it for a day
-    # after its last commit or checkout.
-    head_log=$(git -C $dir rev-parse --path-format=absolute --git-dir)/logs/HEAD
-    [[ -f $head_log ]] && (( now - $(stat -f %m $head_log) < 86400 )) && continue
-    git -C $dir fetch -q origin 2>/dev/null
-    [[ -z $(git -C $dir rev-list -1 HEAD --not --remotes 2>/dev/null) ]] && why="closed, all commits on remote"
-  fi
-  [[ -n $why ]] || continue
-  if (( dry )); then print -r -- "would remove $dir ($why)"; continue; fi
-  git -C $main worktree remove $dir && log "removed $dir ($why)" || { log "FAILED $dir"; continue; }
-  [[ -n $branch ]] && git -C $main branch -D $branch >/dev/null 2>&1 && log "  deleted branch $branch"
-done
-
-for main in ${(u)${(f)"$(for dir in $ROOT/*(N/); do repo_dir ${dir:t}; done)"}}; do
-  used=(${(f)"$(git -C $main worktree list --porcelain | sed -n 's#^branch refs/heads/##p')"})
-  for branch in ${(f)"$(git -C $main config --get-regexp '^branch\..*\.lasso$' | sed -E 's/^branch\.(.*)\.lasso .*/\1/')"}; do
-    (( ${used[(Ie)$branch]} )) && continue
-    git -C $main show-ref --verify -q refs/heads/$branch || continue
-    why=
-    if [[ -z $(git -C $main rev-list -1 $branch --not --remotes) ]]; then why="all commits on remote"
-    elif merged $main $branch $branch; then why="PR merged"; fi
-    [[ -n $why ]] || continue
-    if (( dry )); then print -r -- "would delete branch $branch in ${main:t} (no worktree, $why)"; continue; fi
-    git -C $main branch -D $branch >/dev/null 2>&1 && log "deleted branch $branch in ${main:t} (no worktree, $why)"
+close_children() {
+  local addr parent dir branch pane
+  for addr parent dir in ${(f)"$(hc ls --json | jq -r --arg root $ROOT/ '
+    .terminals[]
+    | select(.parent and .state == "live" and (.status == "idle" or .status == "done"))
+    | (.cwd // "" | ltrimstr($root) | split("/")) as $rest
+    | select((.cwd // "" | startswith($root)) and ($rest | length) >= 2)
+    | .address, .parent, $root + $rest[0] + "/" + $rest[1]')"}; do
+    [[ -f $dir/.git ]] && lasso_made $dir || continue
+    branch=$(git -C $dir branch --show-current)
+    [[ -z $(git -C $dir status --porcelain 2>/dev/null) ]] && merged $dir $branch || continue
+    closed+=($addr)
+    if (( dry )); then print -r -- "would close $addr in $dir (PR merged)"; continue; fi
+    pane=$(pane_of $addr 2>/dev/null)
+    # The parent also gets hc's own exit note ("exited (exit 129)"): say first that it is expected.
+    # No --force: hc does not type into a parent that is blocked at a dialog.
+    hc send $parent "herdr-worktree-gc closes child $addr ($branch): its PR is merged, it is idle and its worktree is clean. Its exit note is expected. No action is necessary." >/dev/null 2>&1
+    if [[ -n $pane ]]; then herdr-app do pane.close --pane $pane >/dev/null; else hc kill $addr >/dev/null; fi \
+      && log "closed $addr in $dir (PR merged)" || log "FAILED to close $addr"
   done
-done
+}
+
+remove_worktrees() {
+  local dir branch main why head_log now=$(date +%s)
+  # A closed child may still show as live for a moment (and always in --dry-run): skip it.
+  local busy=(${(f)"$(hc ls --json | jq -r '.terminals[] | select(.cwd and (.address | IN($ARGS.positional[]) | not)) | .cwd' --args $closed)"})
+  for dir in $ROOT/*/*(N/); do
+    [[ -f $dir/.git ]] && lasso_made $dir || continue        # a linked worktree has a .git file
+    (( ${busy[(I)$dir(|/*)]} )) && continue                   # a terminal is in it
+    (( now - $(stat -f %B $dir/.git) < 300 )) && continue     # just made
+    [[ -z $(git -C $dir status --porcelain 2>/dev/null) ]] || continue
+    branch=$(git -C $dir branch --show-current)
+    git -C $dir fetch -q origin 2>/dev/null
+    why=$(lost_nothing $dir "$branch" HEAD) || continue
+    # A session elsewhere (or a symlink) can use it without a terminal in it: unless its PR is
+    # merged, keep it for a day after its last commit or checkout.
+    head_log=$(git -C $dir rev-parse --path-format=absolute --git-dir)/logs/HEAD
+    [[ $why == "PR merged" || ! -f $head_log ]] || (( now - $(stat -f %m $head_log) >= DAY )) || continue
+    if (( dry )); then print -r -- "would remove $dir ($why)"; continue; fi
+    main=$(main_checkout $dir)
+    git -C $main worktree remove $dir && log "removed $dir ($why)" || { log "FAILED $dir"; continue; }
+    [[ -n $branch ]] && git -C $main branch -D $branch >/dev/null 2>&1 && log "  deleted branch $branch"
+  done
+}
+
+delete_branches() {
+  local main branch why used
+  for main in ${(u)${(f)"$(known_repos | cut -f2)"}}; do
+    used=(${(f)"$(git -C $main worktree list --porcelain | sed -n 's#^branch refs/heads/##p')"})
+    for branch in ${(f)"$(lasso_branches $main)"}; do
+      (( ${used[(Ie)$branch]} )) && continue
+      why=$(lost_nothing $main $branch $branch) || continue
+      if (( dry )); then print -r -- "would delete branch $branch in ${main:t} ($why)"; continue; fi
+      git -C $main branch -D $branch >/dev/null 2>&1 && log "deleted branch $branch in ${main:t} (no worktree, $why)"
+    done
+  done
+}
+
+closed=()
+close_children
+remove_worktrees
+delete_branches

@@ -53,14 +53,21 @@ known_repos() {
   done | sort -u
 }
 
-# The main checkout of a repo, also when $1 is one of its worktrees.
 # herdr-worktree marks the worktrees it makes, and their branch. herdr-worktree-gc removes only
 # those, never one made by Herdr's own New worktree dialog or another tool in the same folder.
 lasso_mark() {
+  local branch=$(git -C $1 branch --show-current)
   : > $(git -C $1 rev-parse --path-format=absolute --git-dir)/lasso
-  git -C $1 config branch.$(git -C $1 branch --show-current).lasso true
+  [[ -z $branch ]] || git -C $1 config branch.$branch.lasso true
 }
 lasso_made() { [[ -f $(git -C $1 rev-parse --path-format=absolute --git-dir 2>/dev/null)/lasso ]]; }
+# The existing local branches that lasso_mark marked in repo $1.
+lasso_branches() {
+  git -C $1 config --get-regexp '^branch\..*\.lasso$' | sed -E 's/^branch\.(.*)\.lasso .*/\1/' |
+    while read -r b; do git -C $1 show-ref --verify -q refs/heads/$b && print -r -- $b; done
+}
+
+# The main checkout of a repo, also when $1 is one of its worktrees.
 main_checkout() { print -r -- ${$(git -C $1 rev-parse --path-format=absolute --git-common-dir):h}; }
 
 gh_slug() { git -C $1 remote get-url origin | sed -E 's#^.*github.com[:/]##; s#\.git$##'; }
