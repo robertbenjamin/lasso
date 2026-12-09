@@ -54,9 +54,12 @@ known_repos() {
 }
 
 # The main checkout of a repo, also when $1 is one of its worktrees.
-# herdr-worktree marks the worktrees it makes. herdr-worktree-gc removes only those, never one made
-# by Herdr's own New worktree dialog or another tool in the same folder.
-lasso_mark() { : > $(git -C $1 rev-parse --path-format=absolute --git-dir)/lasso; }
+# herdr-worktree marks the worktrees it makes, and their branch. herdr-worktree-gc removes only
+# those, never one made by Herdr's own New worktree dialog or another tool in the same folder.
+lasso_mark() {
+  : > $(git -C $1 rev-parse --path-format=absolute --git-dir)/lasso
+  git -C $1 config branch.$(git -C $1 branch --show-current).lasso true
+}
 lasso_made() { [[ -f $(git -C $1 rev-parse --path-format=absolute --git-dir 2>/dev/null)/lasso ]]; }
 main_checkout() { print -r -- ${$(git -C $1 rev-parse --path-format=absolute --git-common-dir):h}; }
 

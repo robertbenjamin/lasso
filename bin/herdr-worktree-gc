@@ -12,11 +12,15 @@
 # 2. Removes worktrees under ~/.herdr/worktrees/<repo>/<branch> that herdr-worktree made and
 #    nobody uses any more, with their local branch. A worktree goes when no live hc terminal is in it (its tab,
 #    pane or space was closed) AND one of these is true:
-#    - its PR is merged and it has no commit after the PR's last one, or
+#    - its PR is merged and it has no commit that the PR does not have, or
 #    - every commit on it is on the remote (nothing would be lost) and its last commit or
 #      checkout is older than a day.
 #    It always keeps: uncommitted or untracked files, a worktree younger than 5 minutes
 #    (a child may be starting in it), and main checkouts.
+# 3. Deletes local branches that herdr-worktree made and that no worktree has any more (the
+#    worktree was removed by hand, or its agent switched to a new branch), in the repos with a
+#    folder under ~/.herdr/worktrees. A branch goes when every commit on it is on the remote, or
+#    its PR is merged and has its last commit.
 # The tasks mod runs it every 5 minutes. Actions go to ~/.herdr/worktree-gc.log.
 emulate -L zsh
 # No err_exit: one worktree that fails must not stop the rest.
@@ -26,11 +30,13 @@ dry=0; [[ $1 == --dry-run ]] && dry=1
 ROOT=~/.herdr/worktrees LOG=~/.herdr/worktree-gc.log
 log() { print -r -- "$(date '+%F %T') $*" | tee -a $LOG; }
 
-merged() {  # merged <worktree dir> <branch>: is the branch's PR merged, with no commit after it?
-  local slug heads
+# merged <repo dir> <branch> [commit]: is the branch's PR merged, with that commit (default: HEAD)
+# in it? Not only the PR's last commit: the PR can get commits that were never pulled here.
+merged() {
+  local slug commits
   slug=$(gh_slug $(main_checkout $1))
-  heads=$(gh pr list --repo $slug --head $2 --state merged --json headRefOid --jq '.[].headRefOid' 2>/dev/null) || return 1
-  (( ${${(f)heads}[(Ie)$(git -C $1 rev-parse HEAD)]} ))
+  commits=$(gh pr list --repo $slug --head $2 --state merged --json commits --jq '.[].commits[].oid' 2>/dev/null) || return 1
+  (( ${${(f)commits}[(Ie)$(git -C $1 rev-parse ${3:-HEAD})]} ))
 }
 
 closed=()
@@ -80,4 +86,18 @@ for dir in $ROOT/*/*(N/); do
   if (( dry )); then print -r -- "would remove $dir ($why)"; continue; fi
   git -C $main worktree remove $dir && log "removed $dir ($why)" || { log "FAILED $dir"; continue; }
   [[ -n $branch ]] && git -C $main branch -D $branch >/dev/null 2>&1 && log "  deleted branch $branch"
+done
+
+for main in ${(u)${(f)"$(for dir in $ROOT/*(N/); do repo_dir ${dir:t}; done)"}}; do
+  used=(${(f)"$(git -C $main worktree list --porcelain | sed -n 's#^branch refs/heads/##p')"})
+  for branch in ${(f)"$(git -C $main config --get-regexp '^branch\..*\.lasso$' | sed -E 's/^branch\.(.*)\.lasso .*/\1/')"}; do
+    (( ${used[(Ie)$branch]} )) && continue
+    git -C $main show-ref --verify -q refs/heads/$branch || continue
+    why=
+    if [[ -z $(git -C $main rev-list -1 $branch --not --remotes) ]]; then why="all commits on remote"
+    elif merged $main $branch $branch; then why="PR merged"; fi
+    [[ -n $why ]] || continue
+    if (( dry )); then print -r -- "would delete branch $branch in ${main:t} (no worktree, $why)"; continue; fi
+    git -C $main branch -D $branch >/dev/null 2>&1 && log "deleted branch $branch in ${main:t} (no worktree, $why)"
+  done
 done
