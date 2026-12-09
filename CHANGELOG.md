@@ -2,45 +2,28 @@
 
 ## [0.4.0](https://github.com/robertbenjamin/lasso/compare/v0.3.0...v0.4.0) (2026-12-09)
 
+### 🎨 Herdr's new look
 
-### Features
+lasso follows Herdr 0.1.21's sheet design: the layout, tabs and pane headers match it, and the Spaces and Agents lists and the Context panel sit flat on the sheet, like Herdr's own Files and Changes.
 
-* a lasso-herdr-update skill brings lasso up to date with a new Herdr, and only the maintainer ("maintainer": true in lasso.json) gets the behind-Herdr toast and install warning ([36a1a47](https://github.com/robertbenjamin/lasso/commit/36a1a47da3c18ef2aca9ae1cd429612a199024bd))
-* any agent with sub-agents folds in the sidebar, at every depth, not only the top parent ([2e6b3eb](https://github.com/robertbenjamin/lasso/commit/2e6b3eb4de6b85108c2b0dcbcda8140b5fb6501d))
-* GitHub tells lasso when an agent's PR changes, so its checks and reviews show at once ([888f4a6](https://github.com/robertbenjamin/lasso/commit/888f4a6f5aff84e06b093cb7dd8ca151b04668c0))
-* herdr-child opens each child in its own background tab, and --inline (the tour, or when you ask) puts it beside the parent as before ([4b8bc51](https://github.com/robertbenjamin/lasso/commit/4b8bc515f06116c2c4228c4d936ed0c5c3cd22f6))
-* Herdr's new look: the layout, the tabs and the pane headers follow Herdr 0.1.21's sheet design ([bb09f49](https://github.com/robertbenjamin/lasso/commit/bb09f49b0d351aef705acac64d086d3f5533aa79))
-* lasso-herdr-update also reads herdr-core's changelog and API docs, and reports what lasso could simplify or improve without changing it ([71efcf1](https://github.com/robertbenjamin/lasso/commit/71efcf19c27c1b497c3ec388e3ddcc57e9b110c6))
-* lasso-herdr-update reads the source diff of Herdr and herdr-core: every commit, the typed mod API, hc's schema and the code ([a8e7377](https://github.com/robertbenjamin/lasso/commit/a8e7377c5e4c6b761b0319677a03764d638237b9))
-* the Context panel is flat, a part of the sheet like Herdr's Files and Changes ([65b7c13](https://github.com/robertbenjamin/lasso/commit/65b7c139620ef52ef4ab80fc020b639e26f76d3e))
-* the Spaces and Agents lists sit on Herdr's sheet-side mod, as one mod ([75f7f81](https://github.com/robertbenjamin/lasso/commit/75f7f81558dbe00c635480e5869aed6e528767c9))
+### 🗂️ The Work inbox is gone
 
+The Work row and the Work inbox (⌘K) are removed. The Agents list shows who needs you.
 
-### Bug Fixes
+### 🤖 Child agents start in their own tab
 
-* a new agent's tab shows Auto until its first prompt is read, not Other, and the prompt is read within a second ([bea0e78](https://github.com/robertbenjamin/lasso/commit/bea0e78fb21c77d99de65c94cfabdf05be53fd7b))
-* every PR lives in one store, task.pr, with one poll and one full read ([41eb4c0](https://github.com/robertbenjamin/lasso/commit/41eb4c0844953919c276bae5a37a6af76a0d1de2))
-* every tour card in the lead's pane sits below the agent's text, or over the faded Context panel in a short window ([0a8232d](https://github.com/robertbenjamin/lasso/commit/0a8232d5a62fe5875920ba1b8f63cd6833367752))
-* herdr-agents.md keeps only runtime rules for agents, names herdr-open-work --pr, and wraps at 100 columns ([0e3f1bc](https://github.com/robertbenjamin/lasso/commit/0e3f1bc6664abffd8e15f54adaac06d69d68f3eb))
-* herdr-child takes its per-parent lock and reads sibling panes only for --inline, so children in their own tabs start in parallel ([2931a93](https://github.com/robertbenjamin/lasso/commit/2931a93e2d85ef97a5792621bd470200f21c6d84))
-* hovering an agent's row redraws the list only when its title fades ([2591b02](https://github.com/robertbenjamin/lasso/commit/2591b020d14f08c5beaf32e8bc11dd2c316574d9))
-* lasso-herdr-update is half as long with the same steps, and the behind-Herdr toast drops its stale terminal button ([40fc772](https://github.com/robertbenjamin/lasso/commit/40fc772877ac8375589ce1faa8f7f58330d6168e))
-* lasso-herdr-update keeps its report-only rule as its own line ([2fa595a](https://github.com/robertbenjamin/lasso/commit/2fa595a79403a8245cc8b2796f201ca2debda5de))
-* session data is written only when it changed, and two unused keys leave the saved state ([0798c0c](https://github.com/robertbenjamin/lasso/commit/0798c0c1263a2e7a35a2b22634c8333a99b86438))
-* the Agents list reads the PR store once per redraw ([4b82887](https://github.com/robertbenjamin/lasso/commit/4b82887d9ebb72254e850e89a649702f1d463b43))
-* the Agents list's code is one file per job ([4dd9fe1](https://github.com/robertbenjamin/lasso/commit/4dd9fe1be4c9e8a92b8c1e147d83dfd293cdf306))
-* the behind-Herdr toast moves from the usage footer to lasso-data, next to the other lasso update toast ([97fd91b](https://github.com/robertbenjamin/lasso/commit/97fd91b07f52cdd69bc8b43d72189f244765e2ab))
-* the Context panel keeps its title row ([f8520d2](https://github.com/robertbenjamin/lasso/commit/f8520d23af6018395d40c01fb216c119120ef2d5))
-* the Context panel's Linear and GitHub titles fade into the card's hover color, so hovering shows no dark block at their end ([d75fbc5](https://github.com/robertbenjamin/lasso/commit/d75fbc5cea7b183944f67165323c34d786060747))
-* the Herdr clones follow Herdr 0.1.19, which changed none of their stock code ([878c092](https://github.com/robertbenjamin/lasso/commit/878c092be450bdf18cdbb93a21c729b89b7b0385))
-* the Herdr clones follow Herdr 0.1.20, which changed none of their stock code ([99e47fc](https://github.com/robertbenjamin/lasso/commit/99e47fc63aba8cccc4f7801f43810e0bb78da06b))
-* the Herdr clones follow Herdr 0.1.21, no stock mod changes ([372cfa3](https://github.com/robertbenjamin/lasso/commit/372cfa34fe25326ba43c0215d7d003ee5a63cbe8))
-* the Inbox dates each thread by when its agents last changed status in Herdr's core, so a Herdr restart no longer resets every row's age ([2a88432](https://github.com/robertbenjamin/lasso/commit/2a8843273476e8d5b2d547644460c0dcc44990ee))
-* the tab icon's working arc lives in lasso.js, and the tour's layout names say what they measure ([c2ebec1](https://github.com/robertbenjamin/lasso/commit/c2ebec1d04ef7bc1bb1687bece3a1e6db7b54368))
-* the tour's Agents can bring in help card sits below the parent's answer, so it no longer covers the prompt the tour types ([ed8913e](https://github.com/robertbenjamin/lasso/commit/ed8913e24a287a3675dd7b2eaee0b1ebb2ad3a96))
-* the Work row and the Work inbox are gone ([9a1336d](https://github.com/robertbenjamin/lasso/commit/9a1336dfa8e009b9311e6fe655d3633c7a171aff))
-* the worktree cleaner also takes a merged worktree that is behind its PR, and lasso branches left with no worktree ([7520d19](https://github.com/robertbenjamin/lasso/commit/7520d196f6c206451f1ac280e06e5a77ff44fb11))
-* the worktree cleaner reads as its three steps, with one rule for what deleting loses ([e6becfc](https://github.com/robertbenjamin/lasso/commit/e6becfc46ae5ed993aaaf1679d10ebdb5f76c47a))
+Each child agent opens in its own background tab, and several children start at the same time. Ask for "inline" to put one beside its parent as before. Any agent with sub-agents now folds in the sidebar, at every depth.
+
+### 🧠 PR checks and reviews show at once
+
+GitHub tells lasso when an agent's PR changes, so the Context panel shows new checks and reviews right away instead of at the next poll.
+
+### Smaller things
+
+- 📦 Worktree cleanup also removes lasso branches left with no worktree, and merged worktrees that are behind their PR
+- 🤖 A new agent's tab shows Auto until its first prompt is read, within a second
+- 🔄 Only the maintainer sees the behind-Herdr toast and install warning
+- 🎓 Tour cards no longer cover the agent's text or the prompt it types
 
 ## [0.3.0](https://github.com/robertbenjamin/lasso/compare/v0.2.0...v0.3.0) (2026-12-03)
 
