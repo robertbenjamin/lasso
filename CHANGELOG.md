@@ -16,7 +16,7 @@ Each child agent opens in its own background tab, and several children start at 
 
 ### 🧠 PR checks and reviews show at once
 
-GitHub tells lasso when an agent's PR changes, so the Context panel shows new checks and reviews right away instead of at the next poll.
+lasso listens to GitHub's new event streams (`gh event listen`) for each PR an agent works on, so the Context panel shows new checks and reviews the moment they land, not at the next poll. Without event streams (an older `gh`, or an account without the preview) it polls as before.
 
 ### Smaller things
 
