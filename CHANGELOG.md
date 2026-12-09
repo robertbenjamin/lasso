@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.4.0](https://github.com/robertbenjamin/lasso/compare/v0.3.0...v0.4.0) (2026-12-09)
+
+### 🎨 Herdr's new look
+
+lasso follows Herdr 0.1.21's sheet design: the layout, tabs and pane headers match it, and the Spaces and Agents lists and the Context panel sit flat on the sheet, like Herdr's own Files and Changes.
+
+### 🗂️ The Work inbox is gone
+
+The Work row and the Work inbox (⌘K) are removed. The Agents list shows who needs you.
+
+### 🤖 Child agents start in their own tab
+
+Each child agent opens in its own background tab, and several children start at the same time. Ask for "inline" to put one beside its parent as before. Any agent with sub-agents now folds in the sidebar, at every depth.
+
+### 🧠 PR checks and reviews show at once
+
+GitHub tells lasso when an agent's PR changes, so the Context panel shows new checks and reviews right away instead of at the next poll.
+
+### Smaller things
+
+- 📦 Worktree cleanup also removes lasso branches left with no worktree, and merged worktrees that are behind their PR
+- 🤖 A new agent's tab shows Auto until its first prompt is read, within a second
+- 🔄 Only the maintainer sees the behind-Herdr toast and install warning
+- 🎓 Tour cards no longer cover the agent's text or the prompt it types
+
 ## [0.3.0](https://github.com/robertbenjamin/lasso/compare/v0.2.0...v0.3.0) (2026-12-03)
 
 ### 📦 Claude can install lasso for you
