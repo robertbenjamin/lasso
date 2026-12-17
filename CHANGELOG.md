@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.4.1](https://github.com/robertbenjamin/lasso/compare/v0.4.0...v0.4.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* decision options use letters, so they never clash with numbered findings ([3176d03](https://github.com/robertbenjamin/lasso/commit/3176d03876fe240a9b73ae6775e9c7b8e5cc4140))
+* the 0.4.0 notes link GitHub's event streams post ([bf93c26](https://github.com/robertbenjamin/lasso/commit/bf93c26f7c1078d7738f84ade97545b4f125c9da))
+* the 0.4.0 notes name GitHub's event streams ([feab097](https://github.com/robertbenjamin/lasso/commit/feab0974426586c4ed7d8d6f1b9bfdd3da6a2935))
+
 ## [0.4.0](https://github.com/robertbenjamin/lasso/compare/v0.3.0...v0.4.0) (2026-12-09)
 
 ### 🎨 Herdr's new look
