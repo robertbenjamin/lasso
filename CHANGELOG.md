@@ -2,24 +2,39 @@
 
 ## [0.4.1](https://github.com/robertbenjamin/lasso/compare/v0.4.0...v0.4.1) (2026-12-22)
 
+### 🧭 Linear review links work everywhere
 
-### Bug Fixes
+Paste a Linear review link into New work, the Context panel or a prompt, and lasso finds its GitHub PR. New work opens it on the PR's branch.
 
-* a Linear review link links its GitHub PR ([02dfe70](https://github.com/robertbenjamin/lasso/commit/02dfe703bc38b2dcfacdc4311bfa43d2a2f6f2de))
-* agents end with Next up when something is left, and Done only when the thread is finished ([66af055](https://github.com/robertbenjamin/lasso/commit/66af05541097112045e91f1078a9a33321e25cd7))
-* agents say when a whole thread is finished and safe to close ([dc66dd8](https://github.com/robertbenjamin/lasso/commit/dc66dd8ef46e5f011eab0104529d08910dcd2182))
-* decision options use letters, so they never clash with numbered findings ([3176d03](https://github.com/robertbenjamin/lasso/commit/3176d03876fe240a9b73ae6775e9c7b8e5cc4140))
-* herdr-new-work-test knows Claude's new trust question ([51f9005](https://github.com/robertbenjamin/lasso/commit/51f90056a5392e00704604603ffa1a88d324f054))
-* lasso-pull drops a dead SSH connection instead of waiting for good ([7755958](https://github.com/robertbenjamin/lasso/commit/775595865455cd4e723d54157bcc3fc039d79fb8))
-* Need input is now Blocked, and every turn ending has an emoji ([af5e838](https://github.com/robertbenjamin/lasso/commit/af5e8380d4f2788bf860f4bf1b3dcaaea0a41c6a))
-* New work opens a Linear review link on its PR's branch ([513d315](https://github.com/robertbenjamin/lasso/commit/513d3158ebec8f23f0ca05a90af2b8c18fe55600))
-* New work shows Opus and Sonnet 5.6 ([0ee492b](https://github.com/robertbenjamin/lasso/commit/0ee492beb0691eb782d26f513530eab2fcb68591))
-* someone else's PR counts as Review in the sidebar ([8871cc7](https://github.com/robertbenjamin/lasso/commit/8871cc711e7d0f2f9060ae4dd34e29aa1258375d))
-* the 0.4.0 notes link GitHub's event streams post ([bf93c26](https://github.com/robertbenjamin/lasso/commit/bf93c26f7c1078d7738f84ade97545b4f125c9da))
-* the 0.4.0 notes name GitHub's event streams ([feab097](https://github.com/robertbenjamin/lasso/commit/feab0974426586c4ed7d8d6f1b9bfdd3da6a2935))
-* the Context panel's link field takes a Linear review link ([07d5c29](https://github.com/robertbenjamin/lasso/commit/07d5c298609b587e260098697bff59233461baf6))
-* the Done ending gets a finish flag ([dd904e0](https://github.com/robertbenjamin/lasso/commit/dd904e0285164c844b5c0806879f1927f78fc0de))
-* the lockfile keeps one project name in every folder ([61f619e](https://github.com/robertbenjamin/lasso/commit/61f619ed8737c72fa3fe3c3811abd97a186023cc))
+### 🤖 Agents say clearly who goes next
+
+Each turn ends with Decide, Blocked, Waiting, Next up or Done, each with its own emoji. Done now means the whole thread is finished and safe to close, and choices use letters so they never clash with numbered lists.
+
+### Smaller things
+
+- 🔄 Auto-update no longer hangs on a connection that dies, for example after sleep
+- 🧭 Someone else's PR now counts as Review in the sidebar
+- 🆕 New work shows Opus and Sonnet 5.6
+
+<details><summary>📜 All commits</summary>
+
+- [61f619e](https://github.com/robertbenjamin/lasso/commit/61f619ed8737c72fa3fe3c3811abd97a186023cc) fix: the lockfile keeps one project name in every folder
+- [7755958](https://github.com/robertbenjamin/lasso/commit/775595865455cd4e723d54157bcc3fc039d79fb8) fix: lasso-pull drops a dead SSH connection instead of waiting for good
+- [51f9005](https://github.com/robertbenjamin/lasso/commit/51f90056a5392e00704604603ffa1a88d324f054) fix: herdr-new-work-test knows Claude's new trust question
+- [513d315](https://github.com/robertbenjamin/lasso/commit/513d3158ebec8f23f0ca05a90af2b8c18fe55600) fix: New work opens a Linear review link on its PR's branch
+- [07d5c29](https://github.com/robertbenjamin/lasso/commit/07d5c298609b587e260098697bff59233461baf6) fix: the Context panel's link field takes a Linear review link
+- [8871cc7](https://github.com/robertbenjamin/lasso/commit/8871cc711e7d0f2f9060ae4dd34e29aa1258375d) fix: someone else's PR counts as Review in the sidebar
+- [02dfe70](https://github.com/robertbenjamin/lasso/commit/02dfe703bc38b2dcfacdc4311bfa43d2a2f6f2de) fix: a Linear review link links its GitHub PR
+- [af5e838](https://github.com/robertbenjamin/lasso/commit/af5e8380d4f2788bf860f4bf1b3dcaaea0a41c6a) fix: Need input is now Blocked, and every turn ending has an emoji
+- [dd904e0](https://github.com/robertbenjamin/lasso/commit/dd904e0285164c844b5c0806879f1927f78fc0de) fix: the Done ending gets a finish flag
+- [66af055](https://github.com/robertbenjamin/lasso/commit/66af05541097112045e91f1078a9a33321e25cd7) fix: agents end with Next up when something is left, and Done only when the thread is finished
+- [dc66dd8](https://github.com/robertbenjamin/lasso/commit/dc66dd8ef46e5f011eab0104529d08910dcd2182) fix: agents say when a whole thread is finished and safe to close
+- [0ee492b](https://github.com/robertbenjamin/lasso/commit/0ee492beb0691eb782d26f513530eab2fcb68591) fix: New work shows Opus and Sonnet 5.6
+- [3176d03](https://github.com/robertbenjamin/lasso/commit/3176d03876fe240a9b73ae6775e9c7b8e5cc4140) fix: decision options use letters, so they never clash with numbered findings
+- [bf93c26](https://github.com/robertbenjamin/lasso/commit/bf93c26f7c1078d7738f84ade97545b4f125c9da) fix: the 0.4.0 notes link GitHub's event streams post
+- [feab097](https://github.com/robertbenjamin/lasso/commit/feab0974426586c4ed7d8d6f1b9bfdd3da6a2935) fix: the 0.4.0 notes name GitHub's event streams
+
+</details>
 
 ## [0.4.0](https://github.com/robertbenjamin/lasso/compare/v0.3.0...v0.4.0) (2026-12-09)
 
