@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.5.0](https://github.com/robertbenjamin/lasso/compare/v0.4.1...v0.5.0) (2026-12-23)
+
+### 🧭 Linear tickets in the sidebar
+
+Each agent's row now shows its Linear ticket next to its PR. Click it to open the ticket. A narrow sidebar shows only the PR, so the title keeps its room. Thanks to @alxmllr for building this!
+
+<img width="415" alt="The Agents list in the sidebar, with Linear ticket and GitHub PR chips on its rows" src="https://github.com/robertbenjamin/lasso/releases/download/v0.5.0/sidebar.png" />
+
+### 🎛️ Choose what the sidebar shows
+
+Two new switches in Settings > Look hide the Linear tickets or the GitHub PRs. Both are on by default.
+
+### Smaller things
+
+- 🧭 A new worktree's space gets its repo's name even while Herdr is behind another window
+- 🆕 New work, the sort menu and the welcome dialog have clean rounded corners
+
+<details><summary>📜 All commits</summary>
+
+- [83419d6](https://github.com/robertbenjamin/lasso/commit/83419d6154aab3b269d3f2f0c8462f0d2b8b7836) feat: the sidebar shows each agent's Linear ticket next to its PR (#17)
+- [889cde6](https://github.com/robertbenjamin/lasso/commit/889cde6c2063a01eb57c373f043c10a4cb23b0ae) fix: a new worktree space gets its repo's name while Herdr is covered
+- [ae4c9e3](https://github.com/robertbenjamin/lasso/commit/ae4c9e36154344827399901c7a291fc26741a68d) fix: no square tips behind the rounded corners of New work, the sort menu and the welcome dialog
+
+</details>
+
 ## [0.4.1](https://github.com/robertbenjamin/lasso/compare/v0.4.0...v0.4.1) (2026-12-22)
 
 ### 🧭 Linear review links work everywhere
