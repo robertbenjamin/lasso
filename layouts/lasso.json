@@ -6,6 +6,18 @@
   },
   "type": "row",
   "options": {
+    "linear_chips": {
+      "kind": "switch",
+      "label": "Linear tickets in the sidebar",
+      "description": "Show each agent's Linear ticket on its row.",
+      "default": true
+    },
+    "github_chips": {
+      "kind": "switch",
+      "label": "GitHub PRs in the sidebar",
+      "description": "Show each agent's GitHub PR on its row.",
+      "default": true
+    },
     "pane_gaps": {
       "kind": "choice",
       "label": "Pane gaps",

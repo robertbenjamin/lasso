@@ -89,7 +89,8 @@ hc send t7 "also update the docs"   ──▶   typed into its prompt
 
 <details><summary>⚙️ Settings: <code>lasso.json</code> (all optional)</summary>
 
-See [`lasso.example.json`](lasso.example.json).
+See [`lasso.example.json`](lasso.example.json). The Linear and GitHub chips in the sidebar have
+switches in Herdr's **Settings > Look** instead.
 
 | Key           | What it does                                                                                                                                     |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |

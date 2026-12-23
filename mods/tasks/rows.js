@@ -16,10 +16,13 @@ import {
   openKindMenu,
   statusMark,
   prChip,
+  ticketChip,
 } from "./lib/shared.js";
 
 // A pin keeps an agent at the top of the list, whatever its kind.
 const PIN_SVG = "mods/workspace-chrome/pin.svg";
+// The narrowest sidebar whose rows show both chips. Just under DEFAULT_SIDEBAR_WIDTH.
+const BOTH_CHIPS = 260;
 
 // A pinned row's pin: always shown, so you see why the row is on top. A click unpins.
 const unpinButton = (t, agent) =>
@@ -37,6 +40,19 @@ const unpinButton = (t, agent) =>
       run("terminal.pin", { terminal: agent.address, pinned: false });
     })
     .child(svg(PIN_SVG).size(11));
+
+// The ticket and PR chips that Settings > Look leaves on, or null. The title keeps its room: a
+// sidebar too narrow for both shows the PR.
+export function chips(t, ticket, pr, { linear, github, width }) {
+  const showPr = Boolean(github && pr);
+  const showTicket = Boolean(linear && ticket) && (!showPr || width >= BOTH_CHIPS);
+  if (!showPr && !showTicket) return null;
+  return h_flex()
+    .flex_none()
+    .gap(4)
+    .when(showTicket, (el) => el.child(ticketChip(t, ticket)))
+    .when(showPr, (el) => el.child(prChip(t, pr)));
+}
 
 function railRow(view, agent, t, pic, tip, selected, tint) {
   return h_flex()
@@ -91,7 +107,12 @@ export function agentRow(
   if (selected) rowBg = solid(t.selected, rowBg);
   if (dimmed) rowBg = solid(rowBg + "59", t.chrome);
 
-  const pr = state.kindAt(agent.tab).pr;
+  const links = chips(
+    t,
+    view.tickets.get(agent.address),
+    state.kindAt(agent.tab).pr,
+    state.chipOptions,
+  );
   const idle = agent.status === "idle" && !agent.focused;
   const toggleFold = (_e, cx) => {
     cx.stop_propagation();
@@ -164,18 +185,19 @@ export function agentRow(
       el.child(div().flex_none().text_size(10).text_color(t.dim).child(machine)),
     )
     .when(subs.length > 0, (el) => el.child(fold(agent, subs)))
-    .when(Boolean(pr), (el) => el.child(prChip(t, pr)))
+    .when(Boolean(links), (el) => el.child(links))
     .when(Boolean(agent.pinned), (el) => el.child(unpinButton(t, agent)));
 }
 
 // `sub` is the stock { terminal, status, lines: tree lines }, plus `kids`: its own sub-agents.
 // `listed`: the agents with a pane (address → status). The others can only be peeked at.
-export function subRow(view, t, sub, shown, fold, listed) {
+export function subRow(view, t, sub, { shown, fold, listed, state }) {
   const kid = sub.terminal;
   const pane = view.paneOf?.get(kid.address);
   const status = sub.status ?? "idle";
   const selected = kid.address === shown;
   const own = childLabel(kid, pane, view.prs ?? []);
+  const links = chips(t, view.tickets.get(kid.address), own.pr, state.chipOptions);
   return h_flex()
     .id(`sub-${kid.address}`)
     .pl(39)
@@ -230,7 +252,7 @@ export function subRow(view, t, sub, shown, fold, listed) {
         .child(own.text || kid.name || kid.template || kid.program?.name || kid.address),
     )
     .when(sub.kids.length > 0, (el) => el.child(fold(kid, sub.kids)))
-    .when(Boolean(own.pr), (el) => el.child(div().mx(6).child(prChip(t, own.pr))));
+    .when(Boolean(links), (el) => el.child(links.mx(6)));
 }
 
 // The fold chevron of a row with sub-agents; folded, the count too, colored by the most urgent one.

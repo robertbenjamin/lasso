@@ -11,6 +11,7 @@ import {
   loadConf,
   focusedTerminal,
   linksOf,
+  unknownTicket,
   parse,
   slotOf,
   yourPrs,
@@ -171,9 +172,7 @@ export default class Context extends View {
   // The agent's ticket, PR and Slack thread (lib/links.js), each a link with `linked` (set by
   // hand) or null. More: its first prompt's other links.
   model(agent) {
-    // A bare ID that Linear doesn't know ("UTF-8", "SHA-256") is no ticket.
-    const unknown = (link) =>
-      link.kind === "issue" && !link.url && this.issues[link.key] && !this.issues[link.key].data;
+    const unknown = (link) => unknownTicket(link, this.issues);
     const links = linksOf(this.withPending(agent));
     const [ticket, pr, slack] = ["ticket", "pr", "slack"].map((slot) => {
       const found = links[slot];

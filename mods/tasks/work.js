@@ -17,6 +17,8 @@ import {
   KINDS,
   AUTO,
   linksOf,
+  issueUrl,
+  unknownTicket,
   yourPrs,
   reviewPrs,
   ownerOf,
@@ -65,6 +67,13 @@ const prOf = (agent, prs) => {
   const url = agent ? linksOf(agent).pr?.url.toLowerCase() : null;
   return (url && prs.find((p) => p.url.toLowerCase() === url)) || null;
 };
+
+// An agent's Linear ticket (lib/links.js) as { key, url, title }, or null.
+export function ticketOf(agent, issues, detected) {
+  const link = linksOf(agent, detected).ticket?.link;
+  if (!link || unknownTicket(link, issues)) return null;
+  return { key: link.key, url: issueUrl(link, issues), title: issues[link.key]?.data?.title };
+}
 
 const push = (map, key, value) => map.set(key, [...(map.get(key) ?? []), value]);
 
@@ -138,7 +147,11 @@ export function context(allPanes = panes()) {
       summaryShort: title?.short ? words(title.short, 5) : null,
     });
   }
-  return { info, prs };
+  const issues = shared("task.issues")?.byId ?? {};
+  const tickets = new Map(
+    [...agentOf].map(([address, agent]) => [address, ticketOf(agent, issues, detected)]),
+  );
+  return { info, prs, tickets };
 }
 
 // A PR title without its type, ticket ID or ticketWord: "feat(ats)!: ABC-12 Remove X" -> "Remove X".

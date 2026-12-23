@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { autoKind, prOwners, unread, openSubs } from "./work.js";
+import { autoKind, prOwners, unread, openSubs, ticketOf } from "./work.js";
+import { chips } from "./rows.js";
 
 test("a tab has no kind until its agent's first prompt is read", () => {
   const agent = { address: "t1", created_ms: 5 };
@@ -43,4 +44,39 @@ test("a folded sub-agent hides its own sub-agents, at any depth, and keeps its s
   );
   assert.deepEqual(kids.get("b"), ["c", "d"]);
   assert.deepEqual(kids.get("e"), []);
+});
+
+test("an agent's ticket opens its link, else the one Linear gives, and an unknown ID is none", () => {
+  const agent = { address: "t1", created_ms: 5 };
+  const url = "https://linear.app/acme/issue/ABC-1";
+  const found = (ticket) => ({ t1: { created: 5, ticket } });
+  const issues = { "ABC-1": { data: { url, title: "Fix it" } }, "SHA-256": { data: null } };
+  const known = { key: "ABC-1", url, title: "Fix it" };
+  assert.deepEqual(ticketOf(agent, issues, found("ABC-1")), known);
+  assert.deepEqual(ticketOf(agent, issues, found(url)), known);
+  assert.deepEqual(ticketOf(agent, {}, found(url)), { ...known, title: undefined });
+  assert.equal(ticketOf(agent, {}, found("ABC-1")).url, null);
+  assert.equal(ticketOf(agent, issues, found("SHA-256")), null);
+  assert.equal(ticketOf(agent, issues, {}), null);
+  const unlinked = { ...agent, labels: { "link.ticket": "none" } };
+  assert.equal(ticketOf(unlinked, issues, found("ABC-1")), null);
+});
+
+test("a row shows its ticket before its PR, a narrow sidebar only the PR, and a switch hides each", () => {
+  const theme = new Proxy({}, { get: () => "#808080" });
+  const ticket = { key: "ABC-1", url: null };
+  const pr = { number: 7, url: "https://github.com/acme/api/pull/7", title: "Fix it" };
+  const shown = (own, ownPr, options) =>
+    chips(theme, own, ownPr, { linear: true, github: true, ...options })?.__node.kids.map(
+      (chip) => chip.__node.kids[0],
+    ) ?? null;
+  assert.deepEqual(shown(ticket, pr, { width: 268 }), ["ABC-1", "#7"]);
+  assert.deepEqual(shown(ticket, pr, { width: 200 }), ["#7"]);
+  assert.deepEqual(shown(ticket, null, { width: 200 }), ["ABC-1"]);
+  assert.deepEqual(shown(null, pr, { width: 268 }), ["#7"]);
+  assert.equal(shown(null, null, { width: 268 }), null);
+  // Turned off in Settings > Look. A hidden PR leaves its room to the ticket.
+  assert.deepEqual(shown(ticket, pr, { width: 268, linear: false }), ["#7"]);
+  assert.deepEqual(shown(ticket, pr, { width: 200, github: false }), ["ABC-1"]);
+  assert.equal(shown(ticket, pr, { width: 268, linear: false, github: false }), null);
 });

@@ -37,6 +37,7 @@ import {
   STEPS,
   solid,
   reviewPrs,
+  issueUrl,
 } from "./lib/shared.js";
 
 // The label column of every card: one width, so values line up across cards and nothing moves
@@ -113,8 +114,6 @@ function prOf(view, link) {
   };
 }
 
-const issueUrl = (view, link) => link.url ?? view.issues[link.key]?.data?.url ?? null;
-
 // A row in "More from the task": a logo, an ID and a title.
 function linkRow(view, ui, link) {
   let logo,
@@ -130,7 +129,7 @@ function linkRow(view, ui, link) {
   } else if (link.kind === "slack")
     [logo, label, meta] = ["slack-logo", ui.fill(slackName(link)), day(link.at)];
   else [logo, label, meta] = ["linear-logo", ui.fill(link.title), "doc"];
-  const url = link.kind === "issue" ? issueUrl(view, link) : link.url;
+  const url = link.kind === "issue" ? issueUrl(link, view.issues) : link.url;
   return ui
     .row(`link-${link.key}`, url)
     .child(ui.slot(ui.logo(logo)))
@@ -279,7 +278,7 @@ function linear(view, ui, ticketLink) {
     action: unlink(view, t, "ticket"),
     onHover: hoverCard(view, "linear"),
     cards: [[head, title, related && BREAK, related]],
-    opens: [issueUrl(view, ticketLink)],
+    opens: [issueUrl(ticketLink, view.issues)],
   });
 }
 
