@@ -30,6 +30,7 @@ const STUBS = {
     "theme",
     "updates",
     "window",
+    "writeTextFile",
   ],
   "gpui-kit": ["Background", "PathBuilder", "View", "div", "image", "svg"],
   "gpui-base": [

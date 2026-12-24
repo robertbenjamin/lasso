@@ -3,8 +3,8 @@
 // block of the layout. Herdr calls render() on every change in the app, so render() reacts at
 // once; the loops' timers are only the fallback for what changes outside the app (GitHub).
 //
-// Shared state: pr.js, sessions.js, titles.js, recaps.js, links.js, issues.js and
-// channels.js list what they write.
+// Shared state: pr.js, sessions.js, titles.js, recaps.js, links.js, issues.js, channels.js and
+// zoom.js list what they write.
 
 import { View, div } from "gpui-kit";
 import {
@@ -31,6 +31,7 @@ import { refreshIssues, linkedTickets } from "./issues.js";
 import { refreshTitles } from "./titles.js";
 import { refreshRecaps, refreshLatest } from "./recaps.js";
 import { runJobs } from "./jobs.js";
+import { keepZoom } from "./zoom.js";
 
 const MINUTE = 60000;
 const LATEST_EVERY = 5000; // a transcript read only filters lines: a few ms
@@ -216,6 +217,13 @@ export default class LassoData extends View {
     cx.timer.every(250, (cx) => {
       runJobs(running, cx);
       nameWorktreeSpaces();
+    });
+
+    cx.spawn(async (cx) => {
+      for (;;) {
+        if (shown()) await keepZoom().catch(() => null);
+        await cx.sleep(1000);
+      }
     });
 
     // Logs to ~/.herdr/worktree-gc.log.

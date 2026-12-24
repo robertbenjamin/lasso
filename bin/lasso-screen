@@ -1,0 +1,27 @@
+#!/usr/bin/osascript -l JavaScript
+// lasso-screen: the name of the screen Herdr's window is on (macOS). Prints nothing when no
+// Herdr window shows.
+ObjC.import("AppKit");
+ObjC.import("CoreGraphics");
+
+function run() {
+  const area = ({ Width, Height }) => Width * Height;
+  const list = $.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly, 0);
+  const [bounds] = ObjC.deepUnwrap(ObjC.castRefToObject(list))
+    .filter((win) => win.kCGWindowOwnerName === "Herdr" && win.kCGWindowLayer === 0)
+    .map((win) => win.kCGWindowBounds)
+    .sort((a, b) => area(b) - area(a));
+  if (!bounds) return "";
+  const x = bounds.X + bounds.Width / 2;
+  const y = bounds.Y + bounds.Height / 2;
+  const screens = $.NSScreen.screens.js;
+  // Windows count y down from the first screen's top, screens count it up from its bottom.
+  const top = screens[0].frame.size.height;
+  const on = screens.find(({ frame: { origin, size } }) => {
+    const up = top - y;
+    return (
+      x >= origin.x && x < origin.x + size.width && up >= origin.y && up < origin.y + size.height
+    );
+  });
+  return on ? on.localizedName.js : "";
+}

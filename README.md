@@ -61,6 +61,7 @@ time.
 | 🔗  | **Context panel**  | The agent's Linear ticket, GitHub PR and Slack thread: found by itself, or pasted with its + buttons. Links open in their apps; a Slack thread shows its channel when Claude's Slack connector is on. |
 | 📊  | **Usage footer**   | Your Claude usage for the 5 hour and the weekly window. It uses the undocumented endpoint behind `/usage`, so it can break.                                                                           |
 | 🤝  | **Agent teamwork** | Agents start child agents in split panes and talk to them. See below.                                                                                                                                 |
+| 🔍  | **Screen zoom**    | Each screen keeps its own zoom: move Herdr to your monitor and back, and the size you set there returns.                                                                                              |
 | 🎓  | **Tour**           | Scripted demo, no tokens, your repos untouched. Again any time: `herdr-app do mod.open --name tour`. ⌘⇧. presses its button, so you can present with one key.                                         |
 
 ---
