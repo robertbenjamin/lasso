@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/robertbenjamin/lasso/compare/v0.5.0...v0.6.0) (2026-12-24)
+
+
+### Features
+
+* each screen keeps its own zoom ([f416254](https://github.com/robertbenjamin/lasso/commit/f41625419e9fc85aa76edc167ed4496caf8e88d2))
+
 ## [0.5.0](https://github.com/robertbenjamin/lasso/compare/v0.4.1...v0.5.0) (2026-12-23)
 
 ### 🧭 Linear tickets in the sidebar
