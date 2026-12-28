@@ -80,3 +80,30 @@ test("a row shows its ticket before its PR, a narrow sidebar only the PR, and a 
   assert.deepEqual(shown(ticket, pr, { width: 200, github: false }), ["ABC-1"]);
   assert.equal(shown(ticket, pr, { width: 268, linear: false, github: false }), null);
 });
+
+test("a PR chip shows its status as symbols after the number, and failed checks as one more", () => {
+  const theme = new Proxy({}, { get: () => "#808080" });
+  const symbols = (pr) => {
+    const [chip] = chips(
+      theme,
+      null,
+      { number: 7, url: "u", title: "Fix it", ...pr },
+      {
+        github: true,
+      },
+    ).__node.kids;
+    const [number, ...icons] = chip.__node.kids;
+    assert.equal(number, "#7");
+    return icons.map((icon) => /([^/]+)\.svg$/.exec(icon.__node.src)[1]);
+  };
+  assert.deepEqual(symbols({}), []);
+  assert.deepEqual(symbols({ draft: true, review: "REVIEW_REQUIRED" }), ["circle-dashed"]);
+  assert.deepEqual(symbols({ review: "REVIEW_REQUIRED", ci: "PENDING" }), ["clock"]);
+  assert.deepEqual(symbols({ review: "CHANGES_REQUESTED" }), ["square-pen"]);
+  assert.deepEqual(symbols({ review: "APPROVED", ci: "SUCCESS" }), ["check"]);
+  assert.deepEqual(symbols({ review: "APPROVED", ci: "FAILURE" }), ["check", "x"]);
+  assert.deepEqual(symbols({ ci: "ERROR" }), ["x"]);
+  // Merged or closed, its review and checks no longer matter.
+  assert.deepEqual(symbols({ merged: true, review: "APPROVED", ci: "FAILURE" }), ["git-merge"]);
+  assert.deepEqual(symbols({ closed: true, draft: true, ci: "FAILURE" }), []);
+});

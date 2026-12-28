@@ -108,6 +108,7 @@ function prOf(view, link) {
   return {
     title: prData.title,
     merged: prData.state === "MERGED",
+    closed: prData.state === "CLOSED",
     draft: prData.isDraft,
     review: prData.reviewDecision,
     ci: prData.commits?.nodes?.[0]?.commit?.statusCheckRollup?.state ?? null,

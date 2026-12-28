@@ -46,10 +46,10 @@ const STUBS = {
   ],
 };
 
-// The UI kit's elements record what they hold (`__node`: { id, tip, kids }), and take any style
+// The UI kit's elements record what they hold (`__node`: { id, tip, src, kids }), and take any style
 // call, so a test can draw a view and read its text (mods/context/render.test.mjs).
-const ELEMENT = `const el = () => {
-  const node = { kids: [] };
+const ELEMENT = `const el = (src) => {
+  const node = { src, kids: [] };
   const self = new Proxy(function () {}, {
     get(_target, key) {
       if (key === "__node") return node;
