@@ -1,0 +1,5 @@
+{
+  "name": "lasso-resume",
+  "version": "0.1.0",
+  "description": "Tells Herdr how to bring each agent back after a restart (bin/lasso-keep-session)"
+}

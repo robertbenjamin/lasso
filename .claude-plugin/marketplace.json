@@ -7,6 +7,11 @@
       "name": "lasso-jump",
       "source": "./claude-mods/jump",
       "description": "Scrolls the chat to a message when lasso asks (bin/lasso-reveal)"
+    },
+    {
+      "name": "lasso-resume",
+      "source": "./claude-mods/resume",
+      "description": "Tells Herdr how to bring each agent back after a restart (bin/lasso-keep-session)"
     }
   ]
 }

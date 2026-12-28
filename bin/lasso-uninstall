@@ -1,7 +1,7 @@
 #!/bin/zsh
 # lasso-uninstall: puts back your Herdr setup from before lasso, from the backup install.sh made
 # (the config folder, and the files lasso replaced in your home), and removes what lasso added
-# outside it: the herdr-* links, the agent rules link and the lasso-jump Claude Code plugin.
+# outside it: the herdr-* links, the agent rules link and the lasso Claude Code plugins.
 # lasso's folder is kept as ~/.config/herdr-app.lasso-<time>, so nothing is lost. Herdr saves
 # its state as it quits, which would write lasso back over the restore: so in a terminal it
 # quits Herdr first and opens it again after. Herdr's palette runs it in a tab ("Undo lasso"):
@@ -32,7 +32,7 @@ fi
 for link in ~/.local/bin/herdr-*(@N) ~/.claude/rules/herdr-agents.md(@N); do
   if [[ ${$(readlink $link):h:A}/ == $APP/* ]]; then rm $link; fi
 done
-claude plugin uninstall lasso-jump@lasso >/dev/null 2>&1 || true
+for plugin in lasso-jump lasso-resume; do claude plugin uninstall $plugin@lasso >/dev/null 2>&1 || true; done
 claude plugin marketplace remove lasso >/dev/null 2>&1 || true
 
 kept=${APP}.lasso-$(date +%Y%m%d-%H%M%S)

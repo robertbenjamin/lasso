@@ -1,0 +1,26 @@
+{
+  "description": "lasso's resume mod",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${HERDR_APP_HOME:-$HOME/.config/herdr-app}/bin/lasso-keep-session\""
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${HERDR_APP_HOME:-$HOME/.config/herdr-app}/bin/lasso-keep-session\"",
+            "async": true
+          }
+        ]
+      }
+    ]
+  }
+}

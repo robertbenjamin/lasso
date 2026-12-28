@@ -14,7 +14,8 @@
 #    merged, or every commit is on the remote and its last commit or checkout is a day old.
 # 3. Deletes local branches that no worktree has any more (the worktree was removed by hand,
 #    or its agent switched to a new branch), when deleting them loses nothing.
-# "Loses nothing": its PR is merged and has the commit, or the commit is on the remote.
+# "Loses nothing": it has no open PR, and its PR is merged and has the commit, or the commit is
+# on the remote.
 # The lasso-data mod runs it every 5 minutes. Actions go to ~/.herdr/worktree-gc.log.
 emulate -L zsh
 # No err_exit: one worktree that fails must not stop the rest.
@@ -35,9 +36,16 @@ merged() {
   (( ${${(f)commits}[(Ie)$(git -C $1 rev-parse ${3:-HEAD})]} ))
 }
 
+# Also when GitHub does not answer: an open PR nobody could rule out keeps its branch.
+may_have_open_pr() {
+  [[ -n $2 ]] && [[ $(gh pr list --repo $(gh_slug $(main_checkout $1)) --head $2 --state open \
+    --json number --jq length 2>/dev/null) != 0 ]]
+}
+
 # lost_nothing <repo dir> <branch> <commit>: prints why deleting it loses nothing, else fails.
 lost_nothing() {
-  if merged $1 $2 $3; then print "PR merged"
+  if may_have_open_pr $1 $2; then return 1
+  elif merged $1 $2 $3; then print "PR merged"
   elif [[ -z $(git -C $1 rev-list -1 $3 --not --remotes 2>/dev/null) ]]; then print "all commits on remote"
   else return 1; fi
 }

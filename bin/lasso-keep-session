@@ -1,0 +1,27 @@
+#!/bin/zsh
+# lasso-keep-session: tells Herdr's core the command that brings this Claude session back. A
+# Claude Code hook (claude-mods/resume) runs it at each session start and prompt, with the
+# hook's JSON on stdin. After a reboot or a core crash the core runs that command in the same
+# terminal, so the agent keeps its address, name, labels and parent. Without it: a shell.
+# The report is OSC 7577, signed with the terminal's own token.
+emulate -L zsh
+setopt pipe_fail
+source ${0:A:h}/lib.zsh
+[[ -n $OSC7577_TOKEN && -n $HC_TERMINAL_ID && -n $CLAUDE_PID ]] || exit 0
+
+# A `claude -p` that an agent runs has the same terminal, but is not its foreground program.
+# Only the options lasso sets come back: never the task, which would run again.
+# A new session has nothing to resume before its first prompt.
+argv=$(jq -er --argjson pid $CLAUDE_PID --slurpfile terminal <(hc get $HC_TERMINAL_ID --json) '
+  . as $hook | $terminal[0].foreground | select(.pid == $pid and ($hook.agent_id | not)) | .argv as $argv
+  | ["claude"]
+    + [range($argv | length)
+      | select($argv[.] | IN("--append-system-prompt-file", "--permission-mode", "--model", "--effort"))
+      | $argv[.], $argv[. + 1]]
+    + if $hook.source | IN("startup", "clear") then [] else ["--resume", $hook.session_id] end
+  | map(@base64) | join(",")') || exit 0
+
+report="pid=${CLAUDE_PID}:time=$(date +%s):argv=${argv}:cwd=$(print -rn -- $CLAUDE_PROJECT_DIR | base64)"
+mac=$(print -rn -- ${report}:$OSC7577_TOKEN | shasum -a 256)
+# A hook has no /dev/tty: write to the terminal of the Claude that runs it.
+print -rn -- $'\e]7577;'${report}:mac=${mac%% *}$'\e\\' > /dev/$(ps -o tty= -p $CLAUDE_PID | tr -d ' ')

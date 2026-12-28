@@ -15,6 +15,7 @@ The repo is `~/.config/herdr-app` itself. Its `.gitignore` lets in only lasso's 
 | `mods/lasso-data`    | The one place that fetches data (PRs, titles, recaps, transcripts, worktree cleanup) for the other mods. It draws nothing. |
 | `mods/claude-footer` | The usage footer.                                                                                                          |
 | `claude-mods/jump`   | A Claude Code plugin, loaded in every agent: the Context panel jumps to a prompt in one step.                              |
+| `claude-mods/resume` | A Claude Code plugin, loaded in every agent: after a restart Herdr resumes the agent's conversation in place.              |
 | `bin/herdr-*`        | Helper scripts, linked into your PATH. Each one explains itself with `--help`.                                             |
 | `bin/lasso-*`        | Scripts the mods run (transcripts, git state, titles, usage). Not in your PATH.                                            |
 | `lib/`               | Helpers the mods share. `herdr-mods-sync share` copies them into each mod.                                                 |

@@ -8,7 +8,7 @@
 #     --work-root it asks, and suggests a folder it finds (~/code, ~/src, ...)
 #   - links herdr-agents.md into ~/.claude/rules/, so Claude Code loads it in every session
 #   - adds lasso's shortcuts to your keys.json (lasso-keys); a key you already use stays yours
-#   - installs the lasso-jump Claude Code plugin
+#   - installs the lasso-jump and lasso-resume Claude Code plugins
 #   - offers to connect Linear (optional, herdr-connect): asks for a Linear key
 # --yes: ask nothing, take the defaults.
 emulate -L zsh
@@ -180,11 +180,14 @@ ok "helper scripts linked into ~/.local/bin ${D}(herdr-child, herdr-open-work, .
 # A user rule without `paths` loads at launch like ~/.claude/CLAUDE.md, and keeps that file yours.
 ln -sf $APP/herdr-agents.md ~/.claude/rules/herdr-agents.md
 ok "agent rules linked into ~/.claude/rules ${D}(how agents start and talk to child agents)${N}"
-# The jump mod is a Claude Code plugin from the lasso marketplace in the config folder. Settings
-# load it in every session, so a restarted agent keeps it (a flag would not survive a restart).
+# The jump and resume mods are Claude Code plugins from the lasso marketplace in the config folder.
+# Settings load them in every session, so a restarted agent keeps them (a flag would not survive a
+# restart).
 claude plugin marketplace add $APP >/dev/null 2>&1 || true
-if claude plugin install lasso-jump@lasso >/dev/null 2>&1; then ok "Claude Code plugin lasso-jump"
-else warn "could not install the lasso-jump plugin: run ${B}claude plugin install lasso-jump@lasso${N}"; fi
+for plugin in lasso-jump lasso-resume; do
+  if claude plugin install $plugin@lasso >/dev/null 2>&1; then ok "Claude Code plugin $plugin"
+  else warn "could not install the $plugin plugin: run ${B}claude plugin install $plugin@lasso${N}"; fi
+done
 
 # New work makes worktrees in ~/.herdr/worktrees, outside your repos, and Claude Code asks
 # "trust this folder?" in each new folder (it trusts a folder with everything under it). You
